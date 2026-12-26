@@ -110,9 +110,9 @@ class SupplierVerificationApiTest extends TestCase
             // PHP itself refused it (upload_max_filesize).
             ['type' => 'business_document', 'file' => new UploadedFile(__FILE__, 'big.pdf', 'application/pdf', UPLOAD_ERR_INI_SIZE, true)],
         ]], ['Accept' => 'application/json'])->assertUnprocessable()->json('error.details');
-        $this->assertSame(['The file in Evidence 1 is larger than 10 MB. Choose a smaller file.'], $details['evidence.0.file']);
-        $this->assertSame(['The file in Evidence 2 must be a PDF, JPG, PNG or WebP.'], $details['evidence.1.file']);
-        $this->assertSame(['The file in Evidence 3 could not be uploaded. Choose a file of 10 MB or smaller, or try again.'], $details['evidence.2.file']);
+        $this->assertSame(['The file in proof 1 is larger than 10 MB. Choose a smaller file.'], $details['evidence.0.file']);
+        $this->assertSame(['The file in proof 2 must be a PDF, JPG, PNG or WebP.'], $details['evidence.1.file']);
+        $this->assertSame(['The file in proof 3 could not be uploaded. Choose a file of 10 MB or smaller, or try again.'], $details['evidence.2.file']);
 
         $this->postJson($this->supplierUrl('/verification'), ['evidence' => []])->assertUnprocessable();
         $this->assertDatabaseCount('supplier_verifications', 0);

@@ -144,16 +144,16 @@ class PackageController extends Controller
             $errors['price_from'][] = 'Enter a price, or choose Price on request.';
         }
         if ($type === 'range' && ($from === null || $to === null)) {
-            $errors['price_from'][] = 'Enter both the starting and upper price for a range.';
+            $errors['price_from'][] = 'Enter both the starting and highest price for a range.';
         }
         if ($type === 'on_request' && ($from !== null || $to !== null)) {
             $errors['price_from'][] = 'Price on request must not include numeric prices.';
         }
         if ($type !== 'range' && $to !== null) {
-            $errors['price_to'][] = 'Only a price range can have an upper price.';
+            $errors['price_to'][] = 'Only a price range can have a highest price.';
         }
         if ($from !== null && $to !== null && MoneyAmount::compare((string) $to, (string) $from) < 0) {
-            $errors['price_to'][] = 'The upper price must be greater than or equal to the starting price.';
+            $errors['price_to'][] = 'The highest price must be greater than or equal to the starting price.';
         }
         if (($data['min_guests'] ?? null) !== null && ($data['max_guests'] ?? null) !== null && $data['max_guests'] < $data['min_guests']) {
             $errors['max_guests'][] = 'The maximum guest count must be greater than or equal to the minimum.';

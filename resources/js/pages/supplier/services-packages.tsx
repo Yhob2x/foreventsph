@@ -193,20 +193,20 @@ export function SupplierServicesPackagesPage() {
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Services and packages</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Describe what your business offers and show indicative prices. Customers contact you directly; foreventsPh does not take payments.
+            What customers can ask you about, with your prices. They message you directly, and you agree on the final price together.
           </p>
         </div>
       </div>
 
       <div className="mt-6 grid gap-6">
-        <SectionCard id="services" title="Services" description="Individual services your business provides. Each service belongs to one of your selected categories.">
+        <SectionCard id="services" title="Services" description="One thing you offer, for example “Photo coverage” or “Cake”, with a price if you like.">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">{serviceItems.length} service{serviceItems.length === 1 ? '' : 's'}</p>
             <Button type="button" className="h-11" onClick={openNewService} disabled={categories.length === 0}>Add service</Button>
           </div>
           {categories.length === 0 && <p className="mb-3 text-sm">Each service needs a category. <Link href={`/supplier/${active.slug}?edit=categories`} className="font-semibold text-brand-strong underline">Choose your categories first</Link>.</p>}
           {serviceItems.length === 0 ? (
-            <p className="rounded-md border border-dashed p-5 text-sm text-muted-foreground">No services yet. Add the services customers can inquire about.</p>
+            <p className="rounded-md border border-dashed p-5 text-sm text-muted-foreground">No services yet. Add what customers can ask you about.</p>
           ) : (
             <ul className="divide-y divide-border">
               {serviceItems.map((item) => (
@@ -215,7 +215,7 @@ export function SupplierServicesPackagesPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-medium">{item.name}</h3>
                       <span className={item.is_active ? 'rounded-full bg-success/10 px-2 py-0.5 text-xs text-success' : 'rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground'}>
-                        {item.is_active ? 'Active' : 'Inactive'}
+                        {item.is_active ? 'Shown' : 'Hidden'}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{item.category?.name ?? 'Category unavailable'} · {servicePrice(item)}</p>
@@ -228,7 +228,7 @@ export function SupplierServicesPackagesPage() {
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1">
                     <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => openEditService(item)}>Edit</Button>
-                    <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Deactivate' : 'Activate'} ${item.name}`} disabled={serviceToggle.isPending} onClick={() => serviceToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Deactivate' : 'Activate'}</Button>
+                    <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Hide' : 'Show'} ${item.name}`} disabled={serviceToggle.isPending} onClick={() => serviceToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Hide' : 'Show'}</Button>
                     <Button type="button" variant="ghost" className={`${action} text-destructive hover:bg-destructive/10 hover:text-destructive`} aria-label={`Delete ${item.name}`} onClick={() => setDeleting({ name: item.name, run: () => serviceDelete.mutate(item.id) })}>Delete</Button>
                   </div>
                 </li>
@@ -239,13 +239,13 @@ export function SupplierServicesPackagesPage() {
           {serviceToggle.isError && <div className="mt-4"><FormAlert error={withFieldMessage(serviceToggle.error)} /></div>}
         </SectionCard>
 
-        <SectionCard id="packages" title="Packages" description="Bundle services into clearly described offers. Prices are indicative and do not represent a confirmed quote.">
+        <SectionCard id="packages" title="Packages" description="A ready-made offer: a name, a price and a list of what is included. Customers compare these first.">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">{packageItems.length} package{packageItems.length === 1 ? '' : 's'}</p>
             <Button type="button" className="h-11" onClick={() => setPackageForm('new')}>Add package</Button>
           </div>
           {packageItems.length === 0 ? (
-            <p className="rounded-md border border-dashed p-5 text-sm text-muted-foreground">No packages added yet. You can offer fixed, starting prices, price ranges, or a custom quotation.</p>
+            <p className="rounded-md border border-dashed p-5 text-sm text-muted-foreground">No packages added yet. Start from an example, then change it to fit your business.</p>
           ) : (
             <ul className="divide-y divide-border">
               {packageItems.map((item) => (
@@ -254,7 +254,7 @@ export function SupplierServicesPackagesPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-medium">{item.name}</h3>
                       <span className={item.is_active ? 'rounded-full bg-success/10 px-2 py-0.5 text-xs text-success' : 'rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground'}>
-                        {item.is_active ? 'Active' : 'Inactive'}
+                        {item.is_active ? 'Shown' : 'Hidden'}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{packagePrice(item)}{item.category ? ` · ${item.category.name}` : ''}{item.service ? ` · ${item.service.name}` : ''}</p>
@@ -274,7 +274,7 @@ export function SupplierServicesPackagesPage() {
                   <div className="flex shrink-0 flex-wrap gap-1">
                     <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => setPackageForm(item)}>Edit</Button>
                     {active.status !== 'suspended' && <MakeQuotation business={active} from={{ package: item.id }} about={item.name} />}
-                    <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Deactivate' : 'Activate'} ${item.name}`} disabled={packageToggle.isPending} onClick={() => packageToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Deactivate' : 'Activate'}</Button>
+                    <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Hide' : 'Show'} ${item.name}`} disabled={packageToggle.isPending} onClick={() => packageToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Hide' : 'Show'}</Button>
                     <Button type="button" variant="ghost" className={`${action} text-destructive hover:bg-destructive/10 hover:text-destructive`} aria-label={`Delete ${item.name}`} onClick={() => setDeleting({ name: item.name, run: () => packageDelete.mutate(item.id) })}>Delete</Button>
                   </div>
                 </li>
@@ -291,7 +291,7 @@ export function SupplierServicesPackagesPage() {
       <ConfirmDialog
         open={deleting !== null}
         title={`Delete “${deleting?.name ?? ''}”?`}
-        description="Customers no longer see it. This cannot be undone. To hide it for a while, choose Deactivate instead."
+        description="Customers no longer see it. This cannot be undone. To hide it for a while, choose Hide instead."
         confirmLabel="Delete"
         onConfirm={() => { deleting?.run(); setDeleting(null) }}
         onClose={() => setDeleting(null)}
@@ -325,13 +325,13 @@ export function SupplierServicesPackagesPage() {
                 <Input id="service-price-from" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={serviceForm.price_from} onChange={(event) => setServiceForm({ ...serviceForm, price_from: event.target.value })} onBlur={() => setServiceForm({ ...serviceForm, price_from: withCommas(serviceForm.price_from) })} />
               </div>
               <div className={fieldBox}>
-                <Label htmlFor="service-price-to">Upper price (₱, optional)</Label>
+                <Label htmlFor="service-price-to">Highest price (₱, optional)</Label>
                 <Input id="service-price-to" className="peer" ref={(input) => input?.setCustomValidity(upperPriceError(serviceForm))} aria-invalid={!!upperPriceError(serviceForm)} aria-describedby="service-price-to-error" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={serviceForm.price_to} onChange={(event) => setServiceForm({ ...serviceForm, price_to: event.target.value })} onBlur={() => setServiceForm({ ...serviceForm, price_to: withCommas(serviceForm.price_to) })} />
                 <p id="service-price-to-error" className="text-sm text-destructive empty:hidden peer-focus:hidden">{upperPriceError(serviceForm)}</p>
               </div>
             </div>
             <div className={fieldBox}>
-              <Label htmlFor="service-price-unit">Price unit (optional)</Label>
+              <Label htmlFor="service-price-unit">Price is for (optional)</Label>
               <select id="service-price-unit" className={selectClass} value={serviceForm.price_unit} onChange={(event) => setServiceForm({ ...serviceForm, price_unit: event.target.value })}>
                 <option value="">Not specified</option>
                 {PRICE_UNITS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}

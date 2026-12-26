@@ -226,7 +226,7 @@ function NotificationBell() {
   )
 }
 
-/** Signed-in supplier: "Share work" pill and avatar menu (business name, sections, sign out). */
+/** Signed-in supplier: "Add photos" pill and avatar menu (business name, sections, sign out). */
 function SupplierAccount() {
   const { data: me } = useMe()
   const { active } = useActiveBusiness()
@@ -238,7 +238,7 @@ function SupplierAccount() {
 
   return (
     <>
-      <Link href={photos} className={`hidden sm:inline-flex ${pill}`}>Share work</Link>
+      <Link href={photos} className={`hidden sm:inline-flex ${pill}`}>Add photos</Link>
       <NotificationBell />
       <AccountMenu signOutTo="/supplier/login" trigger={logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()}>
         <Link href={active ? `/supplier/${active.slug}` : '/supplier/profile'} className="block rounded-md px-3 py-2 hover:bg-muted">

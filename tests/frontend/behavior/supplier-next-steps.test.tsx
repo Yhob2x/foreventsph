@@ -143,7 +143,7 @@ describe('go live card', () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/dashboard')
     const card = await screen.findByRole('region', { name: 'Go live' })
-    expect(within(card).getByText(/An admin reviews your profile before it appears in search\. This is separate from the Verified badge\./)).toBeInTheDocument()
+    expect(within(card).getByText(/An admin then checks your profile, and after that customers can find you\./)).toBeInTheDocument()
     await user.click(within(card).getByRole('button', { name: 'Submit for review' }))
     await waitFor(() => expect(verificationApi.submitBusinessForReview).toHaveBeenCalledWith('01jfake0000000000000000001'))
   })

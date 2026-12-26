@@ -18,7 +18,8 @@ test('E2E-01 a signed-in supplier lands on the profile named after the business'
   await open(page, 'supplier', '/supplier/profile')
   await expect(page).toHaveURL(/\/supplier\/sample-studio$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Sample Studio' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add Facebook link (required)' })).toBeVisible()
+  // Phones show the Go live steps first, without a second list of the same things.
+  await expect(page.getByRole('button', { name: 'Add Facebook link (required)' })).toBeVisible({ visible: test.info().project.name === 'desktop' })
 })
 
 test('E2E-02 services, photos and limits open as tabs inside the profile', async ({ page }) => {
@@ -735,6 +736,7 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
 
   // The last step names what is missing and opens the right step.
   await page.goto(`${base}/verification`)
+  await page.getByRole('link', { name: 'Continue the steps to go live' }).click()
   await page.getByRole('button', { name: 'Review' }).click()
   await expect(page.getByRole('button', { name: 'Submit for review' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Add contact' }).click()
@@ -777,8 +779,10 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
   await page.getByRole('button', { name: 'Save package' }).click()
   await expect(page.getByText(/From ₱25,000/)).toBeVisible()
 
-  await page.goto(`${base}/verification`)
+  await page.goto(base)
   await page.getByRole('button', { name: 'Submit for review' }).click()
+  await expect(golive).toHaveCount(0)
+  await page.goto(`${base}/verification`)
   await expect(page.getByText('An admin is checking your profile. You can keep editing it.')).toBeVisible()
 
   await signIn(page, 'admin')

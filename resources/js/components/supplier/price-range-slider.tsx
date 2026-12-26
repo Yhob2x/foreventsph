@@ -18,7 +18,7 @@ export function PriceRangeSlider({ from, to, onChange }: { from: string; to: str
   const high = Math.max(low, stopFor(to, LAST))
   const handles = [
     { label: 'Starting price slider', typed: from },
-    { label: 'Upper price slider', typed: to },
+    { label: 'Highest price slider', typed: to },
   ]
 
   return (

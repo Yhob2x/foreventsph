@@ -20,9 +20,9 @@ export function withCommas(value: string): string {
 /** A saved "25000.00" as a price box shows it: "25,000". */
 export const savedAmount = (value: string | null | undefined) => withCommas(value?.replace(/\.00$/, '') ?? '')
 
-/** Shown under the upper price, and stops the save, when it is below the starting price. */
+/** Shown under the highest price, and stops the save, when it is below the starting price. */
 export const upperPriceError = ({ price_from, price_to }: { price_from: string; price_to: string }) =>
-  Number(cleanAmount(price_to) ?? NaN) < Number(cleanAmount(price_from) ?? NaN) ? 'The upper price must not be lower than the starting price.' : ''
+  Number(cleanAmount(price_to) ?? NaN) < Number(cleanAmount(price_from) ?? NaN) ? 'The highest price must not be lower than the starting price.' : ''
 
 export const PRICE_ON_REQUEST = 'Price on request'
 

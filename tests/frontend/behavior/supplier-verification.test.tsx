@@ -73,7 +73,7 @@ describe('supplier business verification', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
     expect(screen.queryByText(/not submitted/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Submit for verification' })).not.toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Steps to go live' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Continue the steps to go live' })).toHaveAttribute('href', '/supplier/test-supplier')
   })
 
   it('explains that government ID is not required and accepts business evidence', async () => {
@@ -82,7 +82,8 @@ describe('supplier business verification', () => {
 
     expect(await screen.findByRole('heading', { name: 'Review and verification' })).toBeInTheDocument()
     expect(await screen.findByText(/Government ID is not required/)).toBeInTheDocument()
-    await user.type(screen.getByLabelText('Or evidence link (HTTPS)'), 'https://example.test/business')
+    // Typed without https://, as people do.
+    await user.type(screen.getByLabelText('Or paste a link'), 'example.test/business')
     await user.click(screen.getByRole('button', { name: 'Submit for verification' }))
 
     await waitFor(() => expect(supplierVerification.submitSupplierVerification).toHaveBeenCalledWith(
@@ -93,7 +94,7 @@ describe('supplier business verification', () => {
   it('names a file that is too large or of another type and keeps it out', async () => {
     const user = userEvent.setup({ applyAccept: false })
     renderRoute('/supplier/test-supplier/verification')
-    const input = await screen.findByLabelText(/Upload file/)
+    const input = await screen.findByLabelText(/Upload a file/)
     const large = new File(['x'], 'permit.pdf', { type: 'application/pdf' })
     Object.defineProperty(large, 'size', { value: 11 * 1024 * 1024 })
     await user.upload(input, large)
@@ -115,18 +116,28 @@ describe('supplier business verification', () => {
     } })
     renderRoute('/supplier/test-supplier/verification')
 
-    expect(await screen.findByText('Only the owner can submit business evidence.')).toBeInTheDocument()
+    expect(await screen.findByText('Only the owner can send proof.')).toBeInTheDocument()
     expect(screen.getByText('Needs more information')).toBeInTheDocument()
     expect(screen.getByText('Admin feedback: Send a clearer photo.')).toBeInTheDocument()
     // 01:00 on the 21st in Manila.
     expect(screen.getByText('Submitted 21 Dec 2026')).toBeInTheDocument()
+    renderRoute('/supplier/test-supplier')
     await userEvent.click(await screen.findByRole('button', { name: 'Review' }))
     expect(await screen.findByText('Only the owner can submit this business for review.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Submit for/ })).not.toBeInTheDocument()
   })
 
-  it('links to what is missing before a profile can be submitted', async () => {
+  it('refuses a link that cannot work, before anything is sent', async () => {
+    const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/verification')
+    await user.type(await screen.findByLabelText('Or paste a link'), 'my page')
+    await user.click(screen.getByRole('button', { name: 'Submit for verification' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('One of the links does not work.')
+    expect(supplierVerification.submitSupplierVerification).not.toHaveBeenCalled()
+  })
+
+  it('links to what is missing before a profile can be submitted', async () => {
+    renderRoute('/supplier/test-supplier')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Review' }))
     expect(screen.getByRole('button', { name: 'Add contact' })).toBeInTheDocument()
@@ -154,7 +165,7 @@ describe('supplier business verification', () => {
       service_areas: [{ slug: 'kabankalan-city', name: 'Kabankalan City', type: 'city', province: 'Negros Occidental', is_active: true }],
     }))
     const user = userEvent.setup()
-    renderRoute('/supplier/test-supplier/verification')
+    renderRoute('/supplier/test-supplier')
 
     await user.click(await screen.findByRole('button', { name: 'Submit for review' }))
     await waitFor(() => expect(supplierVerification.submitBusinessForReview).toHaveBeenCalledWith(businessId))

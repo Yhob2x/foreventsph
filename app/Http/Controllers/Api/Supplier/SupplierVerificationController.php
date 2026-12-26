@@ -51,20 +51,20 @@ class SupplierVerificationController extends Controller
             'evidence.*.file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240', 'required_without:evidence.*.url'],
             'evidence.*.note' => ['nullable', 'string', 'max:500'],
         ], [
-            'evidence.required' => 'Add at least one file or business-evidence link.',
-            'evidence.min' => 'Add at least one file or business-evidence link.',
-            'evidence.*.url.not_regex' => 'The link in Evidence :position must not have a name or password before the website address.',
-            'evidence.*.file.uploaded' => 'The file in Evidence :position could not be uploaded. Choose a file of 10 MB or smaller, or try again.',
-            'evidence.*.file.max' => 'The file in Evidence :position is larger than 10 MB. Choose a smaller file.',
-            'evidence.*.file.mimes' => 'The file in Evidence :position must be a PDF, JPG, PNG or WebP.',
+            'evidence.required' => 'Add at least one file or link.',
+            'evidence.min' => 'Add at least one file or link.',
+            'evidence.*.url.not_regex' => 'The link in proof :position must not have a name or password before the website address.',
+            'evidence.*.file.uploaded' => 'The file in proof :position could not be uploaded. Choose a file of 10 MB or smaller, or try again.',
+            'evidence.*.file.max' => 'The file in proof :position is larger than 10 MB. Choose a smaller file.',
+            'evidence.*.file.mimes' => 'The file in proof :position must be a PDF, JPG, PNG or WebP.',
         ]);
 
         foreach ($data['evidence'] as $index => $entry) {
             if (empty($entry['file']) && empty($entry['url'])) {
-                throw ValidationException::withMessages(["evidence.{$index}" => 'Each evidence item needs a file or an HTTPS link.']);
+                throw ValidationException::withMessages(["evidence.{$index}" => 'Each proof needs a file or a link that starts with https.']);
             }
             if (! empty($entry['file']) && ! empty($entry['url'])) {
-                throw ValidationException::withMessages(["evidence.{$index}" => 'Use either a file or a link for each evidence item.']);
+                throw ValidationException::withMessages(["evidence.{$index}" => 'Use either a file or a link for each proof.']);
             }
         }
 

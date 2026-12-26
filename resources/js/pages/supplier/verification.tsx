@@ -1,16 +1,15 @@
+import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheckIcon } from 'dafyn'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { fieldClass } from '@/components/supplier/field-class'
-import { PublishSteps } from '@/components/supplier/publish-card'
 import { SectionCard } from '@/components/supplier/section-card'
 import { SkeletonPanel } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useBusiness } from '@/hooks/use-business'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { toApiError } from '@/lib/api'
@@ -47,6 +46,13 @@ const STATUS_TONE: Record<string, string> = {
   verified: 'bg-success/10 text-success', pending: 'bg-warning/10 text-warning',
 }
 
+/** People type facebook.com/name, and older links start with http. The server takes https links only. */
+const withHttps = (link: string) => {
+  const text = link.trim().replace(/^http:\/\//i, '')
+  // Only something that looks like an address: other text stays as typed and is refused on send.
+  return /^(?!https:)[^\s/]+\.\S+$/i.test(text) ? `https://${text}` : text
+}
+
 const emptyEvidence = (): EvidenceInput => ({ type: 'business_document', file: null, url: '', note: '' })
 
 export function SupplierVerificationPage() {
@@ -67,11 +73,10 @@ export function SupplierVerificationPage() {
     void client.invalidateQueries({ queryKey: businessKey(active.id) })
   }
   const submit = useMutation({
-    mutationFn: () => submitSupplierVerification(active!.id, note, evidence),
-    onSuccess: () => { setNote(''); setEvidence([emptyEvidence()]); setLocalError(null); toast('Evidence sent. An admin will check it.'); refresh() },
+    mutationFn: () => submitSupplierVerification(active!.id, note, evidence.map((item) => ({ ...item, url: withHttps(item.url ?? '') }))),
+    onSuccess: () => { setNote(''); setEvidence([emptyEvidence()]); setLocalError(null); toast('Proof sent. An admin will check it.'); refresh() },
   })
   useLeaveWarning(note.trim() !== '' || evidence.some((item) => item.file || item.url?.trim() || item.note?.trim()))
-  const profile = useBusiness(active?.id).data
 
   function updateEvidence(index: number, changes: Partial<EvidenceInput>) {
     setEvidence((current) => current.map((item, i) => i === index ? { ...item, ...changes } : item))
@@ -91,15 +96,15 @@ export function SupplierVerificationPage() {
     event.preventDefault()
     setLocalError(null)
     if (evidence.length === 0 || evidence.some((item) => !item.file && !item.url?.trim())) {
-      setLocalError('Add a file or an HTTPS link for every evidence item.')
+      setLocalError('Add a file or a link for each proof, or remove the empty one.')
       return
     }
     if (evidence.some((item) => item.file && item.url?.trim())) {
-      setLocalError('Each evidence item must use either a file or a link, not both.')
+      setLocalError('Use either a file or a link for each proof, not both.')
       return
     }
-    if (evidence.some((item) => item.url && !item.url.startsWith('https://'))) {
-      setLocalError('Evidence links must use HTTPS.')
+    if (evidence.some((item) => item.url?.trim() && !/^https:\/\/[^\s/]+\.\S+$/i.test(withHttps(item.url)))) {
+      setLocalError('One of the links does not work. Copy it from your browser and paste it again.')
       return
     }
     if (evidence.reduce((total, item) => total + (item.file?.size ?? 0), 0) > MAX_TOTAL_BYTES) {
@@ -120,58 +125,58 @@ export function SupplierVerificationPage() {
     <div className="grid grid-cols-1 gap-6 px-4 py-8 sm:px-6">
       <header>
         <h2 className="text-2xl font-semibold tracking-tight">Review and verification</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Get your profile published, and prove your business is real for the Verified badge.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Two separate checks: one puts your profile online, the other gives you the Verified badge.</p>
       </header>
 
-      <SectionCard id="publication-review" title="Go live" description="An admin reviews your profile before it appears in search. This is separate from the Verified badge below.">
+      <SectionCard id="publication-review" title="Go live" description="An admin checks your profile before customers can find it. You do not need the Verified badge for this.">
         <p className="mb-3 text-sm">Status: <strong>{businessStatusLabel(active.status)}</strong></p>
         {canSubmitForReview(active.status) ? (
-          profile ? <PublishSteps business={profile} /> : <SkeletonPanel label="Loading…" />
+          <Button asChild className="h-11"><Link href={`/supplier/${active.slug}`}>Continue the steps to go live</Link></Button>
         ) : <p className="text-sm text-muted-foreground">{PUBLICATION_NOTE[active.status]}</p>}
       </SectionCard>
 
       {query.isPending ? <SkeletonPanel label="Loading verification…" /> : !query.data ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <>
-      <SectionCard id="verification-status" title="Verification status" description="Verification confirms business activity only. It is not a quality guarantee or identity check.">
+      <SectionCard id="verification-status" title="Verified badge" description="Shows customers that an admin checked your business is real. It does not rate your work.">
         <p className="text-sm">
           <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_TONE[status] ?? 'bg-muted text-muted-foreground'}`}>
             {status === 'verified' && <BadgeCheckIcon aria-hidden="true" className="size-3.5" />}
             {STATUS_LABEL[status] ?? status.replaceAll('_', ' ')}
           </span>
         </p>
-        {status === 'pending' && <p className="mt-2 text-sm text-muted-foreground">An admin is checking your business. The Verified badge shows after approval. You can send evidence again if the admin asks for more.</p>}
+        {status === 'pending' && <p className="mt-2 text-sm text-muted-foreground">An admin is checking your business. The Verified badge shows after approval. You can send more if the admin asks for it.</p>}
         {status === 'verified' && <p className="mt-2 text-sm text-muted-foreground">Your business is verified. If you change its name or Facebook link, the badge is hidden until an admin checks it again.</p>}
         {latest?.decision_reason && <p className="mt-2 text-sm text-muted-foreground">Admin feedback: {latest.decision_reason}</p>}
         {latest?.submitted_at && <p className="mt-1 text-xs text-muted-foreground">Submitted {manilaDate(latest.submitted_at)}</p>}
-        {canSubmit && !owner && <p className="mt-2 text-sm">Only the owner can submit business evidence.</p>}
+        {canSubmit && !owner && <p className="mt-2 text-sm">Only the owner can send proof.</p>}
       </SectionCard>
 
       {canSubmit && owner && (
-      <SectionCard id="verification-evidence" title="Submit business evidence" description="Upload supporting files or provide HTTPS links. Examples include business pages, records of completed services, or other evidence of genuine business activity.">
+      <SectionCard id="verification-evidence" title="Show that your business is real" description="Send at least one file or link. For example your business permit, a receipt or contract from a past event, or your business page.">
         <div className="mb-5 rounded-md border border-border bg-muted/40 p-3 text-sm">
-          <strong>Government ID is not required.</strong> Do not upload PhilSys, passport, driver's license or other personal identity documents.
+          <strong>Government ID is not required.</strong> Do not send PhilSys, passport, driver's license or other personal identity documents.
         </div>
           <form className="grid gap-4" onSubmit={onSubmit}>
             <div className="grid gap-1.5">
               <Label htmlFor="verification-note">Message to the reviewer (optional)</Label>
-              <textarea id="verification-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} rows={3} className={`py-2 ${fieldClass}`} placeholder="Briefly explain what your evidence shows." />
+              <textarea id="verification-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} rows={3} className={`py-2 ${fieldClass}`} placeholder="Anything that helps us check, for example how long you have been in business." />
             </div>
             {evidence.map((item, index) => (
               <div key={index} className="grid gap-3 border-t border-border pt-4">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-sm font-medium">Evidence {index + 1}</h3>
+                  <h3 className="text-sm font-medium">Proof {index + 1}</h3>
                   {evidence.length > 1 && <Button type="button" variant="outline" className="h-11" onClick={() => setEvidence((current) => current.filter((_, i) => i !== index))}>Remove</Button>}
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor={'evidence-type-' + index}>Evidence category</Label>
+                  <Label htmlFor={'evidence-type-' + index}>What kind of proof is it?</Label>
                   <select id={'evidence-type-' + index} value={item.type} onChange={(event) => updateEvidence(index, { type: event.target.value as EvidenceInput['type'] })} className={`h-11 ${fieldClass}`}>
-                    <option value="business_document">Business document</option>
+                    <option value="business_document">Business document (permit, receipt, contract)</option>
                     <option value="business_page">Business website or page</option>
-                    <option value="portfolio">Completed work or portfolio</option>
-                    <option value="other">Other business evidence</option>
+                    <option value="portfolio">Completed work</option>
+                    <option value="other">Something else</option>
                   </select>
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor={'evidence-file-' + index}>Upload file (PDF, JPG, PNG or WebP · up to 10 MB)</Label>
+                  <Label htmlFor={'evidence-file-' + index}>Upload a file (PDF, JPG, PNG or WebP, up to 10 MB)</Label>
                   <Input id={'evidence-file-' + index} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={(event) => chooseFile(index, event)} />
                   {item.file && (
                     <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
@@ -181,8 +186,8 @@ export function SupplierVerificationPage() {
                   )}
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor={'evidence-url-' + index}>Or evidence link (HTTPS)</Label>
-                  <Input id={'evidence-url-' + index} type="url" value={item.url ?? ''} disabled={!!item.file} onChange={(event) => updateEvidence(index, { url: event.target.value })} placeholder="https://…" />
+                  <Label htmlFor={'evidence-url-' + index}>Or paste a link</Label>
+                  <Input id={'evidence-url-' + index} type="text" inputMode="url" autoCapitalize="none" value={item.url ?? ''} disabled={!!item.file} onChange={(event) => updateEvidence(index, { url: event.target.value })} onBlur={() => updateEvidence(index, { url: withHttps(item.url ?? '') })} placeholder="For example facebook.com/yourbusiness" />
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor={'evidence-detail-' + index}>What does this show? (optional)</Label>
@@ -191,7 +196,7 @@ export function SupplierVerificationPage() {
               </div>
             ))}
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" className="h-11" onClick={() => setEvidence((current) => [...current, emptyEvidence()])} disabled={evidence.length >= 10}>Add another evidence item</Button>
+              <Button type="button" variant="outline" className="h-11" onClick={() => setEvidence((current) => [...current, emptyEvidence()])} disabled={evidence.length >= 10}>Add another file or link</Button>
             </div>
             {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
             {submit.isError && <FormAlert error={withFieldMessage(submit.error)} />}

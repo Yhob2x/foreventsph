@@ -144,7 +144,7 @@ class SupplierOfferingsApiTest extends TestCase
             'price_from' => '18000.00',
             'price_to' => '15000.00',
         ])->assertUnprocessable()
-            ->assertJsonPath('error.details.price_to.0', 'The upper price must be greater than or equal to the starting price.');
+            ->assertJsonPath('error.details.price_to.0', 'The highest price must be greater than or equal to the starting price.');
 
         $created = $this->postJson($this->url('packages'), [
             'name' => 'Wedding Basic',
@@ -305,14 +305,14 @@ class SupplierOfferingsApiTest extends TestCase
             'price_from' => '1.10',
             'price_to' => '1.09',
         ])->assertUnprocessable()
-            ->assertJsonPath('error.details.price_to.0', 'The upper price must be greater than or equal to the starting price.');
+            ->assertJsonPath('error.details.price_to.0', 'The highest price must be greater than or equal to the starting price.');
 
         $this->postJson($this->url('services'), [
             'category' => 'photography',
             'name' => 'Photo coverage',
             'price_to' => '1.00',
         ])->assertUnprocessable()
-            ->assertJsonPath('error.details.price_from.0', 'Enter a starting price when an upper price is provided.');
+            ->assertJsonPath('error.details.price_from.0', 'Enter a starting price when a highest price is provided.');
     }
 
     public function test_service_cannot_be_deleted_while_an_active_package_uses_it(): void

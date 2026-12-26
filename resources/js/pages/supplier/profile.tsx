@@ -182,7 +182,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       )}
       <p className="mt-2 text-sm text-muted-foreground">{businessStatusLabel(data.status)}</p>
       {data.status === 'rejected' && data.decisions.some((decision) => decision.type === 'business_rejected') && <Link href={`/supplier/${data.slug}/dashboard`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-strong underline">See the reason</Link>}
-      <ul className="mt-5 grid gap-1">
+      {/* Phones: the Go live card asks for the same things, so it comes first on the screen instead of these rows. */}
+      <ul className={`mt-5 gap-1 ${goingLive ? 'hidden lg:grid' : 'grid'}`}>
         {data.tagline ? <InfoRow icon={<QuoteIcon />}>{data.tagline}</InfoRow> : !locked && <AddRow icon={<PlusIcon />} label="Add tagline" onClick={() => edit('details')} />}
         {main ? <InfoRow icon={<TagIcon />}>{main.name}</InfoRow> : !locked && <AddRow icon={<TagIcon />} label="Add main category" onClick={() => edit('categories')} />}
         {data.base_location ? (

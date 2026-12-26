@@ -9,7 +9,7 @@ import { getRecognition, recognitionKey, type Recognition } from '@/lib/supplier
 
 /** Where each requirement is met (SupplierRecognition::requirements `action`), and the button that goes there. */
 const ACTIONS: Record<string, { tab: string; button: string }> = {
-  publish: { tab: '/verification', button: 'Publish profile' },
+  publish: { tab: '', button: 'Publish profile' },
   profile: { tab: '', button: 'Finish profile' },
   verification: { tab: '/verification', button: 'Get verified' },
   photos: { tab: '/photos', button: 'Add work' },

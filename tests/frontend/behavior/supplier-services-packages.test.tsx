@@ -130,7 +130,7 @@ describe('supplier services and packages', () => {
     await user.click(await screen.findByRole('button', { name: 'Add service' }))
     await user.type(screen.getByLabelText('Service name'), 'Wedding photography')
     await user.type(screen.getByLabelText('Starting price (₱, optional)'), '₱12,000.00')
-    await user.selectOptions(screen.getByLabelText('Price unit (optional)'), 'per_event')
+    await user.selectOptions(screen.getByLabelText('Price is for (optional)'), 'per_event')
     await user.click(screen.getByRole('button', { name: 'Save service' }))
 
     await waitFor(() => expect(supplier.createService).toHaveBeenCalledWith(businessId, {
@@ -200,7 +200,7 @@ describe('supplier services and packages', () => {
     await user.click(await screen.findByRole('button', { name: 'Add service' }))
     await user.type(screen.getByLabelText('Service name'), 'Sound setup')
     await user.type(screen.getByLabelText('Starting price (₱, optional)'), '5000')
-    await user.selectOptions(screen.getByLabelText('Price unit (optional)'), 'per_trip')
+    await user.selectOptions(screen.getByLabelText('Price is for (optional)'), 'per_trip')
     expect(screen.getByRole('option', { name: 'Per set' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Save service' }))
     await waitFor(() => expect(supplier.createService).toHaveBeenCalledWith(businessId, expect.objectContaining({ price_unit: 'per_trip' })))
@@ -246,28 +246,28 @@ describe('supplier services and packages', () => {
     await user.type(screen.getByLabelText('Package name'), 'Wedding package')
     await user.selectOptions(screen.getByLabelText('Pricing type'), 'range')
     const starting = screen.getByRole('slider', { name: 'Starting price slider' })
-    const upper = screen.getByRole('slider', { name: 'Upper price slider' })
+    const upper = screen.getByRole('slider', { name: 'Highest price slider' })
     expect(starting).toHaveAttribute('aria-valuetext', 'Not set')
 
-    await user.type(screen.getByLabelText('Upper price (₱)'), '12,345.50')
+    await user.type(screen.getByLabelText('Highest price (₱)'), '12,345.50')
     starting.focus()
     await user.keyboard('{ArrowRight}{ArrowRight}')
     expect(screen.getByLabelText('Starting price (₱)')).toHaveValue('1,000')
     expect(starting).toHaveAttribute('aria-valuetext', '₱1,000')
-    expect(screen.getByLabelText('Upper price (₱)')).toHaveValue('12,345.50')
+    expect(screen.getByLabelText('Highest price (₱)')).toHaveValue('12,345.50')
 
-    // An upper price below the starting price is said under the box and not sent.
-    await user.clear(screen.getByLabelText('Upper price (₱)'))
-    await user.type(screen.getByLabelText('Upper price (₱)'), '2')
-    expect(screen.getByLabelText('Upper price (₱)')).toHaveAccessibleDescription('The upper price must not be lower than the starting price.')
+    // A highest price below the starting price is said under the box and not sent.
+    await user.clear(screen.getByLabelText('Highest price (₱)'))
+    await user.type(screen.getByLabelText('Highest price (₱)'), '2')
+    expect(screen.getByLabelText('Highest price (₱)')).toHaveAccessibleDescription('The highest price must not be lower than the starting price.')
     await user.click(screen.getByRole('button', { name: 'Save package' }))
     expect(supplier.createPackage).not.toHaveBeenCalled()
 
     // Above the slider's end the box still decides.
-    await user.clear(screen.getByLabelText('Upper price (₱)'))
-    await user.type(screen.getByLabelText('Upper price (₱)'), '750000')
+    await user.clear(screen.getByLabelText('Highest price (₱)'))
+    await user.type(screen.getByLabelText('Highest price (₱)'), '750000')
     await user.tab()
-    expect(screen.getByLabelText('Upper price (₱)')).toHaveValue('750,000')
+    expect(screen.getByLabelText('Highest price (₱)')).toHaveValue('750,000')
     expect(upper).toHaveAttribute('aria-valuenow', upper.getAttribute('aria-valuemax'))
     await user.click(screen.getByRole('button', { name: 'Save package' }))
     await waitFor(() => expect(supplier.createPackage).toHaveBeenCalledWith(businessId, expect.objectContaining({ price_type: 'range', price_from: '1000', price_to: '750000' })))
@@ -333,7 +333,7 @@ describe('supplier services and packages', () => {
     expect(screen.getByLabelText('Service category')).toHaveFocus()
     expect(screen.getByLabelText('Service category')).toHaveAccessibleDescription('Choose a category.')
     expect(screen.getByLabelText('Package name')).toHaveAccessibleDescription('Give the package a name.')
-    expect(screen.getByLabelText('Upper price (₱)')).toHaveAccessibleDescription('Enter the upper price.')
+    expect(screen.getByLabelText('Highest price (₱)')).toHaveAccessibleDescription('Enter the highest price.')
     expect(screen.getByLabelText('Starting price (₱)')).toBeInvalid()
 
     await user.type(screen.getByLabelText('Package name'), 'Gold')

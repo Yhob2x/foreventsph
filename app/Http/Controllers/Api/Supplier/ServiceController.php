@@ -45,10 +45,10 @@ class ServiceController extends Controller
         ]);
 
         if (isset($data['price_to']) && ! isset($data['price_from'])) {
-            throw ValidationException::withMessages(['price_from' => 'Enter a starting price when an upper price is provided.']);
+            throw ValidationException::withMessages(['price_from' => 'Enter a starting price when a highest price is provided.']);
         }
         if (isset($data['price_from'], $data['price_to']) && MoneyAmount::compare($data['price_to'], $data['price_from']) < 0) {
-            throw ValidationException::withMessages(['price_to' => 'The upper price must be greater than or equal to the starting price.']);
+            throw ValidationException::withMessages(['price_to' => 'The highest price must be greater than or equal to the starting price.']);
         }
         if (isset($data['price_unit']) && ! isset($data['price_from'])) {
             throw ValidationException::withMessages(['price_unit' => 'Add a price before choosing a price unit.']);
@@ -78,7 +78,7 @@ class ServiceController extends Controller
         $from = array_key_exists('price_from', $data) ? $data['price_from'] : $item->price_from;
         $to = array_key_exists('price_to', $data) ? $data['price_to'] : $item->price_to;
         if ($to !== null && ($from === null || MoneyAmount::compare((string) $to, (string) $from) < 0)) {
-            throw ValidationException::withMessages(['price_to' => 'The upper price must be greater than or equal to the starting price.']);
+            throw ValidationException::withMessages(['price_to' => 'The highest price must be greater than or equal to the starting price.']);
         }
         $priceUnit = array_key_exists('price_unit', $data) ? $data['price_unit'] : $item->price_unit?->value;
         if ($priceUnit !== null && $from === null) {

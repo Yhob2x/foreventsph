@@ -78,7 +78,7 @@ const draftOf = (item: SupplierPackage | null, category: string): Draft => ({
 /** Said under a field that was left empty. Its key is the draft key; the field's id is `package-` and that key. */
 const MISSING: Partial<Record<keyof Draft, string>> = {
   category: 'Choose a category.', name: 'Give the package a name.', full_event: 'Choose the kind of event.', album: 'Choose an album.',
-  price_from: 'Enter a price.', price_to: 'Enter the upper price.', price_basis: 'Say what the price is for.',
+  price_from: 'Enter a price.', price_to: 'Enter the highest price.', price_basis: 'Say what the price is for.',
 }
 const GUESTS = 'Enter a whole number from 1 to 65,535.'
 const fieldId = (key: string) => `package-${key.replaceAll('_', '-')}`
@@ -154,7 +154,7 @@ export function PackageForm({ business, services, item, onSaved, onClose }: {
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({})
   const set = (change: Partial<Draft>) => {
     setDraft((old) => ({ ...old, ...change }))
-    // A changed field loses its message. The upper price is judged against the starting price, so it follows both.
+    // A changed field loses its message. The highest price is judged against the starting price, so it follows both.
     setErrors((old) => Object.fromEntries(Object.entries(old).filter(([key]) => !(key in change) && !(key === 'price_to' && 'price_from' in change))))
   }
   const [previewing, setPreviewing] = useState(false)
@@ -236,7 +236,7 @@ export function PackageForm({ business, services, item, onSaved, onClose }: {
       <DialogContent className={formDialog}>
         <DialogHeader>
           <DialogTitle>{item ? 'Edit package' : 'Add package'}</DialogTitle>
-          <DialogDescription>Pick your category, start from an example, then set your price. foreventsPh does not collect payments or confirm bookings.</DialogDescription>
+          <DialogDescription>Pick your category, start from an example, then set your price.</DialogDescription>
         </DialogHeader>
         <form noValidate className="grid gap-6" onSubmit={submit}>
           <div className="grid gap-6">
@@ -327,7 +327,7 @@ export function PackageForm({ business, services, item, onSaved, onClose }: {
               </>}
             </Section>
 
-            <Section id="package-price" title="Pricing" hint="Prices are indicative and do not represent a confirmed quotation or booking.">
+            <Section id="package-price" title="Pricing" hint="A guide for customers. You agree on the final price together.">
               <div className={fieldBox}>
                 <Label htmlFor="package-price-type">Pricing type</Label>
                 <select id="package-price-type" className={selectClass} value={draft.price_type} onChange={(event) => set({ price_type: event.target.value as PackageInput['price_type'] })}>
@@ -347,7 +347,7 @@ export function PackageForm({ business, services, item, onSaved, onClose }: {
                   </div>
                   {range && (
                     <div className={fieldBox}>
-                      <Label htmlFor="package-price-to">Upper price (₱)</Label>
+                      <Label htmlFor="package-price-to">Highest price (₱)</Label>
                       <Input id="package-price-to" className="peer" ref={(input) => input?.setCustomValidity(tooLow)} aria-invalid={!!(errors.price_to || tooLow)} aria-describedby="package-price-to-error" required inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={draft.price_to} onChange={(event) => set({ price_to: event.target.value })} onBlur={() => set({ price_to: withCommas(draft.price_to) })} />
                       {problem('price_to') || <p id="package-price-to-error" className="text-sm text-destructive empty:hidden peer-focus:hidden">{tooLow}</p>}
                     </div>
@@ -415,7 +415,7 @@ export function PackageForm({ business, services, item, onSaved, onClose }: {
                     }}>
                       <option value="">None</option>
                       {/* A linked service that was deactivated later stays listed, so the form shows what it sends. */}
-                      {services.filter((one) => one.is_active || one.id === draft.service).map((one) => <option key={one.id} value={one.id}>{one.name}{one.is_active ? '' : ' (inactive)'}</option>)}
+                      {services.filter((one) => one.is_active || one.id === draft.service).map((one) => <option key={one.id} value={one.id}>{one.name}{one.is_active ? '' : ' (hidden)'}</option>)}
                     </select>
                   </div>
                 )}
@@ -447,7 +447,7 @@ export function PackageForm({ business, services, item, onSaved, onClose }: {
                 />
               </ul>
               {priced && !cleanAmount(draft.price_from) && <p className="text-sm text-warning">You have not set a price yet, so this shows “Price on request”.</p>}
-              <p className="text-sm text-muted-foreground">Prices are indicative and do not represent a confirmed quotation or booking.</p>
+              <p className="text-sm text-muted-foreground">The price is a guide. You and the customer agree on the final price.</p>
               <Button type="button" className="h-11 justify-self-end px-5" onClick={() => setPreviewing(false)}>Back to the form</Button>
             </DialogContent>
           </Dialog>

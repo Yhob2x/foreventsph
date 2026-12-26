@@ -188,7 +188,7 @@ export function PublishCard({ business, level = 2 }: { business: Business; level
       <Heading id="publish-card" className="font-semibold">Go live</Heading>
       <p className="mt-1 mb-4 text-sm text-muted-foreground">
         {business.status === 'rejected' ? 'The last review asked for changes. Update your profile, then submit it again. ' : ''}
-        An admin reviews your profile before it appears in search. This is separate from the Verified badge.
+        A few short steps, saved each time you press Next. An admin then checks your profile, and after that customers can find you.
       </p>
       <PublishSteps business={business} />
     </section>

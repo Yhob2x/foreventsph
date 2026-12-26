@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - Plainer words and fewer repeats for first-time users (WP-9.12, WP-1.10)
+
+- **Owner request:** an audit of every role as a first-time user, with fixes. No migration, no new endpoint. Run `npm run build`.
+- **New suppliers:** on phones the Go live steps come before the list of "Add ..." rows that asked for the same things. The Verification tab links to the steps instead of repeating the whole form. The card says what happens: a few steps, an admin check, then customers can find you.
+- **Verification:** "evidence" is now "proof", with examples. A link may be typed without https://, and text that is not an address is refused before sending.
+- **Services and packages:** Hide and Show, Shown and Hidden, instead of Deactivate, Activate, Active and Inactive. "Highest price" replaces "Upper price", also in the server messages. Both forms use the same price labels and mark required fields with a *.
+- **Inquiry form:** a supplier that listed no events now offers every kind of event; the list was empty before. Mobile number comes before Email, and the event details are under an "optional" heading.
+- The home page says that messaging suppliers is free. "Share work" in the header is now "Add photos", which is what it opens. The new plan form marks its required fields. Back links are easier to tap.
+
 ## 2026-12-27 - Go live: photos inside the form, and a clear last step (WP-9.9)
 
 - **Owner feedback:** the form was complicated, and adding photos closed it. Photos are now uploaded in the Photos step. The upload starts as soon as the photos are chosen and the consent box is ticked, and the form stays on the step until the supplier presses Next. Next needs 3 photos.
