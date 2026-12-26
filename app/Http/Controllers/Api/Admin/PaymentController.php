@@ -67,16 +67,29 @@ class PaymentController extends Controller
     private function byReference(Collection $payments): Collection
     {
         $references = $payments->map(self::reference(...))->filter(fn (string $reference) => $reference !== '')->unique()->values();
+        if ($references->isEmpty()) {
+            return collect(); // without a condition below, every payment would match
+        }
 
         return SubscriptionPayment::query()->with('supplier')
             ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Confirmed, PaymentStatus::Refunded, PaymentStatus::PartiallyRefunded])
-            ->whereIn(DB::raw('LOWER(TRIM(payer_reference))'), $references)
+            ->where(fn ($query) => $references->each(fn (string $reference) => $query->orWhere(DB::raw(self::plainReference()), 'like', "%{$reference}%")))
             ->oldest('id')->get()->toBase()->groupBy(self::referenceKey(...));
     }
 
+    /** "1234 567 890" and "1234-567-890" are one payment. */
     private static function reference(SubscriptionPayment $payment): string
     {
-        return mb_strtolower(trim((string) $payment->payer_reference));
+        $plain = str_replace(SubscriptionPayment::REFERENCE_SEPARATORS, '', mb_strtolower((string) $payment->payer_reference));
+
+        // "GCash 1234567890123": a long number is the reference, the words around it are not.
+        return preg_match('/\d{8,}/', $plain, $number) === 1 ? $number[0] : $plain;
+    }
+
+    /** The same in SQL; built from the constant above only. */
+    private static function plainReference(): string
+    {
+        return array_reduce(SubscriptionPayment::REFERENCE_SEPARATORS, fn (string $sql, string $separator) => "REPLACE({$sql}, '{$separator}', '')", 'LOWER(payer_reference)');
     }
 
     private static function referenceKey(SubscriptionPayment $payment): string
@@ -101,7 +114,7 @@ class PaymentController extends Controller
     public function refund(Request $request, SubscriptionPayment $payment): PaymentResource
     {
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:9999999.99'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999.99'],
             'reason' => ['required', 'string', 'min:5', 'max:255'],
             'idempotency_key' => ['required', 'string', 'min:16', 'max:56'],
             'take_back' => ['sometimes', 'boolean'],

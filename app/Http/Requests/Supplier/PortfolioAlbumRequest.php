@@ -44,7 +44,7 @@ class PortfolioAlbumRequest extends FormRequest
                 $exists(fn ($slug) => EventType::query()->where('slug', $slug)->where('is_active', true)->exists(), 'Choose an available event type.')],
             'location' => ['sometimes', 'nullable', 'string', 'max:160',
                 $exists(fn ($slug) => Location::query()->active()->where('slug', $slug)->exists(), 'Choose an available location in Negros.')],
-            'event_month' => ['sometimes', 'nullable', 'date_format:Y-m'],
+            'event_month' => ['bail', 'sometimes', 'nullable', 'string', 'date_format:Y-m'],
             'category' => ['sometimes', 'nullable', 'string', 'max:160',
                 $exists(fn ($slug) => $this->supplier()->categories()->where('supplier_categories.slug', $slug)->where('supplier_categories.is_active', true)->exists(), 'Choose one of your business categories.')],
             'service' => ['sometimes', 'nullable', 'string', 'size:26',

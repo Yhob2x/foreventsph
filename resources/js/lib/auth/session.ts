@@ -1,5 +1,6 @@
 import { hashKey, type Query, type QueryClient } from '@tanstack/react-query'
 import { meQueryKey, type Me } from '@/lib/auth/api'
+import { clearRecentSearches } from '@/lib/public/search-session'
 
 const isMe = (query: Query) => query.queryHash === hashKey(meQueryKey)
 
@@ -8,6 +9,7 @@ const isMe = (query: Query) => query.queryHash === hashKey(meQueryKey)
  * Requests still under way are cancelled first, so a late answer cannot bring their data back.
  */
 export async function switchUser(queryClient: QueryClient, me: Me | null) {
+  if (me === null) clearRecentSearches()
   await queryClient.cancelQueries()
   // `me` itself is updated, not removed: the header and open pages keep watching it.
   queryClient.removeQueries({ predicate: (query) => !isMe(query) })

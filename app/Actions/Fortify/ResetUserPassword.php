@@ -25,7 +25,7 @@ class ResetUserPassword implements ResetsUserPasswords
         $this->audit->record('account.password_reset', $user, $user);
         // Whoever reads the admin's mailbox is the admin: the way in on a new device during a lockout.
         if ($user->isAdmin()) {
-            KnownAdminDevice::remember($user);
+            KnownAdminDevice::remember($user, byReset: true);
         }
     }
 }

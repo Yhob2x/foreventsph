@@ -37,7 +37,7 @@ class SaveProposalRequest extends FormRequest
             'availability' => ['nullable', Rule::enum(ProposalAvailability::class)],
             'photos' => ['sometimes', 'array', 'max:'.self::MAX_PHOTOS],
             'photos.*' => ['string', 'max:26', 'distinct'],
-            'valid_until' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.LocalDate::today()],
+            'valid_until' => ['bail', 'required', 'string', 'date_format:Y-m-d', 'after_or_equal:'.LocalDate::today()],
             'terms_note' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1', 'max:'.self::MAX_ITEMS],
             'items.*.description' => ['required', 'string', 'max:500'],

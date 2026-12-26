@@ -23,6 +23,9 @@ use Illuminate\Validation\ValidationException;
 /** Transactional service/package management for one supplier business (M10). */
 final class SupplierOfferingService
 {
+    /** Far above any real menu. A technical limit against endless rows, not a plan limit. */
+    private const MAX_OFFERINGS = 200;
+
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly ProfileCompleteness $completeness,
@@ -34,6 +37,9 @@ final class SupplierOfferingService
     {
         return DB::transaction(function () use ($supplier, $user, $data) {
             $this->lockAndAssertEditable($supplier);
+            if ($supplier->services()->count() >= self::MAX_OFFERINGS) {
+                throw ValidationException::withMessages(['name' => 'A business can have up to '.self::MAX_OFFERINGS.' services. Delete one you no longer offer first.']);
+            }
             $category = $this->assignedCategory($supplier, $data['category']);
 
             $service = new SupplierService;
@@ -110,6 +116,9 @@ final class SupplierOfferingService
     {
         return DB::transaction(function () use ($supplier, $user, $data) {
             $this->lockAndAssertEditable($supplier);
+            if ($supplier->packages()->count() >= self::MAX_OFFERINGS) {
+                throw ValidationException::withMessages(['name' => 'A business can have up to '.self::MAX_OFFERINGS.' packages. Delete one you no longer offer first.']);
+            }
             [$categoryId, $serviceId] = $this->resolvePackageLinks($supplier, $data);
 
             $package = new SupplierPackage;

@@ -3,6 +3,7 @@
 namespace App\Services\Suppliers;
 
 use App\Enums\SupplierMemberRole;
+use App\Enums\SupplierStatus;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
 use App\Models\SubscriptionPlan;
@@ -204,6 +205,10 @@ class SupplierTeamService
 
         DB::transaction(function () use ($supplier, $owner, $target) {
             $supplier = $this->lock($supplier);
+            // A new owner would hide from the reviewing admin who the suspended business belonged to.
+            if ($supplier->status === SupplierStatus::Suspended) {
+                throw ApiException::supplierSuspended();
+            }
             if ($target->is($owner) || $this->roleOf($supplier, $target) === null) {
                 throw ValidationException::withMessages(['user' => 'Choose a member of your team.']);
             }
@@ -216,6 +221,8 @@ class SupplierTeamService
             }
             $supplier->members()->updateExistingPivot($target->id, ['role' => SupplierMemberRole::Owner->value]);
             $supplier->members()->updateExistingPivot($owner->id, ['role' => SupplierMemberRole::Editor->value]);
+            // The new owner decides who joins; links of the former owner stop working.
+            SupplierInvite::query()->where('supplier_id', $supplier->id)->pending()->update(['revoked_at' => now()]);
 
             $this->audit->record('supplier.team.ownership_transferred', $owner, $supplier, changes: [
                 'from' => $owner->ulid, 'to' => $target->ulid,

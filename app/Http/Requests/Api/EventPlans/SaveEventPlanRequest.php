@@ -56,7 +56,7 @@ class SaveEventPlanRequest extends FormRequest
 
         return [
             // An event that has passed can still be edited, but no date may be moved into the past.
-            'event_date' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before:2100-01-01', function (string $attribute, mixed $value, \Closure $fail) use ($current): void {
+            'event_date' => ['bail', 'sometimes', 'nullable', 'string', 'date_format:Y-m-d', 'before:2100-01-01', function (string $attribute, mixed $value, \Closure $fail) use ($current): void {
                 if (is_string($value) && $value !== $current && $value < LocalDate::today()) {
                     $fail('The event date cannot be in the past.');
                 }

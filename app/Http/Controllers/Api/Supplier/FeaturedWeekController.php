@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Billing\PaymentResource;
 use App\Models\FeaturedPlacement;
 use App\Models\Location;
+use App\Models\SubscriptionPayment;
 use App\Models\Supplier;
 use App\Services\Billing\FeaturedWeekService;
 use App\Services\Billing\SubscriptionService;
@@ -58,14 +59,15 @@ class FeaturedWeekController extends Controller
     public function store(Request $request, Supplier $supplier): JsonResponse
     {
         Gate::authorize('billing', $supplier);
+        $request->merge(['payer_reference' => SubscriptionPayment::withPlainSpaces($request->input('payer_reference'))]);
         $data = $request->validate([
             'category' => ['required', 'string', 'max:160'],
             'location' => ['required', 'string', 'max:160'],
-            'starts_on' => ['required', 'date_format:Y-m-d'],
+            'starts_on' => ['bail', 'required', 'string', 'date_format:Y-m-d'],
             'method' => ['required', Rule::enum(PaymentMethod::class)],
-            'payer_reference' => ['required', 'string', 'min:4', 'max:100'],
+            'payer_reference' => SubscriptionPayment::REFERENCE_RULES,
             'idempotency_key' => ['required', 'string', 'min:16', 'max:64'],
-        ]);
+        ], SubscriptionPayment::REFERENCE_MESSAGES);
         [$payment, $created] = $this->weeks->book($supplier, $request->user(), $data);
 
         return (new PaymentResource($payment->load(PaymentResource::WITH)))->response()->setStatusCode($created ? 201 : 200);
@@ -74,7 +76,7 @@ class FeaturedWeekController extends Controller
     public function move(Request $request, Supplier $supplier, FeaturedPlacement $placement): JsonResponse
     {
         Gate::authorize('billing', $supplier);
-        $data = $request->validate(['starts_on' => ['required', 'date_format:Y-m-d']]);
+        $data = $request->validate(['starts_on' => ['bail', 'required', 'string', 'date_format:Y-m-d']]);
 
         return response()->json(['data' => FeaturedWeekService::present($this->weeks->move($supplier, $placement, $request->user(), $data['starts_on']))]);
     }

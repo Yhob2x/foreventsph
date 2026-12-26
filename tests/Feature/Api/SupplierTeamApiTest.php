@@ -14,6 +14,7 @@ use App\Models\SupplierInvite;
 use App\Models\User;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
+use App\Services\Suppliers\SupplierTeamService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -234,7 +235,9 @@ class SupplierTeamApiTest extends TestCase
         $this->actingAs($this->owner)->postJson($this->url('team/transfer'), ['user' => $outsider->ulid, 'confirm_name' => $this->supplier->name])
             ->assertUnprocessable();
 
+        [$invite] = app(SupplierTeamService::class)->invite($this->supplier, $this->owner, 'friend@example.test');
         $this->actingAs($this->owner)->postJson($this->url('team/transfer'), ['user' => $editor->ulid, 'confirm_name' => $this->supplier->name])->assertNoContent();
+        $this->assertFalse($invite->fresh()->isPending(), 'a link of the former owner still works');
         $this->assertSame(SupplierMemberRole::Owner, $this->supplier->members()->whereKey($editor->id)->first()->pivot->role);
         $this->assertSame(SupplierMemberRole::Editor, $this->supplier->members()->whereKey($this->owner->id)->first()->pivot->role);
         $log = AuditLog::where('action', 'supplier.team.ownership_transferred')->sole();

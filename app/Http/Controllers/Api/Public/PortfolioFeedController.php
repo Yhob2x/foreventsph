@@ -99,7 +99,7 @@ class PortfolioFeedController extends Controller
         $ordered = $curated ? $feed : $this->takeTurns($feed, ['appreciated' => 'appreciations_count', 'viewed' => 'views_count'][$sort] ?? null);
         try {
             $page = $ordered->cursorPaginate((int) ($filters['per_page'] ?? 24));
-        } catch (\UnexpectedValueException) {
+        } catch (\UnexpectedValueException|\InvalidArgumentException) { // the second: a cursor someone edited
             throw ValidationException::withMessages(['cursor' => 'This page belongs to another sort order. Start again from the first page.']);
         }
 

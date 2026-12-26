@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Validator;
 
 /** One inquiry message (WP-2.6): text only, up to 2,000 characters. Party checks are in the controllers. */
@@ -12,6 +13,11 @@ class StoreInquiryMessageRequest extends FormRequest
 
     public function authorize(): bool
     {
+        // Customers use this too, on addresses without a business.
+        if ($this->route('supplier') !== null) {
+            Gate::authorize('update', $this->route('supplier'));
+        }
+
         return true;
     }
 

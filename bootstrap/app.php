@@ -4,6 +4,7 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RedirectUnlessRole;
+use App\Http\Middleware\RefuseMalformedInput;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\ApiErrorRenderer;
 use Illuminate\Console\Scheduling\Schedule;
@@ -47,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Correlation id on every request (web + api).
         $middleware->prepend(AssignRequestId::class);
         $middleware->append(SecurityHeaders::class);
+        $middleware->append(RefuseMalformedInput::class);
 
         // Outside local and tests, only the APP_URL host and its subdomains are answered.
         $middleware->trustHosts();

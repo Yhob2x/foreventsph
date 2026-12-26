@@ -8,9 +8,9 @@ use App\Enums\UserStatus;
 use App\Models\AuditLog;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Notifications\ResetAdminPassword;
 use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\RoleSeeder;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -333,7 +333,7 @@ class AuthApiTest extends TestCase
         $unknown = $this->postJson('/forgot-password', ['email' => 'nobody@example.test'])->assertAccepted()->json();
         $this->assertSame($known, $unknown);
 
-        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
+        Notification::assertSentTo($user, ResetAdminPassword::class, function (ResetAdminPassword $notification) use ($user) {
             $url = $notification->toMail($user)->actionUrl;
 
             return str_starts_with($url, url('/reset-password?token=')) && str_contains($url, 'email=owner%40example.test');
@@ -398,7 +398,7 @@ class AuthApiTest extends TestCase
 
         $this->postJson('http://evil.example/forgot-password', ['email' => 'owner@example.test'])->assertAccepted();
 
-        Notification::assertSentTo($user, ResetPassword::class, fn (ResetPassword $notification) => str_starts_with($notification->toMail($user)->actionUrl, 'https://foreventsph.example/reset-password?token='));
+        Notification::assertSentTo($user, ResetAdminPassword::class, fn (ResetAdminPassword $notification) => str_starts_with($notification->toMail($user)->actionUrl, 'https://foreventsph.example/reset-password?token='));
     }
 
     public function test_accented_spellings_of_an_email_share_one_sign_in_limit(): void

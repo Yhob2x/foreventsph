@@ -19,6 +19,9 @@ use Illuminate\Validation\ValidationException;
 /** Event albums (WP-2.10): every change runs in a transaction under the supplier row lock. */
 final class PortfolioAlbumService
 {
+    /** Far above any real portfolio. A technical limit against endless rows, not a plan limit. */
+    private const MAX_ALBUMS = 500;
+
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly AlbumCollaboratorService $collaborators,
@@ -32,6 +35,9 @@ final class PortfolioAlbumService
     public function create(Supplier $supplier, User $user, array $attributes, ?array $tags = null): PortfolioAlbum
     {
         return $this->locked($supplier, function (Supplier $locked) use ($user, $attributes, $tags) {
+            if ($locked->portfolioAlbums()->count() >= self::MAX_ALBUMS) {
+                throw ValidationException::withMessages(['title' => 'A business can have up to '.self::MAX_ALBUMS.' albums. Delete one you no longer need first.']);
+            }
             $album = new PortfolioAlbum;
             $album->fill($attributes)->forceFill([
                 'ulid' => (string) Str::ulid(),

@@ -43,7 +43,10 @@ class EnsureUserIsActive
 
     private static function signIn(User $user): string
     {
-        return hash('sha256', $user->getRememberToken().$user->getAuthPassword().($user->getAttributes()['two_factor_confirmed_at'] ?? ''));
+        // The column itself: getRememberToken() is null for admins, which would hide a sign-out or suspension.
+        $stored = $user->getAttributes();
+
+        return hash('sha256', ($stored['remember_token'] ?? '').$user->getAuthPassword().($stored['two_factor_confirmed_at'] ?? ''));
     }
 
     private static function sessionEnded(Request $request, User $user): bool

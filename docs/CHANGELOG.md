@@ -2,6 +2,20 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - Security audit and fixes (WP-9.10)
+
+Report: `docs/security/SECURITY_AUDIT_REPORT.md`.
+
+- **24 findings, all fixed:** 1 High, 5 Medium, 18 Low. No way was found to read or change the records of somebody else, or to switch on a paid plan without an admin.
+- **Admin sign-in:** the limit of 10 wrong passwords or codes per account can no longer be skipped. Signing out ends that admin's sessions on every device.
+- **Password reset mail** is sent by the queue worker, so the answer does not show which emails have an account. The worker must run.
+- **Invites** to a plan stop working when the person who made them loses the right to invite. Open team invites end when a business gets a new owner.
+- **Admin review** shows a suspended business of the same owner, also when it was deleted. A suspended business cannot be given to a new owner.
+- **Payment references:** letters, numbers, spaces and `- . / # : _` only. The warning about a reused reference ignores spaces, hyphens and words around a long number.
+- **Technical limits** per business: 200 services, 200 packages and 500 albums.
+- `php artisan deploy:check` refuses more unsafe settings.
+- No migration. Run `npm run build`.
+
 ## 2026-12-26 - Launch without customer reviews (WP-5.1 parked, OD-14)
 
 - **Owner decision:** foreventsPh has no customer reviews or ratings. One unfair review or a misunderstanding would hurt a new business too much, and the site cannot confirm yet that a customer really hired the supplier.

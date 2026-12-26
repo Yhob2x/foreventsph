@@ -42,7 +42,7 @@ class SupplierInquiryController extends Controller
             'contact_mobile' => ['nullable', 'string', 'max:20', 'regex:/^[+0-9() .-]{7,20}$/'],
             'preferred_contact_method' => ['nullable', 'in:email,mobile,messenger'],
             'event_type' => ['nullable', 'string', 'max:160'],
-            'event_date' => ['nullable', 'date', 'after_or_equal:'.LocalDate::today()],
+            'event_date' => ['bail', 'nullable', 'string', 'date', 'after_or_equal:'.LocalDate::today()],
             'location' => ['nullable', 'string', 'max:160'],
             'guest_count' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'budget' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],

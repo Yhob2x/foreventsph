@@ -14,12 +14,18 @@ class DeployCheck extends Command
     public function handle(): int
     {
         $hashKey = (string) config('app.identifier_hash_key');
+        $mailer = (string) config('mail.default');
         $problems = array_keys(array_filter([
             'APP_ENV must be production.' => config('app.env') !== 'production',
             'APP_DEBUG must be false: error pages would show code and settings.' => (bool) config('app.debug'),
             'SESSION_SECURE_COOKIE must be true: the sign-in cookie could travel without HTTPS.' => config('session.secure') !== true,
-            'IDENTIFIER_HASH_KEY must be a long random value, not APP_KEY.' => $hashKey === '' || $hashKey === config('app.key'),
-            'TRUSTED_PROXIES must list addresses, not *: visitors could choose their own address and pass every limit.' => str_contains((string) config('app.trusted_proxies'), '*'),
+            'IDENTIFIER_HASH_KEY must be a long random value, not APP_KEY.' => strlen($hashKey) < 32 || $hashKey === config('app.key'),
+            'TRUSTED_PROXIES must list addresses, not *, /0 or REMOTE_ADDR: visitors could choose their own address and pass every limit.' => preg_match('~\*|REMOTE_ADDR|/0+\s*(,|$)~i', (string) config('app.trusted_proxies')) === 1,
+            'APP_URL must start with https://.' => ! str_starts_with((string) config('app.url'), 'https://'),
+            'CORS_ALLOWED_ORIGINS must list full addresses, not *: another site could read a signed-in visitor\'s data.' => str_contains(implode(',', config('cors.allowed_origins')), '*'),
+            'SESSION_HTTP_ONLY must be true: scripts could read the sign-in cookie.' => config('session.http_only') !== true,
+            'MAIL_MAILER must send real mail, not log: password reset links would be written to the log file.' => array_intersect([$mailer, ...config("mail.mailers.{$mailer}.mailers", [])], ['log', 'array']) !== [],
+            'QUEUE_CONNECTION must not be sync: password reset would show which emails have an account.' => config('queue.default') === 'sync',
         ]));
         foreach ($problems as $problem) {
             $this->error($problem);

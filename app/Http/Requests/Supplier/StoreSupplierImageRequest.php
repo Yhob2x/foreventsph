@@ -4,8 +4,9 @@ namespace App\Http\Requests\Supplier;
 
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
-/** Logo and cover uploads (M09). Authorization is checked in the controller through SupplierPolicy. */
+/** Logo and cover uploads (M09). */
 class StoreSupplierImageRequest extends FormRequest
 {
     /**
@@ -16,6 +17,7 @@ class StoreSupplierImageRequest extends FormRequest
     public static function imageRules(): array
     {
         return [
+            'bail', // the closure below needs a real file
             'required',
             'file',
             'image',
@@ -29,6 +31,14 @@ class StoreSupplierImageRequest extends FormRequest
                 }
             },
         ];
+    }
+
+    public function authorize(): bool
+    {
+        // Non-members get 404 before any validation detail is returned.
+        Gate::authorize('update', $this->route('supplier'));
+
+        return true;
     }
 
     /** @return array<string, mixed> */

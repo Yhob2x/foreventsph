@@ -194,6 +194,8 @@ Every error for a path under `api/*`, or for any request that expects JSON, is r
 
 | HTTP | `code` | `message` | Typical cause |
 |---|---|---|---|
+| 400 | `BAD_REQUEST` | The request is malformed. | HTTP 400; also text that is not valid UTF-8 or holds a NUL byte |
+| 403 | `SESSION_REQUIRED` | Sign in from the foreventsPh website. | `POST /auth/google` sent from outside the site |
 | 401 | `UNAUTHENTICATED` | Please sign in to continue. | `AuthenticationException` or HTTP 401 |
 | 403 | `FORBIDDEN` | You are not allowed to perform this action. | Policy/Gate denial, `AuthorizationException`, Sanctum origin mismatch, HTTP 403 |
 | 404 | `NOT_FOUND` | The requested resource was not found. | Unknown route, `ModelNotFoundException`, `denyAsNotFound()` (tested: unknown `/api/v1/*` route) |
@@ -220,7 +222,6 @@ Every error for a path under `api/*`, or for any request that expects JSON, is r
 
 Notes:
 - `GET /api/v1/health` returns `503` with its own **health body**, not this envelope (§5.1).
-- Blueprint §12 lists 400 among the envelope statuses; there is no dedicated `BAD_REQUEST` code yet — a 400 is rendered as `HTTP_ERROR`. See §8.
 - Clients must branch on `status` + `code`, never on `message` text. The frontend's `toApiError()` adds two client-only codes: `NETWORK_ERROR` (no response) and `UNKNOWN_ERROR`.
 
 ---
@@ -835,7 +836,7 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 | Method | Path | Body | Response |
 |---|---|---|---|
 | GET | `/billing` | — | `200 { data: { current: Subscription\|null, current_plan: {code,name}, pending_payment: Payment\|null, plan_held (the paid period is over and the plan stays on until the waiting payment is checked), plans: PlanOffer[], payment_instructions: string\|null, payments: Payment[] (last 20), can_manage, trial_offer: {plan (name), days}\|null, pro_window (the window about the paid plan may open by itself) } }` |
-| POST | `/billing/checkout` | `plan_code`, `billing_interval` (`monthly`\|`annual`), `method` (`gcash_manual`\|`bank_transfer_manual`), `payer_reference` (4–100), `idempotency_key` (16–64) | `201 { data: Payment }`; same key again `200` with the same payment; `409 PAYMENT_PENDING`; `422` when payments are not open (no instructions), the plan is not offered or is the default, or there is no price for the interval; suspended business `409`. Throttle 10/min |
+| POST | `/billing/checkout` | `plan_code`, `billing_interval` (`monthly`\|`annual`), `method` (`gcash_manual`\|`bank_transfer_manual`), `payer_reference` (4–100, at least 4 letters or digits; letters, digits, spaces and `- . / # : _`), `idempotency_key` (16–64) | `201 { data: Payment }`; same key again `200` with the same payment; `409 PAYMENT_PENDING`; `422` when payments are not open (no instructions), the plan is not offered or is the default, or there is no price for the interval; suspended business `409`. Throttle 10/min |
 | POST | `/billing/payments/{payment}/withdraw` | — | `200 { data: Payment }` (pending → `void`); `409 PAYMENT_NOT_PENDING` |
 | POST | `/billing/cancel`, `/billing/resume` | — | `200 { data: Subscription }`; `409 NO_PAID_SUBSCRIPTION` |
 | POST | `/billing/trial` | — | `201 { data: Subscription }` with `trial: true` (BR-373); `409 TRIAL_USED` (this business or this owner had one) or `TRIAL_NOT_AVAILABLE` |
@@ -1055,7 +1056,7 @@ A report on a plan can be resolved with `hide_plan`. Admin endpoints never open 
 | 409 | `PLAN_CHANGED` | The plan or the choices changed after the preview |
 | 409 | `PLAN_HIDDEN` | An admin took the plan down; it can come back only as public, after a review |
 | 409 | `PLAN_VERSION_CHANGED` | The version an admin decided on is no longer waiting |
-| 410 | `INVITE_UNAVAILABLE` | The invite was used, cancelled or has expired |
+| 410 | `INVITE_UNAVAILABLE` | The invite was used, cancelled or has expired, or the person who made it may no longer invite |
 
 - Audit: `event_plan.published`, `.unpublished`, `.copied`, `.approved`, `.rejected`, `.hidden`, `.restored`, `.publishing_suspended`, `.publishing_allowed`, `.member_invited`, `.member_joined`, `.member_role_changed`, `.member_removed`, `.member_left`, `.analytics_exported`, `platform_setting.planner_weights_updated`. Admin decisions keep the reason and the status before and after.
 - Schedule: `event-plans:remind` every day at 08:00 Manila sends one in-app notice per person and plan for what is due within 3 days.
@@ -1337,5 +1338,4 @@ All admin endpoints require `admin` (or `super_admin`), verified email. Every wr
 | Staff accounts | `members` endpoints | OD-10 |
 | Review eligibility | `/me/reviews` rules | OD-14 |
 | Lead caps | Distribution limits | OD-15 |
-| `400 BAD_REQUEST` | Blueprint §12 lists 400; renderer maps it to generic `HTTP_ERROR` | Add a `BAD_REQUEST` mapping or update the blueprint |
 | `HttpResponseException` | Fixed: `ApiErrorRenderer` returns `$e->getResponse()` unchanged (tested in `ErrorRendererApiTest`) | — |

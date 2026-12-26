@@ -92,7 +92,7 @@ class PublicSupplierResource extends JsonResource
                 'name' => $package->name,
                 'description' => $package->description,
                 'category' => $package->category ? ['slug' => $package->category->slug, 'name' => $package->category->name] : null,
-                'service' => $package->service?->name,
+                'service' => $package->service?->is_active ? $package->service->name : null,
                 'price_type' => $package->price_type?->value,
                 'price_from' => $package->price_from,
                 'price_to' => $package->price_to,

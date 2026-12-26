@@ -25,8 +25,8 @@ class QuotationRequest extends FormRequest
         return [
             'customer_name' => ['nullable', 'string', 'max:120'],
             'event_name' => ['nullable', 'string', 'max:120'],
-            'event_date' => ['nullable', 'date_format:Y-m-d'],
-            'valid_until' => ['nullable', 'date_format:Y-m-d'],
+            'event_date' => ['bail', 'nullable', 'string', 'date_format:Y-m-d'],
+            'valid_until' => ['bail', 'nullable', 'string', 'date_format:Y-m-d'],
             'inclusions' => ['nullable', 'string', 'max:1000'],
             'note' => ['nullable', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:1', 'max:'.self::MAX_LINES],

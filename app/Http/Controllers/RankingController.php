@@ -155,6 +155,7 @@ class RankingController extends Controller
     /** @return array{?SupplierCategory, ?Location} unknown slugs are 404 */
     private function scope(Request $request): array
     {
+        abort_if(is_array($request->query('category')) || is_array($request->query('town')), 404);
         $category = $request->filled('category')
             ? SupplierCategory::query()->active()->where('slug', (string) $request->query('category'))->first() ?? abort(404)
             : null;

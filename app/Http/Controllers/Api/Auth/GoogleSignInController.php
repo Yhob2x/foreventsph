@@ -29,6 +29,11 @@ class GoogleSignInController extends Controller
         RegisterSupplier $registerSupplier,
         RegisterCustomer $registerCustomer,
     ): JsonResponse {
+        // Without the site's own address in the request there is no session to sign in to; stop before an account is made.
+        if (! $request->hasSession()) {
+            throw new ApiException(403, 'SESSION_REQUIRED', 'Sign in from the foreventsPh website.');
+        }
+
         $google = $tokens->verify($request->string('credential')->toString());
         if ($google === null) {
             throw new ApiException(401, 'GOOGLE_TOKEN_INVALID', 'Google sign-in failed. Please try again.');

@@ -34,6 +34,7 @@ import { toast } from '@/lib/toast'
 import { recordProfileView } from '@/lib/public/supplier-activity'
 import { isShareRef, recordShareVisit } from '@/lib/public/share-visits'
 import { MoreFromRankingStrip, type MoreFromRanking } from '@/components/public/more-from-ranking'
+import { mailto } from '@/lib/utils'
 
 type Tab = 'work' | 'about'
 const TABS: { key: Tab; label: string }[] = [
@@ -667,7 +668,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
                 {value?.startsWith('http') ? (
                   <a className="text-brand-strong underline" href={value} target="_blank" rel="noreferrer">{value}</a>
                 ) : value?.includes('@') && label === 'Email' ? (
-                  <a className="text-brand-strong underline" href={`mailto:${value}`}>{value}</a>
+                  <a className="text-brand-strong underline" href={mailto(value)}>{value}</a>
                 ) : (
                   value
                 )}

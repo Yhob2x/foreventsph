@@ -197,6 +197,9 @@ class SubscriptionService
 
     public function confirm(SubscriptionPayment $payment, User $admin, ?string $note = null): SubscriptionPayment
     {
+        // Before the transaction: read inside it, MySQL would answer later reads from before the lock.
+        $payment->loadMissing('supplier');
+
         return DB::transaction(function () use ($payment, $admin, $note) {
             $locked = $this->lock($payment->supplier);
             $payment = SubscriptionPayment::query()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
@@ -377,6 +380,8 @@ class SubscriptionService
      */
     public function refund(SubscriptionPayment $payment, User $admin, string $amount, string $reason, string $key, bool $takeBack = false): SubscriptionPayment
     {
+        $payment->loadMissing('supplier'); // as in confirm()
+
         return DB::transaction(function () use ($payment, $admin, $amount, $reason, $key, $takeBack) {
             $locked = $this->lock($payment->supplier);
             $payment = SubscriptionPayment::query()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();

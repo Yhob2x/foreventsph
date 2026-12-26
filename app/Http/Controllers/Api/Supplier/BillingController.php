@@ -61,13 +61,14 @@ class BillingController extends Controller
     public function checkout(Request $request, Supplier $supplier): JsonResponse
     {
         Gate::authorize('billing', $supplier);
+        $request->merge(['payer_reference' => SubscriptionPayment::withPlainSpaces($request->input('payer_reference'))]);
         $data = $request->validate([
             'plan_code' => ['required', 'string', 'max:32'],
             'billing_interval' => ['required', Rule::enum(BillingInterval::class)],
             'method' => ['required', Rule::enum(PaymentMethod::class)],
-            'payer_reference' => ['required', 'string', 'min:4', 'max:100'],
+            'payer_reference' => SubscriptionPayment::REFERENCE_RULES,
             'idempotency_key' => ['required', 'string', 'min:16', 'max:64'],
-        ]);
+        ], SubscriptionPayment::REFERENCE_MESSAGES);
         [$payment, $created] = $this->billing->checkout($supplier, $request->user(), $data);
 
         return (new PaymentResource($payment->load(PaymentResource::WITH)))->response()->setStatusCode($created ? 201 : 200);

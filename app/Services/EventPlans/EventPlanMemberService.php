@@ -3,6 +3,7 @@
 namespace App\Services\EventPlans;
 
 use App\Enums\EventPlanRole;
+use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
 use App\Models\EventPlan;
 use App\Models\EventPlanMember;
@@ -76,6 +77,11 @@ class EventPlanMemberService
             if ($member === null || ! $member->isPending()) {
                 throw $this->unavailable();
             }
+            // Whoever made the link must still be allowed to: not after losing the role, a suspension or a closed account.
+            $inviter = User::find($member->invited_by_user_id);
+            if ($inviter?->status !== UserStatus::Active || ! $plan->roleOf($inviter)?->canManage()) {
+                throw $this->unavailable();
+            }
             // Holding the link is not enough: it must be the account whose verified address was invited.
             if ($user->email_verified_at === null || mb_strtolower($user->email) !== $member->email) {
                 throw new ApiException(403, 'INVITE_EMAIL_MISMATCH', 'This invite is for a different email. Sign in with the Google account it was sent to.');
@@ -103,6 +109,9 @@ class EventPlanMemberService
             }
             $before = $member->role->value;
             $member->forceFill(['role' => $role])->save();
+            if ($member->user_id !== null && ! $role->canManage()) {
+                $this->dropInvitesOf($plan, $member->user_id);
+            }
             $this->plans->log($plan, $actor, 'members.role_changed');
             $this->audit->record('event_plan.member_role_changed', $actor, $plan, changes: ['member' => $member->ulid, 'role' => ['before' => $before, 'after' => $role->value]]);
         });
@@ -147,14 +156,19 @@ class EventPlanMemberService
     {
         if ($member->user_id !== null) {
             $plan->tasks()->where('assigned_user_id', $member->user_id)->update(['assigned_user_id' => null]);
-            // Links they made and nobody used yet would let people in after they are gone.
-            $plan->members()->whereNull('user_id')->where('invited_by_user_id', $member->user_id)->delete();
+            $this->dropInvitesOf($plan, $member->user_id);
             // The organizer's person is gone, so the plan can have another organizer. Their staff leaving changes nothing.
             if ($member->role === EventPlanRole::Administrator && $plan->organizer?->members()->whereKey($member->user_id)->exists()) {
                 $plan->forceFill(['organizer_supplier_id' => null])->save();
             }
         }
         $member->delete();
+    }
+
+    /** Links they made and nobody used yet would let people in after they lost the right to invite. */
+    private function dropInvitesOf(EventPlan $plan, int $userId): void
+    {
+        $plan->members()->whereNull('user_id')->where('invited_by_user_id', $userId)->delete();
     }
 
     private function unavailable(): ApiException

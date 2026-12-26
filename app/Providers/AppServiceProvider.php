@@ -14,6 +14,7 @@ use App\Services\Inquiries\InquiryMessageService;
 use App\Support\Auth\KnownAdminDevice;
 use App\Support\VisitorAddress;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -67,6 +68,13 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
+        // Laravel changes the remember token at sign-out only when getRememberToken() has one; for admins it never does.
+        Event::listen(function (Logout $event): void {
+            if ($event->user instanceof User && $event->user->isAdmin()) {
+                $event->user->forceFill(['remember_token' => Str::random(60)])->save();
+            }
+        });
+
         // Default API budget: per signed-in user, otherwise per IP address.
         RateLimiter::for('api', function (Request $request) {
             // One page load is 8 to 10 requests, and several phones can share one account at guest check-in.
@@ -79,6 +87,9 @@ class AppServiceProvider extends ServiceProvider
         // Named auth limiters (docs/API_DOCUMENTATION.md §3.2). Keys are hashed so raw emails
         // and IPs are not stored in the cache.
         // The per-IP limit stops one address from trying many emails.
+        // Refused: JSON gets a 422, a plain form a redirect back; counting only the first would leave the second without a limit.
+        // A 409 is an expired sign-in, where nothing was checked.
+        $refused = fn ($response) => ! $response->isSuccessful() && $response->getStatusCode() !== 409;
         RateLimiter::for('login', fn (Request $request) => [
             Limit::perMinute(5)->by('login:'.self::limiterKey(self::emailKey($request).'|'.VisitorAddress::of($request))),
             Limit::perMinute(20)->by('login-ip:'.self::limiterKey(VisitorAddress::of($request))),
@@ -87,18 +98,23 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinutes(15, 10)->by(($device = KnownAdminDevice::keyFor($request, self::text($request, 'email'))) !== null
                 ? 'login-device:'.self::limiterKey($device)
                 : 'login-account:'.self::limiterKey(self::emailKey($request)))
-                ->after(fn ($response) => $response->getStatusCode() === 422),
+                ->after($refused),
         ]);
         // The code step after the password (BR-313): wrong codes are counted per account, so a new session or address gives
         // no new tries. As above, a browser the admin used before has its own count.
-        RateLimiter::for('two-factor', function (Request $request) {
-            $user = $request->user() ?? User::find($request->session()->get('login.id'));
-            $device = $user === null ? null : KnownAdminDevice::keyFor($request, $user->email);
+        RateLimiter::for('two-factor', function (Request $request) use ($refused) {
+            // At sign-in the account is the one being signed in to, also when this session belongs to another account.
+            $user = $request->is('two-factor-challenge') ? User::find($request->session()->get('login.id')) : $request->user();
+            $address = Limit::perMinute(20)->by('two-factor-ip:'.self::limiterKey(VisitorAddress::of($request)));
+            if ($user === null) {
+                return $address; // no code is checked, and a count here would be shared by every visitor
+            }
+            $device = KnownAdminDevice::keyFor($request, $user->email, afterCode: true);
 
             return [
-                Limit::perMinute(20)->by('two-factor-ip:'.self::limiterKey(VisitorAddress::of($request))),
-                Limit::perMinutes(15, 10)->by($device !== null ? 'two-factor-device:'.self::limiterKey($device) : 'two-factor-account:'.self::limiterKey((string) $user?->id))
-                    ->after(fn ($response) => $response->getStatusCode() === 422),
+                $address,
+                Limit::perMinutes(15, 10)->by($device !== null ? 'two-factor-device:'.self::limiterKey($device) : 'two-factor-account:'.self::limiterKey((string) $user->id))
+                    ->after($refused),
             ];
         });
         RateLimiter::for('google-sign-in', fn (Request $request) => Limit::perMinute(10)
@@ -235,7 +251,8 @@ class AppServiceProvider extends ServiceProvider
     /** MySQL finds "ádmin@…" and "admin@…" as the same account, so both must share one limit. */
     private static function emailKey(Request $request): string
     {
-        return Str::lower(Str::ascii(self::text($request, 'email')));
+        // Lower case first, as sign-in does: Str::ascii drops letters like the Kelvin sign, which lower case turns into "k".
+        return Str::ascii(mb_strtolower(self::text($request, 'email')));
     }
 
     /** A field as text; an array or other shape counts as empty here and is refused by validation. */

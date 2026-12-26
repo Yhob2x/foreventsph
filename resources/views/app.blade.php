@@ -60,7 +60,8 @@
         @vite(['resources/js/app.tsx', ...($area ? ["resources/js/layouts/{$area[1]}-layout.tsx"] : []), "resources/js/pages/{$page['component']}.tsx"])
     </head>
     <body>
-        <x-inertia::app />
+        {{-- <x-inertia::app /> without SSR, plus JSON_HEX_TAG: its plain JSON lets a name like "<!--<script>" swallow the rest of the page. --}}
+        <script data-page="app" type="application/json">{!! json_encode($page, JSON_HEX_TAG | JSON_THROW_ON_ERROR) !!}</script><div id="app"></div>
         {{-- The bar every page has, until the scripts draw the page (app.css hides it then); the message is for scripts that never arrive. --}}
         <div class="boot">
             <div aria-hidden="true" class="h-16 border-b border-border">

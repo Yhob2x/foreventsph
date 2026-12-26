@@ -25,7 +25,7 @@ class StoreEventRequestRequest extends FormRequest
             'categories' => ['required', 'array', 'min:1', 'max:5'],
             'categories.*' => ['required', 'string', 'distinct', Rule::exists('supplier_categories', 'slug')->where('is_active', true)],
             'event_type' => ['required', 'string', Rule::exists('event_types', 'slug')->where('is_active', true)],
-            'event_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.LocalDate::today()],
+            'event_date' => ['bail', 'required', 'string', 'date_format:Y-m-d', 'after_or_equal:'.LocalDate::today()],
             'location' => ['required', 'string', Rule::exists('locations', 'slug')->where('is_active', true)
                 ->whereIn('type', [LocationType::City->value, LocationType::Municipality->value])],
             'guest_count' => ['required', 'integer', 'min:1', 'max:65535'],

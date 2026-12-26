@@ -23,6 +23,7 @@ import { useListParams } from '@/lib/admin/use-list-params'
 import { peso } from '@/lib/format/price'
 import { toast } from '@/lib/toast'
 import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+import { mailto } from '@/lib/utils'
 
 const STATUS_LABEL: Record<AdminEventRequestStatus, string> = {
   draft: 'Draft', submitted: 'Submitted', matching: 'Matching', open: 'Open', closed: 'Closed',
@@ -207,7 +208,7 @@ export function AdminEventRequestsPage() {
                   <p className="text-base font-semibold">{request.customer?.name ?? 'Customer details erased'}</p>
                   <StatusPill status={request.status} label={STATUS_LABEL[request.status]} />
                 </div>
-                {request.customer && <p><a href={`mailto:${request.customer.email}`} className="break-all text-brand-strong underline">{request.customer.email}</a></p>}
+                {request.customer && <p><a href={mailto(request.customer.email)} className="break-all text-brand-strong underline">{request.customer.email}</a></p>}
                 {request.customer?.mobile_number && <p><a href={`tel:${request.customer.mobile_number}`} className="text-brand-strong underline">{request.customer.mobile_number}</a></p>}
                 {request.admin_note && <p className="text-muted-foreground">Note: {request.admin_note}</p>}
                 <h3 className="mt-4 font-semibold">Matched suppliers</h3>

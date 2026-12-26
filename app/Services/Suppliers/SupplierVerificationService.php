@@ -212,26 +212,32 @@ final class SupplierVerificationService
         $page = self::pageUsername($supplier->facebook_url);
         $phone = (string) $supplier->public_phone;
         // shortcut: reads every name in PHP, fine for some thousand businesses; store a normalized name when there are more.
-        $lookalikes = Supplier::query()->whereKeyNot($supplier->id)->pluck('name', 'id')
+        // A suspended business its owner deleted counts too: starting again under the same name must not hide the suspension.
+        $others = fn () => Supplier::withTrashed()->whereKeyNot($supplier->id)
+            ->where(fn ($query) => $query->whereNull('deleted_at')->orWhere('status', SupplierStatus::Suspended));
+        $lookalikes = $others()->pluck('name', 'id')
             ->filter(fn (string $name) => self::similarName($name, $supplier->name))->keys();
         $isOwner = fn ($members) => $members->where('supplier_users.role', SupplierMemberRole::Owner->value);
         $owners = $isOwner($supplier->members())->pluck('users.id');
 
-        return Supplier::query()->whereKeyNot($supplier->id)
+        return $others()
             ->where(fn ($query) => $query->whereIn('id', $lookalikes)
+                ->orWhere(fn ($q) => $q->where('status', SupplierStatus::Suspended)->whereHas('members', fn ($members) => $isOwner($members)->whereIn('users.id', $owners)))
                 ->when($page !== '', fn ($q) => $q->orWhereRaw("REPLACE(LOWER(facebook_url), '.', '') LIKE ?", ["%/{$page}%"]))
                 ->when($phone !== '', fn ($q) => $q->orWhere('public_phone', $phone)))
             ->withExists(['members as same_owner' => fn ($members) => $isOwner($members)->whereIn('users.id', $owners)])
             ->orderBy('name')
-            ->get(['id', 'ulid', 'name', 'status', 'facebook_url', 'public_phone'])
+            ->get(['id', 'ulid', 'name', 'status', 'facebook_url', 'public_phone', 'deleted_at'])
             ->map(fn (Supplier $other) => [
                 'id' => $other->ulid,
-                'name' => $other->name,
+                'name' => $other->name.($other->trashed() ? ' (deleted by its owner)' : ''),
                 'status' => $other->status->value,
                 'same' => array_keys(array_filter([
                     'name' => $lookalikes->contains($other->id),
                     'Facebook Page' => $page !== '' && self::pageUsername($other->facebook_url) === $page,
                     'phone' => $phone !== '' && $other->public_phone === $phone,
+                    // An owner may run several businesses; one of them suspended is what the admin must know.
+                    'owner' => $other->same_owner && $other->status === SupplierStatus::Suspended,
                 ])),
                 'same_owner' => (bool) $other->same_owner,
             ])

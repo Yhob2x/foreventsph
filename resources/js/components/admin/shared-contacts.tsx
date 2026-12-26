@@ -11,7 +11,7 @@ export function SharedContacts({ items }: { items: SharedContact[] }) {
         {items.map((item) => (
           <li key={item.id} className="break-words">
             <a href={publicationReviewUrl(item.id)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium underline sm:min-h-6">{item.name}</a>
-            {' '}({humanize(item.status).toLowerCase()}): same {item.same.map((what) => what === 'name' ? 'or similar name' : what).join(' and ')}{item.same_owner && ', same owner'}
+            {' '}({humanize(item.status).toLowerCase()}): same {item.same.map((what) => what === 'name' ? 'or similar name' : what).join(' and ')}{item.same_owner && !item.same.includes('owner') && ', same owner'}
           </li>
         ))}
       </ul>

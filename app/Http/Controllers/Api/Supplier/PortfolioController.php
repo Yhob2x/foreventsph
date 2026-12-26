@@ -60,7 +60,7 @@ class PortfolioController extends Controller
     {
         Gate::authorize('update', $supplier);
         $data = $request->validate([
-            'url' => ['required', 'string', 'max:500', function (string $attribute, mixed $value, Closure $fail) {
+            'url' => ['bail', 'required', 'string', 'max:500', function (string $attribute, mixed $value, Closure $fail) {
                 if (VideoLink::parse($value) === null) {
                     $fail(is_string($value) && preg_match('#facebook\.com/share/#i', $value)
                         ? 'Open the video on Facebook, then copy the address from your browser. Share links do not say which video it is.'

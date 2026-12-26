@@ -26,7 +26,7 @@ class SaveEventPlanItemRequest extends FormRequest
         $new = $this->isMethod('POST');
         $required = $new ? 'required' : 'sometimes';
         $notes = ['sometimes', 'nullable', 'string', 'max:2000'];
-        $date = ['sometimes', 'nullable', 'date_format:Y-m-d', 'after:2000-01-01', 'before:2100-01-01'];
+        $date = ['bail', 'sometimes', 'nullable', 'string', 'date_format:Y-m-d', 'after:2000-01-01', 'before:2100-01-01'];
         $amount = ['sometimes', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'];
         $category = ['sometimes', 'nullable', 'string', Rule::exists('supplier_categories', 'slug')->where('is_active', true)];
         $completed = $new ? [] : ['completed' => ['sometimes', 'boolean']];
@@ -58,8 +58,8 @@ class SaveEventPlanItemRequest extends FormRequest
                 'is_confirmed' => ['sometimes', 'boolean'],
             ] + $completed,
             'run-sheet' => [
-                'starts_at' => [$required, 'date_format:H:i'],
-                'ends_at' => ['sometimes', 'nullable', 'date_format:H:i'],
+                'starts_at' => ['bail', $required, 'string', 'date_format:H:i'],
+                'ends_at' => ['bail', 'sometimes', 'nullable', 'string', 'date_format:H:i'],
                 'is_next_day' => ['sometimes', 'boolean'],
                 'title' => [$required, 'string', 'max:150'],
                 'responsible' => ['sometimes', 'nullable', 'string', 'max:100'],
@@ -70,7 +70,7 @@ class SaveEventPlanItemRequest extends FormRequest
             'payments' => [
                 'description' => [$required, 'string', 'max:150'],
                 'amount' => [$required, 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
-                'paid_on' => [$required, 'date_format:Y-m-d', 'after:2000-01-01', 'before:2100-01-01'],
+                'paid_on' => ['bail', $required, 'string', 'date_format:Y-m-d', 'after:2000-01-01', 'before:2100-01-01'],
                 'budget_item' => ['sometimes', 'nullable', 'string', 'max:26'],
                 'notes' => $notes,
             ],
@@ -79,7 +79,7 @@ class SaveEventPlanItemRequest extends FormRequest
                 'group' => ['sometimes', 'nullable', 'string', 'max:60'],
                 'notes' => $notes,
                 'supplier_category' => $category,
-                'link_url' => ['sometimes', 'nullable', 'string', 'max:500', 'url:http,https'],
+                'link_url' => ['sometimes', 'nullable', 'string', 'max:500', 'url:http,https', 'not_regex:~^https?://[^/?#]*@~i'],
             ],
         };
     }

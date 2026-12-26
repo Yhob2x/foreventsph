@@ -110,7 +110,7 @@ trait SupplierProfileRules
             }],
             'instagram_url' => ['sometimes', 'nullable', 'url:https', 'max:255', $this->hostRule('instagram_url')],
             'tiktok_url' => ['sometimes', 'nullable', 'url:https', 'max:255', $this->hostRule('tiktok_url')],
-            'website_url' => ['sometimes', 'nullable', 'url:http,https', 'max:255'],
+            'website_url' => ['sometimes', 'nullable', 'url:http,https', 'max:255', 'not_regex:~^https?://[^/?#]*@~i'],
             'years_in_business' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100'],
         ];
     }
@@ -118,7 +118,7 @@ trait SupplierProfileRules
     private function hostRule(string $field): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($field) {
-            $url = parse_url((string) $value) ?: [];
+            $url = is_string($value) ? (parse_url($value) ?: []) : [];
             $host = preg_replace('/^www\./', '', strtolower($url['host'] ?? ''));
             if (! in_array($host, self::$socialHosts[$field], true) || isset($url['user']) || isset($url['port'])) {
                 $fail('Enter the full link to your page on '.match ($field) {
@@ -140,6 +140,8 @@ trait SupplierProfileRules
             'public_email.email' => 'Enter an email address like name@example.com.',
             'public_phone.regex' => 'Enter a Philippine number, for example 0917 123 4567.',
             'facebook_url.required' => 'Your Facebook Page is required while your profile is published or in review.',
+            // facebook.com@evil.example opens evil.example.
+            'website_url.not_regex' => 'Enter the link without a name or password before the website address.',
             '*.url' => 'Enter a full link starting with https://.',
             'years_in_business.max' => 'Enter a number from 0 to 100.',
         ];

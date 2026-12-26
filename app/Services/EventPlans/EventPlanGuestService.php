@@ -181,9 +181,10 @@ class EventPlanGuestService
         $rules = SaveEventPlanGuestRequest::guestRules(true);
         for ($line = 2; ($cells = fgetcsv($stream, separator: $separator, escape: '')) !== false; $line++) {
             $row = [];
-            foreach ($columns as $i => $column) {
+            // Only the known columns: a header of thousands of empty ones would multiply the work of every line.
+            foreach ($used as $i => $column) {
                 $value = trim((string) ($cells[$i] ?? ''));
-                if ($column !== null && $value !== '') {
+                if ($value !== '') {
                     $reply = str_replace(' ', '_', mb_strtolower($value));
                     $row[$column] = $column === 'reply' ? self::REPLIES[$reply] ?? $reply : $value;
                 }

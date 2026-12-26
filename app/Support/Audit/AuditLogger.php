@@ -37,7 +37,8 @@ class AuditLogger
             'reason' => $reason,
             'changes' => $changes,
             'ip_hash' => $this->ipHash(),
-            'user_agent' => $this->request?->userAgent() !== null ? Str::limit($this->request->userAgent(), 250, '') : null,
+            // Scrubbed: MySQL refuses invalid UTF-8, so such a header would stop the row, and the action with it.
+            'user_agent' => $this->request?->userAgent() !== null ? Str::limit(mb_scrub($this->request->userAgent(), 'UTF-8'), 250, '') : null,
             'request_id' => $this->request?->attributes->get('request_id'),
         ])->save();
 

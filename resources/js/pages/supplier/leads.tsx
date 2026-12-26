@@ -17,7 +17,7 @@ import { useActiveBusiness } from '@/hooks/use-active-business'
 import { mayLeave } from '@/hooks/use-leave-warning'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
-import { cn } from '@/lib/utils'
+import { cn, mailto } from '@/lib/utils'
 import { threadKey } from '@/lib/inquiry-messages'
 import { keepPreviousOf } from '@/lib/keep-previous'
 import { declineLead, getLead, getLeads, LEAD_DECLINE_REASONS, leadsKey, type LeadDeclineReason, type SupplierLead } from '@/lib/supplier/api'
@@ -243,7 +243,7 @@ function LeadInbox() {
                     </p>
                     <dl className="mt-3 grid gap-2 sm:grid-cols-3">
                       <div><dt className="text-muted-foreground">Name</dt><dd className="font-medium">{lead.shared_contact.name}</dd></div>
-                      <div><dt className="text-muted-foreground">Email</dt><dd className="font-medium break-all"><a href={`mailto:${lead.shared_contact.email}`} className="underline">{lead.shared_contact.email}</a></dd></div>
+                      <div><dt className="text-muted-foreground">Email</dt><dd className="font-medium break-all"><a href={mailto(lead.shared_contact.email)} className="underline">{lead.shared_contact.email}</a></dd></div>
                       <div><dt className="text-muted-foreground">Mobile</dt><dd className="font-medium">{lead.shared_contact.mobile ? <a href={`tel:${lead.shared_contact.mobile}`} className="underline">{lead.shared_contact.mobile}</a> : 'Not provided'}</dd></div>
                     </dl>
                   </section>

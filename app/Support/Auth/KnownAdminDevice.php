@@ -19,13 +19,17 @@ final class KnownAdminDevice
 
     private const DAYS = 90;
 
-    public static function remember(User $admin): void
+    /** Str::random never makes a hyphen, so no other device starts like this. */
+    private const BY_RESET = 'reset-';
+
+    /** `$byReset`: known from the mailbox only. That opens the password step, but gives no new tries for the code step. */
+    public static function remember(User $admin, bool $byReset = false): void
     {
-        Cookie::queue(self::COOKIE, implode('|', [$admin->id, Str::random(40), self::passwordMark($admin)]), self::DAYS * 24 * 60);
+        Cookie::queue(self::COOKIE, implode('|', [$admin->id, ($byReset ? self::BY_RESET : '').Str::random(40), self::passwordMark($admin)]), self::DAYS * 24 * 60);
     }
 
     /** The key of this browser when it is known for the admin with this email, else null. */
-    public static function keyFor(Request $request, string $email): ?string
+    public static function keyFor(Request $request, string $email, bool $afterCode = false): ?string
     {
         $cookie = $request->cookie(self::COOKIE);
         $parts = is_string($cookie) ? explode('|', $cookie) : [];
@@ -33,6 +37,9 @@ final class KnownAdminDevice
             return null;
         }
         [$id, $device, $mark] = $parts;
+        if ($afterCode && str_starts_with($device, self::BY_RESET)) {
+            return null;
+        }
         $admin = User::find($id);
 
         return $admin?->isAdmin() && mb_strtolower($admin->email) === mb_strtolower($email) && hash_equals(self::passwordMark($admin), $mark)

@@ -87,7 +87,8 @@ class ProductionHardeningTest extends TestCase
 
     public function test_the_deploy_check_refuses_unsafe_production_settings(): void
     {
-        $safe = ['app.env' => 'production', 'app.debug' => false, 'session.secure' => true, 'app.identifier_hash_key' => 'a-separate-long-random-value', 'app.trusted_proxies' => '10.0.0.1'];
+        $safe = ['app.env' => 'production', 'app.debug' => false, 'session.secure' => true, 'app.identifier_hash_key' => str_repeat('separate', 5), 'app.trusted_proxies' => '10.0.0.1',
+            'app.url' => 'https://example.test', 'cors.allowed_origins' => [], 'session.http_only' => true, 'mail.default' => 'smtp', 'queue.default' => 'database'];
         config($safe);
         $this->artisan('deploy:check')->assertSuccessful();
 
@@ -96,7 +97,16 @@ class ProductionHardeningTest extends TestCase
             'APP_DEBUG' => ['app.debug' => true],
             'SESSION_SECURE_COOKIE' => ['session.secure' => null],
             'IDENTIFIER_HASH_KEY' => ['app.identifier_hash_key' => ''],
+            'must be a long random value' => ['app.identifier_hash_key' => 'short'],
             'TRUSTED_PROXIES' => ['app.trusted_proxies' => '10.0.0.1, *'],
+            'not *, /0' => ['app.trusted_proxies' => '0.0.0.0/0'],
+            'or REMOTE_ADDR' => ['app.trusted_proxies' => 'REMOTE_ADDR'],
+            'APP_URL' => ['app.url' => 'http://example.test'],
+            'CORS_ALLOWED_ORIGINS' => ['cors.allowed_origins' => ['*']],
+            'SESSION_HTTP_ONLY' => ['session.http_only' => false],
+            'MAIL_MAILER' => ['mail.default' => 'log'],
+            'not log' => ['mail.default' => 'failover'], // its last mailer is the log
+            'QUEUE_CONNECTION' => ['queue.default' => 'sync'],
         ] as $setting => $unsafe) {
             config([...$safe, ...$unsafe]);
             $this->artisan('deploy:check')->expectsOutputToContain($setting)->assertFailed();

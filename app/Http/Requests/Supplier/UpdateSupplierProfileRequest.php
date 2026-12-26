@@ -4,11 +4,19 @@ namespace App\Http\Requests\Supplier;
 
 use App\Models\Supplier;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
-/** Authorization: SupplierPolicy@update in the controller (non-members get 404). */
 class UpdateSupplierProfileRequest extends FormRequest
 {
     use SupplierProfileRules;
+
+    public function authorize(): bool
+    {
+        // Non-members get 404 before any validation detail is returned.
+        Gate::authorize('update', $this->route('supplier'));
+
+        return true;
+    }
 
     protected function prepareForValidation(): void
     {

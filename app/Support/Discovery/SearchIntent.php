@@ -21,6 +21,8 @@ use Illuminate\Support\Collection;
  */
 final class SearchIntent
 {
+    private const MAX_UNKNOWN = 8;
+
     /** Words that say nothing about which supplier is meant. */
     public const FILLER = ['a', 'an', 'and', 'at', 'by', 'day', 'for', 'from', 'full', 'in', 'my', 'near', 'of', 'on', 'or', 'over', 'per', 'the', 'to', 'up', 'with',
         'ng', 'sa', 'para', 'ang', 'event', 'guest', 'party', 'room', 'service', 'supplier', 'city', 'municipality', 'province',
@@ -134,7 +136,8 @@ final class SearchIntent
     /** @param Builder<Supplier> $query */
     private function holdsUnknown(Builder $query): void
     {
-        foreach ($this->unknown as $word) {
+        // Each word costs about eight text searches, so a long text is matched on its first words only.
+        foreach (array_slice($this->unknown, 0, self::MAX_UNKNOWN) as $word) {
             $query->where(fn (Builder $t) => self::textHolds($t, $word));
         }
     }

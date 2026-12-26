@@ -20,6 +20,20 @@ class SubscriptionPayment extends Model
 
     public const PURPOSE_PLAN = 'subscription';
 
+    /** Allowed between the letters and digits of a payer reference, and left out when references are compared. */
+    public const REFERENCE_SEPARATORS = [' ', '-', '.', '/', '#', ':', '_'];
+
+    /** At least four letters or digits, and plain characters only: a look-alike space or dash would hide that a reference was used before. */
+    public const REFERENCE_RULES = ['bail', 'required', 'string', 'min:4', 'max:100', 'regex:~^(?:[ \\-./#:_]*[A-Za-z0-9]){4}[A-Za-z0-9 \\-./#:_]*$~D'];
+
+    public const REFERENCE_MESSAGES = ['payer_reference.regex' => 'Enter the reference number of the receipt: at least 4 letters or numbers, without other signs than spaces and hyphens.'];
+
+    /** Text copied from a receipt can bring tabs, line breaks and special spaces. */
+    public static function withPlainSpaces(mixed $reference): mixed
+    {
+        return is_string($reference) ? preg_replace('/\s+/u', ' ', $reference) : $reference;
+    }
+
     public const PURPOSE_WEEK = 'featured_week';
 
     /** The database default, so a just-created payment answers it. */
