@@ -30,3 +30,6 @@ _ide_helper.php
 /coverage
 /test-results
 /playwright-report
+
+# Internal marketing notes: this repository is public
+/.agents/
