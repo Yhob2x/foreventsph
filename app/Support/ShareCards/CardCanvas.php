@@ -22,6 +22,12 @@ final class CardCanvas
     /** Share of the font size between the top of a line and its baseline. */
     private const BASELINE = 0.82;
 
+    /** The two leaves of public/logo-mark.svg, 100 wide: a start, then lines (2 numbers), quadratic (4) and cubic (6) curves. */
+    private const MARK = [
+        [[0.5, 40.8], [0.5, 17.1, 19.7, 0, 51.2, 0], [98.6, 0], [100, 0, 100, 1.4], [99, 16.5, 86.7, 26.9, 70.3, 26.9], [46.4, 26.9], [25.7, 26.9, 11.7, 36, 3.3, 52], [2.9, 53.2, 1.6, 53.2], [0.5, 53.2, 0.5, 51.8]],
+        [[0, 78.3], [0, 57.6, 20.3, 40, 46.4, 40], [78.3, 40], [79.5, 40, 79.5, 41.5], [79.5, 56.8, 69.5, 67.1, 55.2, 67.1], [40, 67.1], [29.7, 67.1, 21.7, 70.7, 14.5, 77.5], [3.3, 88.3], [2.4, 89.3, 1.4, 89.3], [0, 89.3, 0, 87.9]],
+    ];
+
     private GdImage $image;
 
     /** @param int $scale drawn at this multiple; 1 is quicker and enough for a picture that is scaled down anyway */
@@ -129,6 +135,50 @@ final class CardCanvas
             imagettftext($this->image, $this->points($size), 0, $this->px($x), $baseline, $ink, $font->path(), $character);
             $x += $this->advance($character, $size, $font) + $tracking;
         }
+    }
+
+    /**
+     * The logo: the F mark and the name in the exact brand casing. `$y` is the top of the line. The mark has the
+     * brand's teals; with another accent, as on dark cards, it takes that colour.
+     */
+    public function wordmark(float $x, float $y, float $size, string $ink = '#20231D', ?string $accent = null, string $align = 'left'): void
+    {
+        $font = CardFont::SansSemibold;
+        $nameAt = $size * 1.42;
+        $first = $nameAt + $this->measure('forevents', $size, $font);
+        $x -= match ($align) {
+            'right' => $first + $this->measure('Ph', $size, $font), 'center' => ($first + $this->measure('Ph', $size, $font)) / 2, default => 0
+        };
+        foreach (self::MARK as $i => $leaf) {
+            // The gradient of the mark, as one colour per leaf.
+            $this->polygon(self::outline($leaf, $x, $y, $size / 89.3), $accent ?? ['#00A396', '#008A81'][$i]);
+        }
+        $this->text('forevents', $x + $nameAt, $y, $size, $font, $ink);
+        $this->text('Ph', $x + $first + 1, $y, $size, $font, $accent ?? '#115E59');
+    }
+
+    /**
+     * @param  list<list<float|int>>  $path
+     * @return list<array{float, float}>
+     */
+    private static function outline(array $path, float $x, float $y, float $scale): array
+    {
+        $points = [];
+        $from = [0, 0];
+        foreach ($path as $step) {
+            $curve = [$from, ...array_chunk($step, 2)];
+            $from = end($curve);
+            for ($i = 1, $parts = count($step) === 2 ? 1 : 12; $i <= $parts; $i++) {
+                $at = $curve;
+                // De Casteljau: a point on each line between the points, until one is left.
+                while (count($at) > 1) {
+                    $at = array_map(fn (array $a, array $b) => [$a[0] + ($b[0] - $a[0]) * $i / $parts, $a[1] + ($b[1] - $a[1]) * $i / $parts], array_slice($at, 0, -1), array_slice($at, 1));
+                }
+                $points[] = [$x + $at[0][0] * $scale, $y + $at[0][1] * $scale];
+            }
+        }
+
+        return $points;
     }
 
     public function measure(string $text, float $size, CardFont $font, float $tracking = 0): float

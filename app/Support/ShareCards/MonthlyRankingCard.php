@@ -11,7 +11,7 @@ use GdImage;
 final class MonthlyRankingCard
 {
     /** Raise when the design changes, so cached pictures are drawn again. */
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     private const INK = '#20231D';
 
@@ -29,13 +29,13 @@ final class MonthlyRankingCard
         $note = ['Ranked by appreciations from', 'foreventsPh members. Never paid for.'];
 
         if ($square) {
-            $this->wordmark(60, 56, 28);
+            $this->canvas->wordmark(60, 56, 28);
             $fit = $this->canvas->fit($title, 960, 1, 72, 40, CardFont::Serif);
             $this->canvas->text($fit['lines'][0], 60, 112, $fit['size'], CardFont::Serif, self::INK);
             $this->canvas->text(implode(' ', $note), 60, 206, 24, CardFont::Sans, self::MUTED);
             $this->grid($places, 60, 270, 960, 750);
         } else {
-            $this->wordmark(56, 56, 26);
+            $this->canvas->wordmark(56, 56, 26);
             $this->canvas->text('Best of', 56, 140, 64, CardFont::Serif, self::INK);
             $month = trim(substr($title, strlen('Best of')));
             $fit = $this->canvas->fit($month, 330, 1, 56, 30, CardFont::Serif);
@@ -72,11 +72,5 @@ final class MonthlyRankingCard
             $this->canvas->circle($cx + 40, $cy + 40, 26, self::TEAL);
             $this->canvas->text((string) $place['rank'], $cx + 40, $cy + 25, 28, CardFont::SansBold, '#FFFFFF', align: 'center');
         }
-    }
-
-    private function wordmark(float $x, float $y, float $size): void
-    {
-        $this->canvas->text('forevents', $x, $y, $size, CardFont::SansSemibold, self::INK);
-        $this->canvas->text('Ph', $x + $this->canvas->measure('forevents', $size, CardFont::SansSemibold) + 1, $y, $size, CardFont::SansSemibold, '#115E59');
     }
 }

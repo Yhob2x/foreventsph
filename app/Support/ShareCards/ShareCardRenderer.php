@@ -13,7 +13,7 @@ use GdImage;
 final class ShareCardRenderer
 {
     /** Raise when a design changes, so cached cards are drawn again. */
-    public const VERSION = 4;
+    public const VERSION = 5;
 
     private const INK = '#20231D';
 
@@ -59,7 +59,7 @@ final class ShareCardRenderer
             ? $this->picture('arch', $x + 24, 44, $w - 72, self::H - 44)
             : $this->picture('rect', $x, 0, $w, self::H);
         [$left, $width] = $this->column($w, 56);
-        $this->wordmark($left, 48, 24, self::INK, '#115E59');
+        $this->canvas->wordmark($left, 48, 24);
         $this->cornerLogo($left + $width, 32, $style->accent);
         $this->body($left, 104, 440, $width, $style->italic ? CardFont::SerifItalic : CardFont::Serif, 68, self::INK, self::MUTED, $style->accent, rule: $style->accent, withLogo: false);
         $this->footer($left, 478, $width, self::INK, self::MUTED, $style->accent);
@@ -81,7 +81,7 @@ final class ShareCardRenderer
         }
         $this->body($left, $top, 442, $width, CardFont::SansBold, 56, self::INK, self::MUTED, $style->accent, withLogo: false);
         $this->footer($left, 480, $width, self::INK, self::MUTED, $style->accent);
-        $this->wordmark($left + $width, $this->logo !== null ? 62 : 44, 22, self::INK, '#115E59', 'right');
+        $this->canvas->wordmark($left + $width, $this->logo !== null ? 62 : 44, 22, align: 'right');
     }
 
     /** Soft gradient, geometric shapes behind a cut photo, geometric type and a button. */
@@ -100,7 +100,7 @@ final class ShareCardRenderer
         $this->canvas->polygon([[$inner - 70, 0], [$inner + 20, 0], [$inner - 60, 150], [$inner - 150, 150]], $accent, 0.12);
         $this->picture($style->shape === 'rect' ? 'rounded' : $style->shape, $x + 44, 52, $w - 88, self::H - 104);
         [$left, $width] = $this->column($w, 52);
-        $this->wordmark($left, 52, 24, $ink, $style->dark ? $accent : '#115E59');
+        $this->canvas->wordmark($left, 52, 24, $ink, $style->dark ? $accent : null);
         $this->cornerLogo($left + $width, 36, $accent);
         $this->body($left, 110, 440, $width, CardFont::Geometric, 52, $ink, $muted, $accent, pill: true, withLogo: false);
         $this->footer($left, 474, $width, $ink, $muted, $accent, button: true);
@@ -121,7 +121,7 @@ final class ShareCardRenderer
         $this->picture($shape, ...[...$box, '#29251D', self::GOLD]);
         $this->canvas->frame(20, 20, self::W - 40, self::H - 40, 1.5, self::GOLD);
         [$left, $width] = $this->column($w, 60);
-        $this->wordmark($left + $width / 2, 56, 22, '#F4EFE4', self::GOLD, 'center');
+        $this->canvas->wordmark($left + $width / 2, 56, 22, '#F4EFE4', self::GOLD, 'center');
         $this->body($left, 106, 440, $width, CardFont::Roman, 54, '#F9F5EC', '#C9C3B6', self::GOLD, rule: self::GOLD, centered: true);
         $this->footer($left, 468, $width, '#F9F5EC', '#C9C3B6', self::GOLD);
     }
@@ -151,7 +151,7 @@ final class ShareCardRenderer
         }
 
         $width = $side ? $split - 110 : 700;
-        $this->wordmark(52, 40, 26, '#FFFFFF', '#FFFFFF');
+        $this->canvas->wordmark(52, 40, 26, '#FFFFFF', '#FFFFFF');
         if ($this->photo !== null) {
             $this->cornerLogo(self::W - 40, 36, '#FFFFFF');
         }
@@ -333,18 +333,6 @@ final class ShareCardRenderer
     {
         $this->canvas->circle($x + $size / 2, $y + $size / 2, $size / 2 + 2, $ring);
         $this->canvas->photo($this->logo, CardCanvas::shape('circle', $x, $y, $size, $size), $x, $y, $size, $size);
-    }
-
-    /** Text wordmark with the exact brand casing. Cards use the name without the F mark. */
-    private function wordmark(float $x, float $y, float $size, string $ink, string $accent, string $align = 'left'): void
-    {
-        $first = $this->canvas->measure('forevents', $size, CardFont::SansSemibold);
-        $total = $first + $this->canvas->measure('Ph', $size, CardFont::SansSemibold);
-        $x -= match ($align) {
-            'right' => $total, 'center' => $total / 2, default => 0
-        };
-        $this->canvas->text('forevents', $x, $y, $size, CardFont::SansSemibold, $ink);
-        $this->canvas->text('Ph', $x + $first + 1, $y, $size, CardFont::SansSemibold, $accent);
     }
 
     /**

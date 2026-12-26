@@ -11,7 +11,7 @@ use GdImage;
 final class SupplierRankingCard
 {
     /** Raise when the design changes, so cached pictures are drawn again. */
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     private const INK = '#20231D';
 
@@ -29,7 +29,7 @@ final class SupplierRankingCard
         $m = $square ? 72 : 64;
         $inner = $w - 2 * $m;
 
-        $this->wordmark($m, $m - 8, $square ? 34 : 30);
+        $this->canvas->wordmark($m, $m - 8, $square ? 34 : 30);
         $this->canvas->rect(0, 0, $w, 12, self::TEAL);
 
         // Logo (or initial) and the business name.
@@ -65,11 +65,5 @@ final class SupplierRankingCard
         $this->canvas->text($address['lines'][0], $m, $foot + ($square ? 44 : 36), $address['size'], CardFont::SansSemibold, self::INK);
 
         return $this->canvas->encode('png');
-    }
-
-    private function wordmark(float $x, float $y, float $size): void
-    {
-        $this->canvas->text('forevents', $x, $y, $size, CardFont::SansSemibold, self::INK);
-        $this->canvas->text('Ph', $x + $this->canvas->measure('forevents', $size, CardFont::SansSemibold) + 1, $y, $size, CardFont::SansSemibold, '#115E59');
     }
 }

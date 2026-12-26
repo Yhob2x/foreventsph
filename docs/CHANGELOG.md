@@ -7,7 +7,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - **Owner decision:** the F mark of concept 1 is the logo. It stands before the name in the top bar, the supplier and admin areas and the offline page.
 - The name keeps its spelling, **foreventsPh**, and its charcoal and teal.
 - New favicon and app icons: the mark in white on teal. The Facebook preview picture (`public/share-default.png`) has the mark too.
-- Share cards and ranking cards keep the name without the mark.
+- Share cards, monthly ranking pictures and supplier ranking cards show the mark too, in the accent colour on dark cards. Cached pictures are drawn again.
 - No migration. Run `npm run build`. A phone that already installed the app can show the old icon for a while.
 
 ## 2026-12-26 - Ready to announce (WP-9.13)
