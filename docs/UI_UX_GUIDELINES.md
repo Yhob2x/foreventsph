@@ -18,7 +18,7 @@ Decision tags: **[C]** confirmed by owner · **[R]** recommended · **[TBD]** op
 - **Personality:** trustworthy, warm, local, professional. A curated showcase of real event work, not a crowded classifieds directory and not a generic SaaS landing page [C].
 - **Portfolio-first [C]:** supplier photography is the hero. The interface recedes: white space, quiet lines, few colors.
 - **Behance-style [C] (ADR-0005, 2026-12-20):** copy Behance's UX patterns and visual style: masonry image feed, top navigation, pill buttons, profile page with banner, overlapping avatar, left info column and tabs, edit-in-place on the supplier's own profile, onboarding modal, profile checklist. **Never copy** the Behance/Adobe name, logo, icons, illustrations, images, marketing text, Adobe fonts or code, and no Pro/Adobe upsells.
-- **Brand name [C]:** `foreventsPh`. The wordmark renders `forevents` in charcoal and `Ph` in brand teal (`--brand-strong`). Final logo artwork [TBD OD-13]; until then use the text wordmark (`<BrandWordmark />`) and the provisional favicon.
+- **Brand name [C]:** `foreventsPh`. The wordmark renders `forevents` in charcoal and `Ph` in brand teal (`--brand-strong`). Logo [C] (owner, 2026-12-26): the F mark (`public/logo-mark.svg`, `#00B4A6` to `#007A72`) before the name, drawn by `<BrandWordmark />`. App icons and favicon: the mark in white on `#0F766E`. The gradient is for the mark only.
 - **Avoid [C]:** gradients, glassmorphism, heavy shadows, decorative blobs, oversized rounded cards, saturated competing colors, stock-photo heroes, fake statistics or testimonials, decorative elements without a function.
 - **Composition guideline:** about 80% white, 15% neutrals, 5% teal. Photos carry the color.
 

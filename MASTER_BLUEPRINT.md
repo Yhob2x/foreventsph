@@ -594,7 +594,7 @@ Free → paid conversion · MRR (monthly recurring revenue, not presented as pro
 | OD-10 | Enable supplier staff accounts | Phase 2+ | Owner-only |
 | OD-11 | Data Protection Officer / privacy contact; legal review of terms and privacy notice | Before real users | Draft documents only |
 | OD-12 | Error and uptime monitoring tools (free tiers acceptable?) | Staging | None |
-| OD-13 | Final font families and logo artwork | Phase 1 UI polish | Geist (provisional), text wordmark |
+| OD-13 | Final font families and logo artwork | Phase 1 UI polish | **Logo chosen by the owner 2026-12-26:** the F mark with the name foreventsPh. Font still open: Source Sans 3 (provisional) |
 | OD-14 | Review eligibility rules (e.g. only after an accepted proposal or confirmed inquiry) | Parked | **Owner 2026-12-26: launch without reviews.** Look again when the site can confirm a real booking |
 | OD-15 | Lead caps per supplier and suppliers-per-category limit | Phase 3 | 5 per category; caps configurable |
 | OD-16 | Email provider for transactional mail (SMTP/API) | Phase 1 email verification | Log mailer locally |

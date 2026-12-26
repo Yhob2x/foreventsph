@@ -21,7 +21,6 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 | OD-09 hosting and OD-01 domain | Launch (§6) | Production setup: queue worker, cron, HTTPS, storage, backups. Search engines stay blocked until launch |
 | OD-11 lawyer and privacy contact | WP-1.11, WP-4.6 | The approved Terms, Privacy and consent texts replace the drafts; Contact shows the privacy contact |
 | OD-12 monitoring | Launch (§6) | Error and uptime alerts |
-| OD-13 logo | KI-005 | Final logo, favicon and app icons |
 | OD-06 payment gateway | WP-4.3 | Online payment. Not needed to launch: payments are confirmed by hand now |
 | OD-19 order of towns | Opening a second town | Nothing: an admin opens it in Locations once Kabankalan works with real users |
 

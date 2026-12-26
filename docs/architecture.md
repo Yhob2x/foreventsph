@@ -163,7 +163,7 @@ The Blade/Vite frontend tooling was removed from the Laravel skeleton. The API s
 ```
 foreventsph-frontend/
 ├── index.html                    lang en-PH, title foreventsPh, robots noindex,nofollow (Phase 0)
-├── public/favicon.svg            provisional (logo pending OD-13)
+├── public/favicon.svg            the F mark on teal (OD-13)
 ├── src/
 │   ├── app.tsx                   entry: StrictMode → QueryProvider → RouterProvider
 │   ├── routes.tsx                route tree: PublicLayout → "/" HomePage, "*" NotFoundPage
@@ -230,7 +230,7 @@ src/
 ├── pages/                   thin route components, one per route; nested folders per area (e.g. pages/supplier/)
 ├── components/
 │   ├── ui/                  shadcn components (generated; lint exception for only-export-components)
-│   ├── layout/              brand-wordmark, header/footer parts, logo (pending OD-13)
+│   ├── layout/              brand-wordmark, header/footer parts, logo
 │   └── <domain>/            suppliers, search, inquiries, portfolio, event-requests, proposals, admin … (system exists)
 ├── hooks/                   use-page-title (exists); TanStack Query wrappers such as use-supplier, use-submit-inquiry
 ├── lib/

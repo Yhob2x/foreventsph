@@ -335,7 +335,7 @@ final class ShareCardRenderer
         $this->canvas->photo($this->logo, CardCanvas::shape('circle', $x, $y, $size, $size), $x, $y, $size, $size);
     }
 
-    /** Text wordmark with the exact brand casing, as BrandWordmark (final logo pending, OD-13). */
+    /** Text wordmark with the exact brand casing. Cards use the name without the F mark. */
     private function wordmark(float $x, float $y, float $size, string $ink, string $accent, string $align = 'left'): void
     {
         $first = $this->canvas->measure('forevents', $size, CardFont::SansSemibold);

@@ -11,7 +11,6 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
         <meta name="theme-color" content="#FFFFFF">
         <meta name="apple-mobile-web-app-title" content="foreventsPh">
-        {{-- Provisional favicon: final logo artwork pending owner approval. --}}
         <link rel="icon" type="image/svg+xml" href="/favicon.svg">
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
         <link rel="manifest" href="/manifest.webmanifest">
@@ -68,7 +67,7 @@
         <div class="boot">
             <div aria-hidden="true" class="h-16 border-b border-border">
                 @unless ($area)
-                    <div class="mx-auto flex h-full max-w-[1600px] items-center px-4 text-xl font-bold tracking-tight sm:px-6 lg:px-8"><span>forevents<span class="text-brand-strong">Ph</span></span></div>
+                    <div class="mx-auto flex h-full max-w-[1600px] items-center px-4 text-lg font-bold tracking-tight sm:px-6 sm:text-xl lg:px-8"><span class="inline-flex items-center gap-1 sm:gap-1.5"><img src="/logo-mark.svg" alt="" width="100" height="89" class="h-[1.1em] w-auto shrink-0"><span>forevents<span class="text-brand-strong">Ph</span></span></span></div>
                 @endunless
             </div>
             <p class="boot-late px-4 py-16 text-center text-muted-foreground">This is taking longer than usual. Check your connection, then <a href="" class="font-semibold text-brand-strong underline">reload the page</a>.</p>

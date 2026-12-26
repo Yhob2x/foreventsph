@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - The foreventsPh logo (OD-13, KI-005)
+
+- **Owner decision:** the F mark of concept 1 is the logo. It stands before the name in the top bar, the supplier and admin areas and the offline page.
+- The name keeps its spelling, **foreventsPh**, and its charcoal and teal.
+- New favicon and app icons: the mark in white on teal.
+- Share cards and ranking cards keep the name without the mark.
+- No migration. Run `npm run build`. A phone that already installed the app can show the old icon for a while.
+
 ## 2026-12-26 - Ready to announce (WP-9.13)
 
 - **Verified is explained where people see it.** A verified profile says "We checked proof that this business really provides event services. This is not a guarantee of service quality." Supplier cards say "Not yet verified" when that is so.
