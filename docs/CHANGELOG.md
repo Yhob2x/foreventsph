@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - Suppliers are asked whether they were hired (WP-9.16, BR-115)
+
+- **Owner request:** the day after an event, the supplier gets one notice in the app: "Were you hired?". It opens the inquiry. Several events of one business on the same day make one notice.
+- The inbox marks an open inquiry whose event is over with "Event passed", and the opened inquiry asks for Hired or Not hired.
+- Each inquiry is asked about once. Left out: closed and filtered inquiries, inquiries without an event date, events more than 7 days ago, and suspended businesses. The notice never names the customer, and no email is sent.
+- One additive migration, `2027_01_01_100000_add_outcome_reminded_at_to_supplier_inquiries`: run `php artisan migrate` and `npm run build`. The notices need the scheduler (`php artisan schedule:work` or cron).
+
 ## 2026-12-26 - Guests leave a mobile number or email (WP-1.10, BR-114)
 
 - **Owner decision:** an inquiry sent without a customer account needs a mobile number or an email. With only a name the supplier could not reply when the customer did not press Send in Messenger. The form says so before Messenger opens, and the server checks it.

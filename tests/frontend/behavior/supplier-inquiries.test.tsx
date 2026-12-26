@@ -202,6 +202,28 @@ describe('supplier inquiry inbox', () => {
     expect(supplier.updateInquiryStatus.mock.calls.map((call) => call[2])).toEqual(['responded', 'closed'])
   })
 
+  it('marks an open inquiry whose event has passed and asks for the result', async () => {
+    const user = userEvent.setup()
+    const past = { ...inquiry.event, date: '2026-01-05' }
+    supplier.getInquiries.mockResolvedValue({
+      data: [
+        { ...inquiry, status: 'viewed', event: past },
+        { ...inquiry, id: '01jinquiry00000000000000002', status: 'closed', outcome: 'booked', event: past },
+        { ...inquiry, id: '01jinquiry00000000000000003', status: 'viewed', event: { ...past, date: '2999-01-05' } },
+      ],
+      meta: { current_page: 1, last_page: 1, per_page: 20, total: 3 },
+    })
+    renderRoute('/supplier/test-supplier/inquiries')
+    const [passed, closed, coming] = await screen.findAllByRole('button', { name: /Jamie Customer/ })
+    expect(passed).toHaveTextContent('Event passed')
+    expect(closed).not.toHaveTextContent('Event passed')
+    expect(coming).not.toHaveTextContent('Event passed')
+    await user.click(passed)
+    expect(screen.getByText(/Were you hired\?/)).toBeInTheDocument()
+    await user.click(coming)
+    expect(screen.queryByText(/Were you hired\?/)).not.toBeInTheDocument()
+  })
+
   it('closes without an outcome when none is picked, and shows a recorded outcome in sentence case', async () => {
     const user = userEvent.setup()
     supplier.getInquiries.mockResolvedValue({

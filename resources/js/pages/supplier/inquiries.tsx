@@ -19,6 +19,7 @@ import { toApiError } from '@/lib/api'
 import { keepPreviousOf } from '@/lib/keep-previous'
 import { peso } from '@/lib/format/price'
 import { getInquiries, inquiriesKey, moveInquiryToInbox, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
+import { manilaToday } from '@/lib/supplier/promo-discount'
 import { mailto } from '@/lib/utils'
 
 const noContact = (item: SupplierInquiry) => item.contact.hidden ? 'Hidden while your business is suspended' : 'Not provided'
@@ -26,6 +27,8 @@ const noContact = (item: SupplierInquiry) => item.contact.hidden ? 'Hidden while
 const nameFor = (item: SupplierInquiry) => item.contact.hidden || item.contact.erased ? null : item.contact.name
 /** A guest may leave only a name; the form then sends them on to Messenger. */
 const onlyAName = (item: SupplierInquiry) => !item.contact.hidden && !item.contact.email && !item.contact.mobile && !item.thread
+/** The event is over and the result is not recorded yet; the reminder notice names this mark (WP-9.16). */
+const eventPassed = (item: SupplierInquiry) => item.status !== 'closed' && !!item.event.date && item.event.date < manilaToday()
 const STATUS_LABEL: Record<SupplierInquiry['status'], string> = {
   new: 'New',
   viewed: 'Viewed',
@@ -223,6 +226,7 @@ export function SupplierInquiriesPage() {
                       <span className="flex shrink-0 flex-col items-end gap-1">
                         <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{STATUS_LABEL[item.status]}</span>
                         <span className="text-xs text-muted-foreground">{date(item.created_at)}</span>
+                        {!held && eventPassed(item) && <span className="text-xs font-semibold text-brand-strong">Event passed</span>}
                         {(item.thread?.unread ?? 0) > 0 && <span className="text-xs font-semibold text-brand-strong">{item.thread!.unread} unread</span>}
                       </span>
                     </button>
@@ -275,6 +279,10 @@ export function SupplierInquiriesPage() {
                       {!item.thread && <SavedReplies businessId={active.id} name={nameFor(item)} />}
                       <MakeQuotation business={active} from={{ inquiry: item.id }} />
                     </div>
+                  )}
+
+                  {!held && eventPassed(item) && active.status !== 'suspended' && (
+                    <p className="mt-5 rounded-md bg-brand-subtle p-4 text-sm">This event has passed. Were you hired? Close the inquiry and choose Hired or Not hired. After that you can no longer send messages here.</p>
                   )}
 
                   {isClosing && (

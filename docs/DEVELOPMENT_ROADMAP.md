@@ -196,6 +196,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.13 | Ready to announce: Verified explained, Facebook preview picture, no links to empty pages, first-install guide and checks | M04, M07 | Done in code and tests on `main`. Owner check `progress/HANDOFF.md` step 0z31 | WP-9.12 |
 | WP-9.14 | Gaps in event requests: everyone declined, one supplier for two services, backing out after acceptance; email notices (log only until OD-16) | M19, M22, M23, M24 | Done in code and tests on `main`. Owner check `progress/HANDOFF.md` step 0z32 | WP-9.13, OD-16 for delivery |
 | WP-9.15 | Help chat: common questions, a chat for customers, suppliers and visitors, admin Support page (no AI) | M19, M33 | Done in code and tests on `main`. Owner check `progress/HANDOFF.md` step 0z33 | WP-9.14, OD-16 for email delivery |
+| WP-9.16 | Reminder for suppliers to record whether they were hired, after the event date | M07, M19 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z34 | WP-1.10, WP-2.7 |
 
 ---
 

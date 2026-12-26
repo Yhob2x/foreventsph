@@ -34,6 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('proposals:expire')->daily()->withoutOverlapping();
         // In-app reminders for plan tasks and dates (WP-6.1), once each, in the Philippine morning.
         $schedule->command('event-plans:remind')->dailyAt('08:00')->timezone('Asia/Manila')->withoutOverlapping();
+        // Asks suppliers, once per inquiry, whether they were hired after the event (WP-9.16).
+        $schedule->command('inquiries:remind-outcomes')->dailyAt('08:00')->timezone('Asia/Manila')->withoutOverlapping();
         $schedule->command('subscriptions:advance')->hourly()->withoutOverlapping();
         $schedule->command('share-cards:prune')->daily()->withoutOverlapping();
         // Failed jobs are kept 30 days for diagnosis, then removed.
