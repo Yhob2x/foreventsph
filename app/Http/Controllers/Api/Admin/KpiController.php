@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Enums\EventRequestStatus;
 use App\Enums\InquiryOutcome;
 use App\Enums\LeadSource;
+use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Supplier;
@@ -62,8 +63,12 @@ class KpiController extends Controller
             ->get(['created_at', 'published_at'])
             ->map(fn ($row) => Carbon::parse($row->created_at)->diffInHours(Carbon::parse($row->published_at)) / 24)->all();
 
+        $notSubmitted = fn () => Supplier::query()->whereIn('status', [SupplierStatus::Draft, SupplierStatus::Rejected]);
+
         return [
             'published' => $published->count(),
+            // Businesses that cannot be submitted yet for want of a Facebook Page link, now (WP-9.11).
+            'without_facebook_page' => ['count' => $notSubmitted()->whereNull('facebook_url')->count(), 'not_submitted' => $notSubmitted()->count()],
             'by_category_area' => $byCategoryArea,
             'verified_share' => self::ratio($published->where('verification_status', VerificationStatus::Verified)->count(), $published->count()),
             'median_completeness' => self::median($published->pluck('completeness_score')->map(fn ($score) => (int) $score)->all()),

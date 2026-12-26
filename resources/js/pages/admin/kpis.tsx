@@ -24,6 +24,7 @@ function Report({ data }: { data: AdminKpis }) {
       <ReportSection id="supply-heading" title="Supply">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile label="Published suppliers" value={supply.published} detail="Now" />
+          <StatTile label="No Facebook Page link" value={supply.without_facebook_page.count} detail={`Of ${number(supply.without_facebook_page.not_submitted)} businesses not submitted, now`} />
           <StatTile label="Verified share" value={percent(supply.verified_share.value)} detail={ratioDetail(supply.verified_share)} />
           <StatTile label="Median profile completeness" value={supply.median_completeness.value === null ? null : `${supply.median_completeness.value}%`} />
           <StatTile label="Median registration → publication" value={median(supply.median_days_to_publication.value, 'days')} detail={supply.median_days_to_publication.sample > 0 ? `${supply.median_days_to_publication.sample} published in this period` : undefined} />

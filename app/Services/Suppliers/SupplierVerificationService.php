@@ -223,7 +223,7 @@ final class SupplierVerificationService
         return $others()
             ->where(fn ($query) => $query->whereIn('id', $lookalikes)
                 ->orWhere(fn ($q) => $q->where('status', SupplierStatus::Suspended)->whereHas('members', fn ($members) => $isOwner($members)->whereIn('users.id', $owners)))
-                ->when($page !== '', fn ($q) => $q->orWhereRaw("REPLACE(LOWER(facebook_url), '.', '') LIKE ?", ["%/{$page}%"]))
+                ->when($page !== '', fn ($q) => $q->orWhereRaw("REPLACE(LOWER(facebook_url), '.', '') LIKE ?", ["%{$page}%"]))
                 ->when($phone !== '', fn ($q) => $q->orWhere('public_phone', $phone)))
             ->withExists(['members as same_owner' => fn ($members) => $isOwner($members)->whereIn('users.id', $owners)])
             ->orderBy('name')
@@ -241,7 +241,7 @@ final class SupplierVerificationService
                 ])),
                 'same_owner' => (bool) $other->same_owner,
             ])
-            // The LIKE also finds longer Page names. Several matches first, so a common name does not push out a real copy.
+            // The LIKE also finds longer Page names and numbers. Several matches first, so a common name does not push out a real copy.
             ->filter(fn (array $other) => $other['same'] !== [])->sortByDesc(fn (array $other) => count($other['same']))->take(10)->values()->all();
     }
 

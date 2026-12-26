@@ -704,6 +704,7 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
   await page.reload()
   await expect(editor.getByRole('heading', { name: 'Location and contact' })).toBeInViewport()
   await editor.getByLabel('Facebook Page (required to publish)').fill('facebook.com/samplepage')
+  await expect(editor.getByRole('link', { name: 'Test your Messenger link' })).toHaveAttribute('href', 'https://m.me/samplepage')
   await editor.getByRole('button', { name: 'Save location and contact' }).click()
   await expect(editor.getByText('Saved.')).toBeVisible()
   // The dialog fits the screen: nothing is cut off at the side.

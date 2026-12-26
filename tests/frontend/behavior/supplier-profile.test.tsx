@@ -193,6 +193,23 @@ describe('supplier business profile', () => {
     await waitFor(() => expect(supplier.updateBusiness).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ facebook_url: 'https://facebook.com/testpage' })))
   })
 
+  it('tests the Messenger link before saving, also for a Page without a username, and refuses a group link', async () => {
+    const user = userEvent.setup()
+    await openEditor(user)
+    const field = await screen.findByLabelText('Facebook Page (required to publish)')
+    expect(screen.queryByRole('link', { name: 'Test your Messenger link' })).not.toBeInTheDocument()
+
+    await user.type(field, 'facebook.com/groups/602500000000000/user/100012345678/')
+    expect(screen.queryByRole('link', { name: 'Test your Messenger link' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save location and contact' }))
+    expect(await screen.findByText(/This link is inside a Facebook group/)).toBeInTheDocument()
+    expect(supplier.updateBusiness).not.toHaveBeenCalled()
+
+    await user.clear(field)
+    await user.type(field, 'facebook.com/profile.php?id=100012345678')
+    expect(screen.getByRole('link', { name: 'Test your Messenger link' })).toHaveAttribute('href', 'https://m.me/100012345678')
+  })
+
   it('saves categories with the chosen main category first', async () => {
     const user = userEvent.setup()
     supplier.replaceSelection.mockResolvedValue(createBusiness())

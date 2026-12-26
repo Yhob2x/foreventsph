@@ -5,6 +5,7 @@ namespace Tests\Feature\Api;
 use App\Enums\EventRequestStatus;
 use App\Enums\InquiryOutcome;
 use App\Enums\InquiryStatus;
+use App\Enums\SupplierStatus;
 use App\Enums\UserStatus;
 use App\Models\ConsentText;
 use App\Models\EventRequest;
@@ -320,6 +321,19 @@ class AnalyticsApiTest extends TestCase
         }
         $this->assertSame([], $data['discovery']['top_terms']);
         $this->assertSame([], $data['discovery']['most_viewed_suppliers']);
+    }
+
+    public function test_kpi_report_counts_businesses_waiting_for_a_facebook_link(): void
+    {
+        $make = fn (SupplierStatus $status, ?string $link) => Supplier::factory()->create(['status' => $status, 'facebook_url' => $link]);
+        $make(SupplierStatus::Draft, null);
+        $make(SupplierStatus::Rejected, null);
+        $make(SupplierStatus::Draft, 'https://www.facebook.com/sample.page');
+        $make(SupplierStatus::Unpublished, null);
+        $make(SupplierStatus::Draft, null)->delete();
+
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/kpis')->assertOk()
+            ->assertJsonPath('data.supply.without_facebook_page', ['count' => 2, 'not_submitted' => 3]);
     }
 
     public function test_kpi_report_calculates_from_recorded_data(): void

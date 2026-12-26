@@ -299,6 +299,16 @@ class SupplierVerificationApiTest extends TestCase
         $this->getJson($this->adminUrl('/suppliers/'.$this->supplier->ulid))->assertJsonPath('data.shared_contacts', []);
     }
 
+    public function test_the_same_page_number_is_found_in_every_kind_of_link(): void
+    {
+        $this->supplier->forceFill(['facebook_url' => 'https://www.facebook.com/people/Bloom/100012345678/', 'public_phone' => null])->save();
+        Supplier::factory()->create(['name' => 'A copycat', 'facebook_url' => 'https://www.facebook.com/profile.php?id=100012345678', 'public_phone' => null]);
+        Supplier::factory()->create(['name' => 'B longer number', 'facebook_url' => 'https://www.facebook.com/profile.php?id=1000123456789', 'public_phone' => null]);
+
+        $shared = $this->actingAs($this->admin)->getJson($this->adminUrl('/suppliers/'.$this->supplier->ulid))->assertOk()->json('data.shared_contacts');
+        $this->assertSame([['A copycat', ['Facebook Page']]], array_map(fn (array $item) => [$item['name'], $item['same']], $shared));
+    }
+
     public function test_an_admin_cannot_approve_a_name_or_page_they_did_not_see(): void
     {
         $this->supplier->forceFill(['name' => 'Bloom Studio', 'facebook_url' => 'https://www.facebook.com/bloom.studio'])->save();

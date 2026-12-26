@@ -15,6 +15,7 @@ const kpiSchema = z.object({
   to: z.string(),
   supply: z.object({
     published: count,
+    without_facebook_page: z.object({ count, not_submitted: count }),
     by_category_area: z.array(z.object({ category: z.string(), area: z.string().nullable(), suppliers: count })),
     verified_share: ratioSchema,
     median_completeness: medianSchema,

@@ -313,6 +313,16 @@ describe('admin decisions', () => {
     await waitFor(() => expect(review.decideSupplier.mock.calls[0]?.slice(0, 2)).toEqual([supplier.id, 'publish']))
   })
 
+  it('asks the admin to check the Facebook link before publishing', async () => {
+    const user = userEvent.setup()
+    review.listSuppliers.mockResolvedValue({ ...page(1), data: [supplier] })
+    review.getSupplierReview.mockResolvedValue({ ...supplier, ...detail, facebook_url: 'https://www.facebook.com/profile.php?id=100012345678' })
+    renderRoute('/admin/publication-review')
+    await user.click(await screen.findByRole('button', { name: 'Inspect profile' }))
+    expect(await screen.findByRole('heading', { name: 'Before you publish: is this a business Page?' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the Messenger chat' })).toHaveAttribute('href', 'https://m.me/100012345678')
+  })
+
   it('removes an earned badge with a reason, and never offers to remove Verified', async () => {
     const user = userEvent.setup()
     review.listSuppliers.mockResolvedValue({ ...page(1), data: [{ ...supplier, status: 'published' }] })

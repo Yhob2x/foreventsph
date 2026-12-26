@@ -11,6 +11,7 @@ use App\Models\Location;
 use App\Models\Supplier;
 use App\Models\SupplierSlugRedirect;
 use App\Models\User;
+use App\Support\Suppliers\FacebookMessengerUrl;
 use Database\Seeders\CategoryAttributeSeeder;
 use Database\Seeders\EventTypeSeeder;
 use Database\Seeders\RoleSeeder;
@@ -397,12 +398,16 @@ class SupplierProfileApiTest extends TestCase
             ->assertStatus(409)->assertJsonPath('error.code', 'BUSINESS_LIMIT_REACHED');
     }
 
-    public function test_facebook_personal_profile_url_is_rejected_for_messenger_conversion(): void
+    public function test_a_page_link_with_a_number_is_accepted_and_a_group_link_is_refused(): void
     {
-        $this->actingAs($this->owner)->patchJson($this->url(), [
-            'facebook_url' => 'https://www.facebook.com/profile.php?id=123456',
-        ])->assertUnprocessable()
-            ->assertJsonPath('error.details.facebook_url.0', 'Use a Facebook Page URL with a page username. Personal profile and numeric-only links cannot be converted reliably to Messenger.');
+        $save = fn (string $url) => $this->actingAs($this->owner)->patchJson($this->url(), ['facebook_url' => $url]);
+
+        $save('https://www.facebook.com/profile.php?id=100012345678')->assertOk()
+            ->assertJsonPath('data.facebook_url', 'https://www.facebook.com/profile.php?id=100012345678');
+        $save('https://www.facebook.com/groups/602500000000000/user/100012345678/')->assertUnprocessable()
+            ->assertJsonPath('error.details.facebook_url.0', FacebookMessengerUrl::GROUP);
+        $save('https://www.facebook.com/share/abc123')->assertUnprocessable()
+            ->assertJsonPath('error.details.facebook_url.0', FacebookMessengerUrl::INVALID);
     }
 
     public function test_only_the_owner_can_delete_and_must_confirm_the_name(): void

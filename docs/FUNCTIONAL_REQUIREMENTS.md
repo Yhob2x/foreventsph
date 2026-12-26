@@ -155,7 +155,7 @@ Acceptance criteria use **Given / When / Then**. "Published supplier" always mea
 | REQ-M07-06 | The supplier can list inquiries addressed to its business and set status viewed/responded/closed with an outcome. *(Minimum Phase 1 supplier view; full management is M18.)* [R] — justification: the Phase 1 exit gate requires "inquiry received" and §4.2 lists an inquiry inbox. | §4.2, §9.2, §18 |
 | REQ-M07-07 | A supplier member cannot send an inquiry to their own business. | §3.2 |
 | REQ-M07-08 | Customer contact details never appear on any public endpoint. | NFR-07, §14.3 |
-| REQ-M07-09 | The supplier reuses the existing Facebook Page URL field; ForeventsPH derives an `m.me` destination from supported Page vanity URLs. Unsupported personal-profile, numeric-only and legacy Page URLs are not guessed. No separate Messenger URL field or database migration is required. | §9.1, BR-114 |
+| REQ-M07-09 | The supplier reuses the existing Facebook Page URL field; ForeventsPH derives an `m.me` destination from supported Page vanity URLs, and by number for a Page without a username (owner 2026-12-26, WP-9.11). Group links and legacy Page URLs are refused. A personal profile can look the same, so an admin checks the link before publishing. No separate Messenger URL field or database migration is required. | §9.1, BR-114 |
 
 - **US-M07-01** As a guest, I want to ask a supplier about my event without creating an account.
   - *Given* I am on a published supplier's profile, *when* I complete the form, tick consent and submit, *then* an inquiry is stored with `status = new`, the message is copied to my clipboard, Messenger opens, and I am instructed to paste and send. The supplier can also see the saved inquiry in the ForeventsPH inbox.
@@ -428,7 +428,7 @@ Markets outside Negros Island · video uploads · Elasticsearch or external sear
 ## 8. Open questions
 | # | Question | Blueprint link |
 |---|---|---|
-| Q-01 | **Resolved:** reuse the existing `facebook_url` supplier profile field; derive `https://m.me/{page-username}` for supported Facebook Page vanity URLs. Do not add a separate Messenger field. Unsupported personal-profile, numeric-only and legacy `/pages/` URLs are not guessed. | OD-03, REQ-M07-09 |
+| Q-01 | **Resolved:** reuse the existing `facebook_url` supplier profile field; derive `https://m.me/{page-username}` for supported Facebook Page vanity URLs, or `https://m.me/{page-number}` for a Page without a username (WP-9.11). Do not add a separate Messenger field. Group links and legacy `/pages/` URLs are refused. | OD-03, REQ-M07-09 |
 | Q-02 | Accepted verification evidence types (no government ID). | OD-02 |
 | Q-03 | **Decided by the owner 2026-12-23 (WP-2.5):** the request is saved; the customer sees "Request received" and its status in Account; admins see the list and follow up by hand; no supplier sees requests until Phase 3 matching. | §8.2, §8.4, §18 |
 | Q-04 | **Resolved:** use "Your inquiry details have been saved. Messenger is opening—paste the copied message and tap Send to contact the supplier." Do not imply that Messenger sent it. | §9.1, BR-116 |

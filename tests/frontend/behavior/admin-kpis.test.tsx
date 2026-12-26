@@ -13,7 +13,7 @@ vi.mock('@/lib/admin/kpis-api', async (importOriginal) => ({ ...(await importOri
 const none = { value: null, numerator: 0, denominator: 0 }
 const empty: AdminKpis = {
   days: 30, from: '2026-11-24', to: '2026-12-23',
-  supply: { published: 0, by_category_area: [], verified_share: none, median_completeness: { value: null, sample: 0 }, median_days_to_publication: { value: null, sample: 0 } },
+  supply: { published: 0, without_facebook_page: { count: 3, not_submitted: 4 }, by_category_area: [], verified_share: none, median_completeness: { value: null, sample: 0 }, median_days_to_publication: { value: null, sample: 0 } },
   demand: {
     inquiries: 0, event_requests: 0, by_month: [], matched_suppliers_per_request: { value: null, requests: 0 },
     response_rate: { ...none, min_sample: 5 }, median_first_response_hours: { value: null, sample: 0 }, proposal_acceptance: none,
@@ -41,6 +41,8 @@ describe('Admin KPI report (WP-3.5)', () => {
     }
     expect(within(tile('Supplier response rate')).getByText('Shown from 5 inquiries and leads, guests left out; 0 so far')).toBeInTheDocument()
     expect(within(tile('Visits from shared links')).getByText('7')).toBeInTheDocument()
+    expect(within(tile('No Facebook Page link')).getByText('3')).toBeInTheDocument()
+    expect(within(tile('No Facebook Page link')).getByText('Of 4 businesses not submitted, now')).toBeInTheDocument()
     expect(screen.queryByText(/NaN|0%/)).not.toBeInTheDocument()
     expect(kpis.getKpis).toHaveBeenCalledWith(30)
   })

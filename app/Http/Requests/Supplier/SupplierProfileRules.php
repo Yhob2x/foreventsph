@@ -105,7 +105,7 @@ trait SupplierProfileRules
             // Owner decision 2026-12-20: a Facebook Page is required once the business is submitted or published.
             'facebook_url' => ['sometimes', $this->facebookPageRequired() ? 'required' : 'nullable', 'url:https', 'max:255', $this->hostRule('facebook_url'), function (string $attribute, mixed $value, Closure $fail) {
                 if (is_string($value) && FacebookMessengerUrl::fromFacebookUrl($value) === null) {
-                    $fail('Use a Facebook Page URL with a page username. Personal profile and numeric-only links cannot be converted reliably to Messenger.');
+                    $fail(FacebookMessengerUrl::problem($value));
                 }
             }],
             'instagram_url' => ['sometimes', 'nullable', 'url:https', 'max:255', $this->hostRule('instagram_url')],

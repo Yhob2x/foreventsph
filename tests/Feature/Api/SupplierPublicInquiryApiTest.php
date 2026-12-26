@@ -131,12 +131,20 @@ class SupplierPublicInquiryApiTest extends TestCase
 
     public function test_profile_and_non_page_facebook_urls_are_not_guessed_as_messenger_links(): void
     {
-        $this->supplier->forceFill(['facebook_url' => 'https://www.facebook.com/profile.php?id=123456'])->save();
+        $this->supplier->forceFill(['facebook_url' => 'https://www.facebook.com/groups/602500000000000/user/100012345678/'])->save();
 
         $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload())
             ->assertUnprocessable();
 
         $this->assertDatabaseCount('supplier_inquiries', 0);
+    }
+
+    public function test_an_inquiry_to_a_page_without_a_username_opens_messenger_by_number(): void
+    {
+        $this->supplier->forceFill(['facebook_url' => 'https://www.facebook.com/profile.php?id=100012345678'])->save();
+
+        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload())
+            ->assertCreated()->assertJsonPath('data.messenger_url', 'https://m.me/100012345678');
     }
 
     public function test_spam_heuristic_flags_suspicious_message_and_excludes_it_from_supplier_inbox(): void

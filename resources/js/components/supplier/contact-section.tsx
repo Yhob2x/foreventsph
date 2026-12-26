@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
@@ -13,6 +13,7 @@ import { useBusinessSaved } from '@/hooks/use-business'
 import type { ApiError } from '@/lib/api'
 import { applyServerErrors } from '@/lib/auth/form-errors'
 import { updateBusiness, type Business } from '@/lib/supplier/api'
+import { facebookLinkProblem, messengerUrl } from '@/lib/supplier/messenger-url'
 import { recheckHint } from '@/lib/supplier/status'
 import type { PublicLocation } from '@/lib/taxonomy/public'
 import { useReportUnsaved } from '@/lib/unsaved'
@@ -24,18 +25,7 @@ const optionalUrl = (message: string) =>
   z.string().trim().transform(withHttps).refine((value) => value === '' || /^https:\/\/[^\s/]+\.\S+$/i.test(value), message)
 
 const facebookPageUrl = optionalUrl('Enter the full link to your Facebook page, starting with https://.').superRefine((value, context) => {
-  if (!value || !/^https:\/\//i.test(value)) return
-  try {
-    const url = new URL(value)
-    const host = url.hostname.toLowerCase().replace(/^www\./, '')
-    const username = url.pathname.split('/').filter(Boolean)[0] ?? ''
-    const reserved = ['pages', 'groups', 'events', 'watch', 'share', 'sharer', 'login', 'marketplace', 'people', 'photo', 'photos', 'reel', 'reels', 'stories', 'story', 'videos', 'hashtag', 'help', 'messages']
-    if (!['facebook.com', 'fb.com', 'm.facebook.com', 'web.facebook.com'].includes(host) || reserved.includes(username.toLowerCase()) || !/^(?=.*[A-Za-z])[A-Za-z0-9.]{3,100}$/.test(username) || /\.php$/i.test(username)) {
-      context.addIssue({ code: 'custom', message: 'Use a Facebook Page URL with a page username. Personal profile and numeric-only links cannot be converted reliably to Messenger.' })
-    }
-  } catch {
-    context.addIssue({ code: 'custom', message: 'Enter a valid Facebook Page URL.' })
-  }
+  if (/^https:\/\//i.test(value) && !messengerUrl(value)) context.addIssue({ code: 'custom', message: facebookLinkProblem(value) })
 })
 
 const schema = z.object({
@@ -78,6 +68,7 @@ export function ContactSection({ business, places }: { business: Business; place
   const towns = places.filter((place) => place.type === 'city' || place.type === 'municipality')
 
   const {
+    control,
     register,
     handleSubmit,
     setError,
@@ -96,6 +87,9 @@ export function ContactSection({ business, places }: { business: Business; place
       website_url: business.website_url ?? '',
     },
   })
+
+  // What is typed now, so the link can be tested before it is saved.
+  const testUrl = messengerUrl(withHttps(useWatch({ control, name: 'facebook_url' }).trim()))
 
   const mutation = useMutation({
     mutationFn: (values: Values) =>
@@ -195,7 +189,15 @@ export function ContactSection({ business, places }: { business: Business; place
           error={errors.public_phone?.message}
           {...register('public_phone')}
         />
-        <FormField id="biz-facebook" label="Facebook Page (required to publish)" type="url" hint={`Customers message you through Messenger. Enter your Page link, e.g. https://www.facebook.com/yourpage. foreventsPh turns it into a Messenger link; personal profiles and numeric-only links do not work. ${recheckHint(business, 'the Page')}`.trim()} {...(!owner && readOnlyField)} error={errors.facebook_url?.message} {...register('facebook_url')} />
+        <div className="grid gap-2">
+          <FormField id="biz-facebook" label="Facebook Page (required to publish)" type="url" hint={`Customers message you through Messenger. Copy the link of your business Page, e.g. facebook.com/yourpage or facebook.com/profile.php?id=12345. Do not use a personal profile or a group link. ${recheckHint(business, 'the Page')}`.trim()} {...(!owner && readOnlyField)} error={errors.facebook_url?.message} {...register('facebook_url')} />
+          {testUrl && (
+            <div className="text-sm">
+              <a href={testUrl} target="_blank" rel="noreferrer" aria-describedby="biz-facebook-test" className="inline-flex min-h-11 items-center font-medium text-brand-strong underline">Test your Messenger link</a>
+              <p id="biz-facebook-test" className="text-muted-foreground">Opens in a new tab. The chat must show your business name, not a person. Then ask a friend to open it on their phone and send you “Test”.</p>
+            </div>
+          )}
+        </div>
         <FormField id="biz-instagram" {...(!owner && readOnlyField)} label="Instagram (optional)" type="url" error={errors.instagram_url?.message} {...register('instagram_url')} />
         <FormField id="biz-tiktok" {...(!owner && readOnlyField)} label="TikTok (optional)" type="url" error={errors.tiktok_url?.message} {...register('tiktok_url')} />
         <FormField id="biz-website" {...(!owner && readOnlyField)} label="Website (optional)" type="url" error={errors.website_url?.message} {...register('website_url')} />

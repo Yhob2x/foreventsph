@@ -3,11 +3,22 @@
 namespace App\Support\Suppliers;
 
 /**
- * Converts a Facebook Page vanity URL to its Messenger m.me destination.
- * Numeric/profile.php and legacy /pages/ URLs are deliberately not guessed.
+ * Converts a Facebook Page link to its Messenger m.me destination: by username, or by number for a Page without one
+ * (WP-9.11). A personal profile can have the same kind of link, so an admin checks that it is a business Page.
+ * resources/js/lib/supplier/messenger-url.ts mirrors this for the form.
  */
 final class FacebookMessengerUrl
 {
+    public const INVALID = 'Use the link of your Facebook Page, like facebook.com/yourpage or facebook.com/profile.php?id=12345. Links to a post, photo or shared item do not work.';
+
+    public const GROUP = 'This link is inside a Facebook group. Open your business Page and copy its link instead.';
+
+    /** Why a link cannot be used, for the person who typed it. */
+    public static function problem(string $facebookUrl): string
+    {
+        return preg_match('~^/+groups(/|$)~i', (string) parse_url($facebookUrl, PHP_URL_PATH)) ? self::GROUP : self::INVALID;
+    }
+
     public static function fromFacebookUrl(?string $facebookUrl): ?string
     {
         if (blank($facebookUrl)) {
@@ -29,6 +40,18 @@ final class FacebookMessengerUrl
 
         $segments = array_values(array_filter(explode('/', trim((string) ($parts['path'] ?? ''), '/'))));
         $username = $segments[0] ?? '';
+
+        // A Page without a username: /profile.php?id=N, /people/Name/N or /N.
+        parse_str((string) ($parts['query'] ?? ''), $query);
+        $number = match (strtolower($username)) {
+            'profile.php' => $query['id'] ?? null,
+            'people' => $segments[2] ?? null,
+            default => $username,
+        };
+        if (is_string($number) && preg_match('/^[1-9][0-9]{4,19}$/D', $number)) {
+            return 'https://m.me/'.$number;
+        }
+
         $reserved = ['pages', 'groups', 'events', 'watch', 'share', 'sharer', 'login', 'marketplace', 'people', 'photo', 'photos', 'reel', 'reels', 'stories', 'story', 'videos', 'hashtag', 'help', 'messages'];
 
         if ($username === '' || in_array(strtolower($username), $reserved, true)

@@ -2,6 +2,16 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-26 - Facebook Pages without a username (WP-9.11)
+
+- **Owner decision:** suppliers get help to make a Facebook Page before launch; a personal profile is still not accepted. Facebook does not always let a new Page choose a username at once, so a Page can now also be added by its number.
+- **Accepted:** `facebook.com/yourpage`, `facebook.com/profile.php?id=NUMBER`, `facebook.com/people/Name/NUMBER` and `facebook.com/NUMBER`. **Refused:** links inside a group, with their own message, and links to posts, photos and shared items. Links that worked before still work.
+- **Test your Messenger link** appears under the Facebook field as soon as the link can be used, also before saving.
+- **Admins are asked to look:** a personal profile can have the same kind of link, so Publication review shows "Before you publish: is this a business Page?" with both links to open.
+- The admin warning about businesses that share a Page also finds Pages by number.
+- **KPI report:** "No Facebook Page link" counts businesses not submitted yet that have no link.
+- No migration. Run `npm run build`.
+
 ## 2026-12-26 - Security audit and fixes (WP-9.10)
 
 Report: `docs/security/SECURITY_AUDIT_REPORT.md`.

@@ -24,6 +24,7 @@ import {
   type SupplierReviewDetail, type SupplierReviewItem,
 } from '@/lib/admin/review-api'
 import { reviewRequestsKey } from '@/lib/admin/review-requests-api'
+import { messengerUrl } from '@/lib/supplier/messenger-url'
 import { leaveQueue, nextInQueue, useListParams } from '@/lib/admin/use-list-params'
 import { packagePrice } from '@/lib/format/price'
 import { toast } from '@/lib/toast'
@@ -107,6 +108,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { heading.current?.focus() }, [])
   const hidden = data.missing_for_visibility.length > 0
+  const messenger = messengerUrl(data.facebook_url ?? '')
   const links = ([['Website', data.website_url], ['Facebook', data.facebook_url], ['Instagram', data.instagram_url], ['TikTok', data.tiktok_url]] as const).filter(([, url]) => url)
 
   return (
@@ -208,6 +210,18 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
           ))}
         </ul>
       </div>
+
+      {/* A personal profile can have the same kind of link as a Page, so a person has to look (WP-9.11). */}
+      {messenger && ['pending_review', 'unpublished'].includes(data.status) && (
+        <div className="border-t border-border pt-5 text-sm">
+          <h3 className="font-semibold">Before you publish: is this a business Page?</h3>
+          <p className="mt-1 max-w-prose text-muted-foreground">Open both links. They must show this business, not a person&apos;s own profile. If not, do not publish it: the supplier must add the link of a Facebook Page first.</p>
+          <p className="flex flex-wrap gap-x-4">
+            <a className="inline-flex min-h-11 items-center text-brand-strong underline md:min-h-6" href={data.facebook_url!} target="_blank" rel="noopener noreferrer">Open the Facebook link</a>
+            <a className="inline-flex min-h-11 items-center text-brand-strong underline md:min-h-6" href={messenger} target="_blank" rel="noopener noreferrer">Open the Messenger chat</a>
+          </p>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2 border-t border-border pt-5">
         {data.status === 'pending_review' && <>
