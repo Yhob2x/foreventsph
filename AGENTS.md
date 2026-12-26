@@ -13,7 +13,7 @@ You are working in **foreventsPh**, a Philippine event supplier discovery and le
 ## Workspace layout
 
 ```
-foreventsph/                    one git repo → github.com/Yhob2x/foreventsph (private, ADR-0003)
+foreventsph/                    one git repo → github.com/Yhob2x/foreventsph (public, ADR-0003)
 ├── app/ bootstrap/ config/ database/ routes/ storage/   Laravel app (ADR-0007)
 ├── resources/js/               React + TypeScript pages, rendered through Inertia
 ├── resources/views/app.blade.php   the one HTML shell (meta tags, Vite, Inertia root)
@@ -53,7 +53,7 @@ foreventsph/                    one git repo → github.com/Yhob2x/foreventsph (
 3. Get **explicit owner approval** before: deploying, pushing to GitHub/adding remotes, destructive DB changes, creating/changing credentials, collecting real ID/documents, or integrating paid/external services.
 4. Run tests and report exact commands and results. Never claim unrun checks passed or untested features are complete.
 5. Update the relevant docs, `docs/CHANGELOG.md` and ADRs when an approved decision changes. Mark unresolved items `TBD`.
-6. Run `git status` at the workspace root before editing to avoid overwriting another agent's work. The repository is **private** (owner, 2026-12-26), but it was public before: still never commit `.env` files, credentials, personal data or machine-specific paths. Pushing to `origin` still needs owner approval per change set unless the owner says otherwise.
+6. Run `git status` at the workspace root before editing to avoid overwriting another agent's work. The repository is **public** (owner, 2026-12-27): anyone can read every pushed file and the full history, so never commit `.env` files, credentials, personal data or machine-specific paths. Pushing to `origin` still needs owner approval per change set unless the owner says otherwise.
 7. **Commit messages:** every commit gets a real subject naming the work package, e.g. `WP-1.10: guest inquiry and Messenger handoff`, plus a short body. Never commit with an empty message. Commits `9100c45`, `308109b`, `810d27b`, `026a50c`, `c12239c` and `66b1a5b` have empty messages; they are not rewritten (that needs a force-push) — `progress/HANDOFF.md` maps them to work packages.
 8. **Build only for the current work package.** Add a table, model, enum, column or route only in the work package that first reads or writes it. Phase 1 schema that exists but is unused (`content_reports` + `ContentReport` and its 3 enums, `platform_settings` + `PlatformSetting`, `user_profiles` + `UserProfile`) is **frozen**: do not extend it and do not drop it until the owning work package uses or removes it.
 9. **Docs follow code, not the other way round.** Per work package, update only `progress/HANDOFF.md`, `docs/CHANGELOG.md`, `docs/API_DOCUMENTATION.md` (if endpoints changed) and the roadmap status row. Touch MASTER_BLUEPRINT, business rules, requirements or UI guidelines only when the owner changes a decision. The Phase 2–5 parts of `docs/DATABASE_DESIGN.md` and all of `docs/DEPLOYMENT.md` beyond local setup are **drafts**: do not maintain them until their phase/hosting decision is approved.

@@ -69,7 +69,7 @@ Within Negros, a new city or municipality opens only with enough supplier covera
 | Database | MySQL 8, InnoDB, `utf8mb4_unicode_ci`. MySQL `FULLTEXT` for search; no Elasticsearch in the MVP [C] |
 | Files | Laravel Filesystem: local disk in development, S3-compatible object storage in production (provider TBD, OD-09). No image binaries in MySQL |
 | Hosting (target) | Linux VPS + Nginx + PHP-FPM + HTTPS (provider and domain TBD, OD-01/OD-09) |
-| Source control / CI | Git, one private repository `github.com/Yhob2x/foreventsph` (ADR-0003); GitHub Actions checks in `.github/workflows/ci.yml` |
+| Source control / CI | Git, one public repository `github.com/Yhob2x/foreventsph` (ADR-0003); GitHub Actions checks in `.github/workflows/ci.yml` |
 
 The two applications live in **one repository** (ADR-0003) but are separate apps that share no code and communicate only through the documented REST API.
 

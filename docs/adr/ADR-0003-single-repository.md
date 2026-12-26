@@ -4,7 +4,7 @@
 |---|---|
 | Status | **Accepted** (owner, 2026-12-19); visibility changed to private (owner, 2026-12-26) |
 | Amends | ADR-0002 (repository layout only); resolves OD-17 |
-| Remote | `https://github.com/Yhob2x/foreventsph` (private, branch `main`) |
+| Remote | `https://github.com/Yhob2x/foreventsph` (public, branch `main`) |
 
 ## Context
 
@@ -17,14 +17,14 @@ ADR-0002 and the master prompt asked for two separate git repositories (`foreven
 3. CI (when added) runs per application with path filters, so each app still builds, tests and deploys independently (NFR-10).
 4. The two empty inner `.git` folders were removed (no commits existed, nothing was lost). Each app keeps its own `.gitignore`.
 5. Commits use the owner's GitHub no-reply identity (`Yhob2x <Yhob2x@users.noreply.github.com>`), set for this repository only.
-6. The repository is **private**. It was public from 2026-12-19 until the owner made it private (confirmed 2026-12-26). The rule stays the same: never commit `.env` files, credentials, real personal data or machine-specific paths.
+6. The repository is **public** (owner decision, 2026-12-27). It was public from 2026-12-19, then private for a short time (confirmed 2026-12-26). The rule stays the same: never commit `.env` files, credentials, real personal data or machine-specific paths.
 
 ## Consequences
 
 - One `git status` at the workspace root covers everything; agents no longer check two repositories.
 - A change touching both apps can be reviewed in one commit, but must still respect the API boundary.
 - Deployment stays per app (static SPA build, PHP API) as in `DEPLOYMENT.md`.
-- Everything pushed while the repository was public may have been copied. Making it private does not take that back, so a secret found in the history must be replaced, not only removed.
+- Everything pushed to the public repository may have been copied. Making it private again would not take that back, so a secret found in the history must be replaced, not only removed.
 - GitHub pages and API calls for this repository, including CI results, need a signed-in account with access.
 
 ## Rollback

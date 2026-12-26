@@ -2,6 +2,10 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - The GitHub repository is public (ADR-0003, OD-17)
+
+- **Owner decision:** `github.com/Yhob2x/foreventsph` is public again and stays public. Anyone can read every pushed file and the full history, so the rule stays: no `.env` files, credentials, personal data or machine-specific paths in commits.
+
 ## 2026-12-27 - Go live is a form in steps (WP-9.9)
 
 - **Owner request:** the Go live checklist is now a progress form: Category, Area, Contact, Photos, Review. Each step is filled in inside the card, Next saves it, and the form opens at the first step that is not done. An Email step comes first while the address is not verified.
