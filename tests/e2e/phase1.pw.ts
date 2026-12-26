@@ -330,7 +330,7 @@ async function sendProposal(page: Page, role: 'supplier' | 'rival', slug: string
   await expect(detail.getByRole('region', { name: 'Contact details' })).toHaveCount(0)
 }
 
-test('E2E-10 (WP-3.4) customer compares two proposals and accepts one; only that supplier sees the contact; not a booking', async ({ page }) => {
+test('E2E-10 (WP-3.4) customer compares two proposals and accepts one; only that supplier sees the contact, until it backs out; not a booking', async ({ page }) => {
   const project = test.info().project.name
   const shown = await sendPhotographyRequest(page, project === 'phone' ? 48 : 47)
   await sendProposal(page, 'supplier', 'sample-studio-0', shown, `E2E-10 accept ${project}`)
@@ -363,13 +363,26 @@ test('E2E-10 (WP-3.4) customer compares two proposals and accepts one; only that
   await expect(card.getByRole('link', { name: `customer-${project}@example.test` })).toBeVisible()
   await expect(card).toContainText('This is not a booking or payment')
   await expect(mine.getByRole('region', { name: 'Your proposal' }).getByText(/Proposal accepted/)).toBeVisible()
-  await expect(mine.getByRole('button', { name: 'Withdraw proposal' })).toHaveCount(0)
 
   const theirs = await openLead(page, 'rival', 'rival-studio', shown)
   await expect(theirs.getByRole('region', { name: 'Your proposal' })).toBeVisible()
   await expect(theirs.getByRole('region', { name: 'Contact details' })).toHaveCount(0)
   await expect(theirs).not.toContainText(`customer-${project}@example.test`)
   await expect(theirs).not.toContainText('Test Customer')
+
+  // BR-187 (WP-9.14): the accepted supplier backs out; the customer sees it and can accept the other offer.
+  const again = await openLead(page, 'supplier', 'sample-studio-0', shown)
+  await again.getByRole('button', { name: 'Withdraw proposal' }).click()
+  const warning = page.getByRole('dialog', { name: 'Withdraw from this event?' })
+  await expect(warning).toContainText('We tell them at once')
+  await page.screenshot({ path: test.info().outputPath('back-out.png') })
+  await warning.getByRole('button', { name: 'Withdraw', exact: true }).click()
+  await expect(again.getByText('You withdrew your last proposal.')).toBeVisible()
+  await expect(again.getByRole('region', { name: 'Contact details' })).toHaveCount(0)
+  await signIn(page, 'customer')
+  await page.goto('/account/event-requests')
+  await expect(table.getByRole('cell', { name: 'Withdrawn by supplier' })).toBeVisible()
+  await expect(table.getByRole('button', { name: 'Accept' })).toHaveCount(1)
   // Share my contact, refusals, consent records and leakage are proven by `php artisan test` (ContactShareApiTest, Phase3LeakageApiTest).
 })
 
