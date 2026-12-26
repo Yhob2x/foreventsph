@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - Clearer Full packages page (WP-9.17)
+
+- **Owner request:** packages are bordered cards of equal height, up to three in a row, with the event type on the photo, the organizer's logo and "View package". A single result is one wide card with its photo beside the text.
+- The filters stand in one box, and the price filter shows commas. **List your business** is a button.
+- No migration. Run `npm run build`.
+
 ## 2026-12-27 - Clearer packages for customers (WP-9.17)
 
 - **Owner request:** a package opened from Full packages shows alone, with a button to see everything from that supplier.

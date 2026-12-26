@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
-import { planGridClass, SkeletonPlans } from '@/components/event-plans/published-plan-card'
+import { SkeletonPlans } from '@/components/event-plans/published-plan-card'
 import { fieldClass, labelClass } from '@/components/planner/event-form'
 import { FullPackageCard } from '@/components/public/full-package-card'
 import { Updating } from '@/components/skeletons'
@@ -10,11 +10,13 @@ import { Button } from '@/components/ui/button'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
-import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount } from '@/lib/format/price'
+import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount, withCommas } from '@/lib/format/price'
 import { isFirstLoad } from '@/lib/keep-previous'
 import { fullPackagesKey, listFullPackages, type FullPackageFilters } from '@/lib/public/full-packages'
 import { listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { cn } from '@/lib/utils'
+
+const gridClass = 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3'
 
 /** Filters from the address. A value the API would refuse is ignored, so a bad link never breaks the page. */
 function filtersFrom(params: URLSearchParams): FullPackageFilters {
@@ -50,7 +52,7 @@ export function FullPackagesPage() {
     const now = filtersFrom(params)
     for (const key of ['max_price', 'guests'] as const) {
       const input = form.current?.elements.namedItem(key)
-      if (input instanceof HTMLInputElement) input.value = now[key] ?? ''
+      if (input instanceof HTMLInputElement) input.value = withCommas(now[key] ?? '')
     }
   }, [params])
 
@@ -80,7 +82,7 @@ export function FullPackagesPage() {
         <p className="mt-2 text-sm text-muted-foreground">Already planning? Open Budget in <Link href="/account/plans" className="font-semibold text-brand-strong underline">your plan</Link> to compare it with a package.</p>
       </div>
 
-      <form ref={form} role="search" aria-label="Full packages" onSubmit={(event) => { event.preventDefault(); apply() }} className={cn('mt-8 grid grid-cols-2 items-end gap-4 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]', nothingYet && 'hidden')}>
+      <form ref={form} role="search" aria-label="Full packages" onSubmit={(event) => { event.preventDefault(); apply() }} className={cn('mt-8 grid grid-cols-2 items-end gap-4 sm:rounded-xl sm:border sm:border-border sm:p-5 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]', nothingYet && 'hidden')}>
         <label className={labelClass}>Event type
           <select name="event_type" value={filters.event_type ?? ''} onChange={(event) => apply({ event_type: event.target.value })} className={fieldClass}>
             <option value="">{events.isPending ? 'Loading…' : 'Any event'}</option>
@@ -93,8 +95,8 @@ export function FullPackagesPage() {
             {locations.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
           </select>
         </label>
-        <label className={labelClass}>Price up to
-          <input name="max_price" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} maxLength={20} defaultValue={filters.max_price ?? ''} placeholder="Any" className={fieldClass} />
+        <label className={labelClass}>Price up to (₱)
+          <input name="max_price" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} maxLength={20} defaultValue={withCommas(filters.max_price ?? '')} onBlur={(event) => { event.target.value = withCommas(event.target.value) }} placeholder="Any" className={fieldClass} />
         </label>
         <label className={labelClass}>Guests
           <input name="guests" type="number" inputMode="numeric" min="1" max="65535" defaultValue={filters.guests ?? ''} placeholder="Any" className={fieldClass} />
@@ -109,7 +111,7 @@ export function FullPackagesPage() {
       </div>
 
       <div className="mt-4">
-        {isFirstLoad(query) && !query.isError && <SkeletonPlans label="Loading packages…" />}
+        {isFirstLoad(query) && !query.isError && <SkeletonPlans count={6} label="Loading packages…" className={gridClass} />}
         {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
         {!query.isPlaceholderData && query.data?.data.length === 0 && (
           <div className="rounded-xl bg-muted px-6 py-12 text-center">
@@ -129,7 +131,8 @@ export function FullPackagesPage() {
         )}
         {query.data && query.data.data.length > 0 && (
           <Updating busy={query.isPlaceholderData}>
-            <ul className={planGridClass}>{query.data.data.map((item) => <li key={item.id} className="min-w-0"><FullPackageCard item={item} /></li>)}</ul>
+            {/* One package alone in a grid of three looks lost, so it gets one wide card. */}
+            <ul className={total === 1 ? 'max-w-5xl' : gridClass}>{query.data.data.map((item) => <li key={item.id} className="min-w-0"><FullPackageCard item={item} wide={total === 1} /></li>)}</ul>
             {lastPage > 1 && (
               <nav aria-label="Package pages" className="mt-10 flex items-center justify-between gap-4">
                 <Button type="button" variant="outline" className="h-11" disabled={page <= 1} onClick={() => goTo(page - 1)}>Previous</Button>
@@ -141,7 +144,13 @@ export function FullPackagesPage() {
         )}
       </div>
 
-      <p className="mt-12 rounded-xl bg-muted px-6 py-5 text-sm">Do you organize whole events? Add a package under Services and packages and choose the event it covers. <Link href="/supplier/register" className="font-semibold text-brand-strong underline">List your business</Link></p>
+      <aside className="mt-12 flex flex-col gap-4 rounded-xl bg-muted p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div>
+          <h2 className="font-semibold">Do you organize whole events?</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Add a package under Services and packages and choose the event it covers.</p>
+        </div>
+        <Button asChild variant="outline" className="h-11 shrink-0 bg-background px-5"><Link href="/supplier/register">List your business</Link></Button>
+      </aside>
     </div>
   )
 }
