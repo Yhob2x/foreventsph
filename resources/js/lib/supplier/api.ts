@@ -180,6 +180,15 @@ const leadSchema = z.object({
 })
 const leadPageSchema = z.object({ data: z.array(leadSchema), meta: inquiryPageSchema.shape.meta.extend({ needs_verification: z.boolean().optional() }) })
 
+const packageDetailsSchema = z.object({
+  price_basis: z.string().nullable().default(null),
+  exclusions: z.array(z.string()).default([]),
+  extra_charges: z.string().nullable().default(null),
+  duration: z.string().nullable().default(null),
+  turnaround: z.string().nullable().default(null),
+  areas: z.string().nullable().default(null),
+  terms: z.string().nullable().default(null),
+})
 const packageSchema = z.object({
   id: z.string().length(26),
   name: z.string(),
@@ -194,9 +203,15 @@ const packageSchema = z.object({
   price_type: z.enum(['fixed', 'starting_at', 'range', 'on_request']),
   price_from: z.string().nullable(),
   price_to: z.string().nullable(),
+  price_unit: z.string().nullable().default(null),
+  /** The unit in words, or the supplier's own words. */
+  price_basis: z.string().nullable().default(null),
   min_guests: z.number().int().nullable(),
   max_guests: z.number().int().nullable(),
   inclusions: z.array(z.string()),
+  details: packageDetailsSchema.prefault({}),
+  /** Suppliers asked for a whole event who did not answer: customers do not see the package before that. */
+  waiting_for: z.number().int().default(0),
   specs: specsSchema,
   is_active: z.boolean(),
   sort_order: z.number().int(),
@@ -264,9 +279,12 @@ export type PackageInput = {
   price_type: 'fixed' | 'starting_at' | 'range' | 'on_request'
   price_from: string | null
   price_to: string | null
+  price_unit: string | null
   min_guests: number | null
   max_guests: number | null
   inclusions: string[]
+  /** Sent whole: it replaces what was saved. */
+  details: z.infer<typeof packageDetailsSchema>
   specs?: Record<string, string | string[] | number | boolean | null> | null
   is_active?: boolean
 }

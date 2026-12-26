@@ -182,7 +182,7 @@ final class QuotationService
 
         return [
             // The price stays empty when the package has none: the supplier fills it in.
-            'lines' => [['description' => $package->name, 'quantity' => '1.00', 'unit_price' => $package->price_from]],
+            'lines' => [['description' => $package->hasTotalPrice() ? $package->name : "{$package->name} ({$package->priceBasis()})", 'quantity' => '1.00', 'unit_price' => $package->price_from]],
             'inclusions' => $inclusions === '' ? null : mb_substr($inclusions, 0, 1000),
         ];
     }

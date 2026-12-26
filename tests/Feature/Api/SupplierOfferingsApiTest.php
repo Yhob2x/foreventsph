@@ -197,6 +197,40 @@ class SupplierOfferingsApiTest extends TestCase
         $this->assertSame([], json_decode(json_encode($resource['packages']), true)[0]['inclusions']);
     }
 
+    public function test_a_package_says_what_its_price_is_for_and_keeps_only_filled_details(): void
+    {
+        $data = ['name' => 'Buffet', 'category' => 'photography', 'price_type' => 'fixed', 'price_from' => '450.00'];
+        $id = $this->actingAs($this->owner)->postJson($this->url('packages'), $data + [
+            'price_unit' => 'per_head',
+            'details' => ['exclusions' => ['Venue fee'], 'duration' => '4 hours', 'terms' => ' ', 'areas' => null],
+        ])->assertCreated()->assertJsonPath('data.price_basis', 'per head')->assertJsonPath('data.details.exclusions', ['Venue fee'])
+            ->assertJsonPath('data.details.terms', null)->json('data.id');
+        $package = $this->supplier->packages()->where('ulid', $id)->sole();
+        $this->assertSame(['exclusions' => ['Venue fee'], 'duration' => '4 hours'], $package->details);
+
+        // Another edit keeps them. Own words replace the unit, and a price on request is for nothing.
+        $this->patchJson($this->url('packages/'.$id), ['name' => 'Buffet A'])->assertOk()->assertJsonPath('data.details.duration', '4 hours');
+        $this->patchJson($this->url('packages/'.$id), ['price_unit' => null, 'details' => ['price_basis' => 'for 3 hours']])->assertOk()
+            ->assertJsonPath('data.price_basis', 'for 3 hours')->assertJsonPath('data.details.duration', null);
+        $this->patchJson($this->url('packages/'.$id), ['price_type' => 'on_request', 'price_from' => null])->assertOk()->assertJsonPath('data.price_basis', null);
+
+        $this->postJson($this->url('packages'), $data + ['price_unit' => 'per_moon'])->assertUnprocessable();
+        $this->postJson($this->url('packages'), $data + ['details' => ['secret' => 'x']])->assertUnprocessable();
+        $this->postJson($this->url('packages'), $data + ['details' => ['exclusions' => [['x']]]])->assertUnprocessable();
+        $this->postJson($this->url('packages'), ['category' => null] + $data)->assertUnprocessable()
+            ->assertJsonPath('error.details.category.0', 'Choose a category for this package.');
+    }
+
+    public function test_a_per_person_package_counts_all_guests_against_a_budget(): void
+    {
+        $this->supplier->packages()->create(['supplier_category_id' => $this->category->id, 'name' => 'Buffet', 'price_type' => 'fixed', 'price_from' => '450.00', 'price_unit' => 'per_head', 'is_active' => true]);
+        $fits = fn (int $max, ?int $guests) => Supplier::query()->withinBudget($max, $guests)->whereKey($this->supplier->id)->exists();
+
+        $this->assertTrue($fits(500, null));
+        $this->assertFalse($fits(89999, 200));
+        $this->assertTrue($fits(90000, 200));
+    }
+
     public function test_on_request_package_has_no_numeric_price_and_is_not_in_minimum_price(): void
     {
         $this->actingAs($this->owner)->postJson($this->url('packages'), [
@@ -329,6 +363,7 @@ class SupplierOfferingsApiTest extends TestCase
         ])->assertStatus(409)->assertJsonPath('error.code', 'SUPPLIER_SUSPENDED');
 
         $this->postJson($this->url('packages'), [
+            'category' => 'photography',
             'name' => 'New package', 'price_type' => 'on_request',
         ])->assertStatus(409)->assertJsonPath('error.code', 'SUPPLIER_SUSPENDED');
     }

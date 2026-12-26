@@ -4,8 +4,8 @@ import { useState, type FormEvent } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
-import { InclusionSuggestions, PackageStarters } from '@/components/supplier/package-suggestions'
-import { PriceRangeSlider } from '@/components/supplier/price-range-slider'
+import { fieldBox, formDialog, formFooter, PRICE_UNITS } from '@/components/supplier/form-layout'
+import { PackageForm } from '@/components/supplier/package-form'
 import { MakeQuotation } from '@/components/supplier/quotation-dialog'
 import { QuotationList } from '@/components/supplier/quotation-list'
 import { SpecFields } from '@/components/supplier/attributes-section'
@@ -23,13 +23,9 @@ import { toast } from '@/lib/toast'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { specsFor } from '@/lib/supplier/attribute-fields'
 import { attributesKey, getAttributes, type Specs } from '@/lib/supplier/attributes-api'
-import { startersFor } from '@/lib/supplier/package-starters'
-import { albumsKey, getAlbums } from '@/lib/supplier/portfolio-api'
-import { listEventTypes, publicTaxonomyKeys } from '@/lib/taxonomy/public'
-import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount, packagePrice, servicePrice, withCommas } from '@/lib/format/price'
+import { AMOUNT_HINT, AMOUNT_PATTERN, cleanAmount, packagePrice, savedAmount, servicePrice, upperPriceError, withCommas } from '@/lib/format/price'
 import {
   businessKey,
-  createPackage,
   createService,
   deletePackage,
   deleteService,
@@ -39,7 +35,6 @@ import {
   servicesKey,
   updatePackage,
   updateService,
-  type PackageInput,
   type ServiceInput,
   type SupplierPackage,
   type SupplierService,
@@ -56,46 +51,10 @@ type ServiceForm = {
   price_unit: string
   specs: Specs
 }
-type PackageForm = {
-  category: string
-  service: string
-  full_event: string
-  album: string
-  name: string
-  description: string
-  price_type: PackageInput['price_type']
-  price_from: string
-  price_to: string
-  min_guests: string
-  max_guests: string
-  inclusions: string
-  specs: Specs
-}
-
 const emptyService: ServiceForm = {
   category: '', name: '', description: '', price_from: '', price_to: '', price_unit: '', specs: {},
 }
-const emptyPackage: PackageForm = {
-  category: '', service: '', full_event: '', album: '', name: '', description: '', price_type: 'starting_at',
-  price_from: '', price_to: '', min_guests: '', max_guests: '', inclusions: '', specs: {},
-}
-
-/** A saved "25000.00" as the price box shows it: "25,000". */
-const savedAmount = (value: string | null) => withCommas(value?.replace(/\.00$/, '') ?? '')
-
-/** Shown under the upper price, and stops the save, when it is below the starting price. */
-const upperPriceError = ({ price_from, price_to }: { price_from: string; price_to: string }) =>
-  Number(cleanAmount(price_to) ?? NaN) < Number(cleanAmount(price_from) ?? NaN) ? 'The upper price must not be lower than the starting price.' : ''
-
-// content-start: beside a taller field, the label stays at the top of its row.
-const fieldClass = 'grid content-start gap-2'
-const sectionClass = 'grid gap-5 border-t border-border pt-5'
-const dialogClass = 'scroll-pb-24 sm:max-w-xl'
-/** Cancel and Save stay in view while a long form scrolls. */
-const footerClass = 'sticky -bottom-4 z-10 flex-row bg-popover *:h-11 *:flex-1 sm:*:flex-none'
 const action = 'h-11 px-4'
-/** Categories whose packages are sized by guests even though their profile is a gallery. */
-const GUEST_CATEGORIES = ['event-coordinators', 'event-styling-florists']
 const selectClass = `h-11 ${inputClass}`
 /** Supplier-owned service catalogue and packages (M10). */
 export function SupplierServicesPackagesPage() {
@@ -119,25 +78,19 @@ export function SupplierServicesPackagesPage() {
     queryFn: () => getAttributes(active!.id),
     enabled: !!active?.id,
   })
-  // For a package that covers a whole event (WP-8.2).
-  const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes })
-  const albums = useQuery({ queryKey: albumsKey(active?.id ?? ''), queryFn: () => getAlbums(active!.id), enabled: !!active?.id })
-  const definitionsFor = (scope: 'service_attributes' | 'package_attributes', category: string) =>
-    details.data?.find((item) => item.slug === category)?.[scope] ?? []
+  const definitionsFor = (category: string) => details.data?.find((item) => item.slug === category)?.service_attributes ?? []
 
   // A category an admin closed has no definitions here: leave its stored details out of the save instead of wiping them.
-  const specsInput = (scope: 'service_attributes' | 'package_attributes', category: string, specs: Specs) =>
-    details.isSuccess && (!category || details.data.some((item) => item.slug === category)) ? { specs: specsFor(definitionsFor(scope, category), specs) } : {}
+  const specsInput = (category: string, specs: Specs) =>
+    details.isSuccess && (!category || details.data.some((item) => item.slug === category)) ? { specs: specsFor(definitionsFor(category), specs) } : {}
 
   const [deleting, setDeleting] = useState<{ name: string; run: () => void } | null>(null)
   const [serviceOpen, setServiceOpen] = useState(false)
-  const [packageOpen, setPackageOpen] = useState(false)
   const [editingService, setEditingService] = useState<SupplierService | null>(null)
-  const [editingPackage, setEditingPackage] = useState<SupplierPackage | null>(null)
+  /** The package form: closed, for a new package, or for this one. */
+  const [packageForm, setPackageForm] = useState<SupplierPackage | 'new' | null>(null)
   const [serviceForm, setServiceForm] = useState<ServiceForm>(emptyService)
-  const [packageForm, setPackageForm] = useState<PackageForm>(emptyPackage)
   const [serviceStart, setServiceStart] = useState<ServiceForm>(emptyService)
-  const [packageStart, setPackageStart] = useState<PackageForm>(emptyPackage)
 
   const refresh = () => {
     if (!active?.id) return
@@ -156,12 +109,12 @@ export function SupplierServicesPackagesPage() {
       : createService(active!.id, input),
     onSuccess: (saved) => { replaceSaved(servicesKey(active!.id), saved); setServiceOpen(false); setEditingService(null); setServiceForm(emptyService); toast('Service saved.'); refresh() },
   })
-  const packageSave = useMutation({
-    mutationFn: (input: PackageInput) => editingPackage
-      ? updatePackage(active!.id, editingPackage.id, input)
-      : createPackage(active!.id, input),
-    onSuccess: (saved) => { replaceSaved(packagesKey(active!.id), saved); setPackageOpen(false); setEditingPackage(null); setPackageForm(emptyPackage); toast('Package saved.'); refresh() },
-  })
+  const packageSaved = (saved: SupplierPackage) => {
+    replaceSaved(packagesKey(active!.id), saved)
+    setPackageForm(null)
+    toast('Package saved.')
+    refresh()
+  }
   const serviceDelete = useMutation({
     mutationFn: (id: string) => deleteService(active!.id, id),
     onSuccess: () => { toast('Service deleted.'); refresh() },
@@ -189,11 +142,6 @@ export function SupplierServicesPackagesPage() {
   // An item in a category an admin closed keeps it, so its price can still be corrected.
   const closedCategory = (item: { category?: { slug: string; name: string } | null } | null) =>
     item?.category && !categories.some((category) => category.slug === item.category!.slug) ? <option value={item.category.slug}>{item.category.name} (closed)</option> : null
-  const packagePresentation = categories.find((category) => category.slug === packageForm.category)?.presentation
-  const starters = startersFor(packageForm.category, packageForm.full_event ? eventTypes.data?.find((item) => item.slug === packageForm.full_event)?.name ?? 'Other' : undefined)
-  // Hidden guest fields still send their saved values; a package that already has them keeps them visible to edit or clear.
-  const showGuests = packagePresentation === 'menu' || packagePresentation === 'venue' || GUEST_CATEGORIES.includes(packageForm.category) || !!packageForm.min_guests || !!packageForm.max_guests
-
   // The form as it was opened, to notice unsaved changes. An old error never returns in a new form.
   const startService = (item: SupplierService | null, form: ServiceForm) => {
     serviceSave.reset()
@@ -203,25 +151,12 @@ export function SupplierServicesPackagesPage() {
     setServiceOpen(true)
   }
   const serviceDirty = serviceOpen && JSON.stringify(serviceForm) !== JSON.stringify(serviceStart)
-  const packageDirty = packageOpen && JSON.stringify(packageForm) !== JSON.stringify(packageStart)
-  useLeaveWarning(serviceDirty || packageDirty)
+  useLeaveWarning(serviceDirty)
   // A save in progress keeps its form open: closing it here would close the next form when the save ends.
   const closeService = () => {
     if (serviceSave.isPending) return
     if (!serviceDirty || confirmDiscard()) setServiceOpen(false)
   }
-  const startPackage = (item: SupplierPackage | null, form: PackageForm) => {
-    packageSave.reset()
-    setEditingPackage(item)
-    setPackageForm(form)
-    setPackageStart(form)
-    setPackageOpen(true)
-  }
-  const closePackage = () => {
-    if (packageSave.isPending) return
-    if (!packageDirty || confirmDiscard()) setPackageOpen(false)
-  }
-
   const openNewService = () => startService(null, { ...emptyService, category: categories[0]?.slug ?? '' })
   const openEditService = (item: SupplierService) => {
     startService(item, {
@@ -234,25 +169,6 @@ export function SupplierServicesPackagesPage() {
       specs: item.specs ?? {},
     })
   }
-  const openNewPackage = () => startPackage(null, { ...emptyPackage, category: categories[0]?.slug ?? '' })
-  const openEditPackage = (item: SupplierPackage) => {
-    startPackage(item, {
-      category: item.category?.slug ?? '',
-      service: item.service?.id ?? '',
-      full_event: item.full_event?.slug ?? '',
-      album: item.album?.id ?? '',
-      name: item.name,
-      description: item.description ?? '',
-      price_type: item.price_type,
-      price_from: savedAmount(item.price_from),
-      price_to: savedAmount(item.price_to),
-      min_guests: item.min_guests?.toString() ?? '',
-      max_guests: item.max_guests?.toString() ?? '',
-      inclusions: item.inclusions.join('\n'),
-      specs: item.specs ?? {},
-    })
-  }
-
   const submitService = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     serviceSave.mutate({
@@ -262,28 +178,9 @@ export function SupplierServicesPackagesPage() {
       price_from: cleanAmount(serviceForm.price_from),
       price_to: cleanAmount(serviceForm.price_to),
       price_unit: serviceForm.price_unit || null,
-      ...specsInput('service_attributes', serviceForm.category, serviceForm.specs),
+      ...specsInput(serviceForm.category, serviceForm.specs),
     })
   }
-  const submitPackage = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    packageSave.mutate({
-      category: packageForm.category || null,
-      service: packageForm.service || null,
-      full_event: packageForm.full_event || null,
-      album: (packageForm.full_event && packageForm.album) || null,
-      name: packageForm.name.trim(),
-      description: packageForm.description.trim() || null,
-      price_type: packageForm.price_type,
-      price_from: cleanAmount(packageForm.price_from),
-      price_to: cleanAmount(packageForm.price_to),
-      min_guests: packageForm.min_guests ? Number(packageForm.min_guests) : null,
-      max_guests: packageForm.max_guests ? Number(packageForm.max_guests) : null,
-      inclusions: packageForm.inclusions.split('\n').map((line) => line.trim()).filter(Boolean),
-      ...specsInput('package_attributes', packageForm.category, packageForm.specs),
-    })
-  }
-
   if (!active) return <AddBusiness />
   if (failed) return <div className="px-4 py-8 sm:px-6"><FormAlert error={toApiError(failed.error)} onRetry={() => void failed.refetch()} /></div>
   if (!business.data || !services.data || !packages.data) {
@@ -340,10 +237,10 @@ export function SupplierServicesPackagesPage() {
         <SectionCard id="packages" title="Packages" description="Bundle services into clearly described offers. Prices are indicative and do not represent a confirmed quote.">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">{packageItems.length} package{packageItems.length === 1 ? '' : 's'}</p>
-            <Button type="button" className="h-11" onClick={openNewPackage}>Add package</Button>
+            <Button type="button" className="h-11" onClick={() => setPackageForm('new')}>Add package</Button>
           </div>
           {packageItems.length === 0 ? (
-            <p className="rounded-md border border-dashed p-5 text-sm text-muted-foreground">No packages added yet. You can offer fixed, starting prices, price ranges, or price on request.</p>
+            <p className="rounded-md border border-dashed p-5 text-sm text-muted-foreground">No packages added yet. You can offer fixed, starting prices, price ranges, or a custom quotation.</p>
           ) : (
             <ul className="divide-y divide-border">
               {packageItems.map((item) => (
@@ -357,7 +254,7 @@ export function SupplierServicesPackagesPage() {
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{packagePrice(item)}{item.category ? ` · ${item.category.name}` : ''}{item.service ? ` · ${item.service.name}` : ''}</p>
                     {item.full_event && (
-                      <p className="mt-1 text-sm">Covers a whole event: {item.full_event.name}. <span className="text-muted-foreground">{item.missing.length === 0 ? 'It shows in Full packages.' : `To show in Full packages it still needs ${new Intl.ListFormat('en', { type: 'conjunction' }).format(item.missing)}.`}</span></p>
+                      <p className="mt-1 text-sm">Covers a whole event: {item.full_event.name}. {item.waiting_for > 0 && <span className="text-warning">Customers do not see it yet: {item.waiting_for === 1 ? '1 supplier has' : `${item.waiting_for} suppliers have`} not answered. </span>}<span className="text-muted-foreground">{item.missing.length === 0 ? 'It shows in Full packages.' : `To show in Full packages it still needs ${new Intl.ListFormat('en', { type: 'conjunction' }).format(item.missing)}.`}</span></p>
                     )}
                     {item.min_guests || item.max_guests ? <p className="mt-1 text-xs text-muted-foreground">Guests: {item.min_guests ?? 'No minimum'}–{item.max_guests ?? 'No maximum'}</p> : null}
                     {item.description && <p className="mt-2 whitespace-pre-wrap text-sm">{item.description}</p>}
@@ -365,12 +262,12 @@ export function SupplierServicesPackagesPage() {
                       // Without inclusions a package reads like a plain service on the profile (owner 2026-12-24).
                       <p className="mt-2 text-sm text-muted-foreground">
                         No inclusions yet. Customers compare packages by what's included.{' '}
-                        <button type="button" onClick={() => openEditPackage(item)} className="font-semibold text-brand-strong underline">Add what's included</button>
+                        <button type="button" onClick={() => setPackageForm(item)} className="font-semibold text-brand-strong underline">Add what's included</button>
                       </p>
                     )}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1">
-                    <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => openEditPackage(item)}>Edit</Button>
+                    <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => setPackageForm(item)}>Edit</Button>
                     {active.status !== 'suspended' && <MakeQuotation business={active} from={{ package: item.id }} about={item.name} />}
                     <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Deactivate' : 'Activate'} ${item.name}`} disabled={packageToggle.isPending} onClick={() => packageToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Deactivate' : 'Activate'}</Button>
                     <Button type="button" variant="ghost" className={`${action} text-destructive hover:bg-destructive/10 hover:text-destructive`} aria-label={`Delete ${item.name}`} onClick={() => setDeleting({ name: item.name, run: () => packageDelete.mutate(item.id) })}>Delete</Button>
@@ -396,54 +293,48 @@ export function SupplierServicesPackagesPage() {
       />
 
       <Dialog open={serviceOpen} onOpenChange={(open) => { if (!open) closeService() }}>
-        <DialogContent className={dialogClass}>
+        <DialogContent className={formDialog}>
           <DialogHeader>
             <DialogTitle>{editingService ? 'Edit service' : 'Add service'}</DialogTitle>
             <DialogDescription>Keep the service name and price clear so customers know what to ask about.</DialogDescription>
           </DialogHeader>
           <form className="grid gap-5" onSubmit={submitService}>
-            <div className={fieldClass}>
+            <div className={fieldBox}>
               <Label htmlFor="service-name">Service name</Label>
               <Input id="service-name" required minLength={2} maxLength={150} value={serviceForm.name} onChange={(event) => setServiceForm({ ...serviceForm, name: event.target.value })} />
             </div>
-            <div className={fieldClass}>
+            <div className={fieldBox}>
               <Label htmlFor="service-category">Category</Label>
               <select id="service-category" required className={selectClass} value={serviceForm.category} onChange={(event) => setServiceForm({ ...serviceForm, category: event.target.value, specs: {} })}>
                 {closedCategory(editingService)}
                 {categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
               </select>
             </div>
-            <div className={fieldClass}>
+            <div className={fieldBox}>
               <Label htmlFor="service-description">Description (optional)</Label>
               <textarea id="service-description" maxLength={5000} rows={3} className={`py-2 ${inputClass}`} value={serviceForm.description} onChange={(event) => setServiceForm({ ...serviceForm, description: event.target.value })} />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className={fieldClass}>
+              <div className={fieldBox}>
                 <Label htmlFor="service-price-from">Starting price (₱, optional)</Label>
                 <Input id="service-price-from" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={serviceForm.price_from} onChange={(event) => setServiceForm({ ...serviceForm, price_from: event.target.value })} onBlur={() => setServiceForm({ ...serviceForm, price_from: withCommas(serviceForm.price_from) })} />
               </div>
-              <div className={fieldClass}>
+              <div className={fieldBox}>
                 <Label htmlFor="service-price-to">Upper price (₱, optional)</Label>
                 <Input id="service-price-to" className="peer" ref={(input) => input?.setCustomValidity(upperPriceError(serviceForm))} aria-invalid={!!upperPriceError(serviceForm)} aria-describedby="service-price-to-error" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={serviceForm.price_to} onChange={(event) => setServiceForm({ ...serviceForm, price_to: event.target.value })} onBlur={() => setServiceForm({ ...serviceForm, price_to: withCommas(serviceForm.price_to) })} />
                 <p id="service-price-to-error" className="text-sm text-destructive empty:hidden peer-focus:hidden">{upperPriceError(serviceForm)}</p>
               </div>
             </div>
-            <div className={fieldClass}>
+            <div className={fieldBox}>
               <Label htmlFor="service-price-unit">Price unit (optional)</Label>
               <select id="service-price-unit" className={selectClass} value={serviceForm.price_unit} onChange={(event) => setServiceForm({ ...serviceForm, price_unit: event.target.value })}>
                 <option value="">Not specified</option>
-                <option value="per_event">Per event</option>
-                <option value="per_hour">Per hour</option>
-                <option value="per_day">Per day</option>
-                <option value="per_head">Per head</option>
-                <option value="per_item">Per item</option>
-                <option value="per_set">Per set</option>
-                <option value="per_trip">Per trip</option>
+                {PRICE_UNITS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </div>
-            <SpecFields idPrefix="service-spec" definitions={definitionsFor('service_attributes', serviceForm.category)} value={serviceForm.specs} onChange={(specs) => setServiceForm({ ...serviceForm, specs })} />
+            <SpecFields idPrefix="service-spec" definitions={definitionsFor(serviceForm.category)} value={serviceForm.specs} onChange={(specs) => setServiceForm({ ...serviceForm, specs })} />
             {serviceSave.isError && <FormAlert error={withFieldMessage(serviceSave.error)} />}
-            <DialogFooter className={footerClass}>
+            <DialogFooter className={formFooter}>
               <Button type="button" variant="outline" size="lg" disabled={serviceSave.isPending} onClick={closeService}>Cancel</Button>
               <Button type="submit" size="lg" disabled={serviceSave.isPending || (categories.length === 0 && !editingService)}>{serviceSave.isPending ? 'Saving…' : 'Save service'}</Button>
             </DialogFooter>
@@ -451,133 +342,7 @@ export function SupplierServicesPackagesPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={packageOpen} onOpenChange={(open) => { if (!open) closePackage() }}>
-        <DialogContent className={dialogClass}>
-          <DialogHeader>
-            <DialogTitle>{editingPackage ? 'Edit package' : 'Add package'}</DialogTitle>
-            <DialogDescription>Describe what is included. foreventsPh does not collect package payments or confirm bookings.</DialogDescription>
-          </DialogHeader>
-          <form className="grid gap-5" onSubmit={submitPackage}>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className={fieldClass}>
-                <Label htmlFor="package-category">Category (optional)</Label>
-                <select id="package-category" className={selectClass} value={packageForm.category} onChange={(event) => setPackageForm({ ...packageForm, category: event.target.value, specs: {} })}>
-                  <option value="">Not specified</option>
-                  {closedCategory(editingPackage)}
-                  {categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
-                </select>
-              </div>
-              <div className={fieldClass}>
-                <Label htmlFor="package-full-event">Does it cover a whole event?</Label>
-                <select id="package-full-event" className={selectClass} value={packageForm.full_event} onChange={(event) => setPackageForm({ ...packageForm, full_event: event.target.value })}>
-                  <option value="">No, only a part of it</option>
-                  {editingPackage?.full_event && !eventTypes.data?.some((item) => item.slug === editingPackage.full_event!.slug) && <option value={editingPackage.full_event.slug}>Yes, {editingPackage.full_event.name}</option>}
-                  {eventTypes.data?.map((item) => <option key={item.slug} value={item.slug}>Yes, {item.name}</option>)}
-                </select>
-              </div>
-              {packageForm.full_event && (
-                <div className={fieldClass}>
-                  <Label htmlFor="package-album">Album of an event like this</Label>
-                  <select id="package-album" required className={selectClass} value={packageForm.album} onChange={(event) => setPackageForm({ ...packageForm, album: event.target.value })}>
-                    <option value="">Choose an album</option>
-                    {albums.data?.map((item) => <option key={item.id} value={item.id}>{item.title}{item.visibility === 'hidden' ? ' (hidden)' : ''}</option>)}
-                  </select>
-                </div>
-              )}
-              <p className="text-xs text-muted-foreground sm:col-span-2">{packageForm.full_event
-                ? albums.data?.length === 0 ? 'You have no albums yet. Make one under Manage photos and credit the suppliers who worked with you.' : 'You are in charge of all suppliers, for your one price. Customers see the photos of this album and the suppliers it credits. We tell those suppliers.'
-                : 'Choose Yes when you organize everything and bring the suppliers. Verified businesses then also show in Full packages.'}</p>
-            </div>
-            {!editingPackage && <PackageStarters starters={starters} value={packageForm} onChange={({ name, description, inclusions }) => setPackageForm({ ...packageForm, name, description, inclusions })} />}
-            <section aria-labelledby="package-offer" className={sectionClass}>
-              <h3 id="package-offer" className="text-base font-semibold">What customers get</h3>
-              <div className={fieldClass}>
-                <Label htmlFor="package-name">Package name</Label>
-                <Input id="package-name" required minLength={2} maxLength={150} value={packageForm.name} onChange={(event) => setPackageForm({ ...packageForm, name: event.target.value })} />
-              </div>
-              <div className={fieldClass}>
-                <Label htmlFor="package-description">Description (optional)</Label>
-                <textarea id="package-description" maxLength={5000} rows={3} className={`py-2 ${inputClass}`} value={packageForm.description} onChange={(event) => setPackageForm({ ...packageForm, description: event.target.value })} />
-              </div>
-              <div className={fieldClass}>
-                <Label htmlFor="package-inclusions">{packagePresentation === 'menu' ? 'Menu and inclusions (one item per line)' : "What's included (one item per line)"}</Label>
-                <textarea id="package-inclusions" rows={4} maxLength={4000} className={`field-sizing-content min-h-26 py-2 ${inputClass}`} placeholder={packagePresentation === 'menu' ? 'Chicken inasal\nPancit\nWaiters and buffet setup' : 'Setup and cleanup\n8 hours of service\nFree delivery within the city'} value={packageForm.inclusions} onChange={(event) => setPackageForm({ ...packageForm, inclusions: event.target.value })} />
-                <InclusionSuggestions starters={starters} value={packageForm.inclusions} onChange={(inclusions) => setPackageForm({ ...packageForm, inclusions })} />
-              </div>
-              {showGuests && <div className="grid gap-3 sm:grid-cols-2">
-                <div className={fieldClass}>
-                  <Label htmlFor="package-min-guests">Minimum guests (optional)</Label>
-                  <Input id="package-min-guests" type="number" min={1} max={65535} value={packageForm.min_guests} onChange={(event) => setPackageForm({ ...packageForm, min_guests: event.target.value })} />
-                </div>
-                <div className={fieldClass}>
-                  <Label htmlFor="package-max-guests">Maximum guests (optional)</Label>
-                  <Input id="package-max-guests" type="number" min={1} max={65535} value={packageForm.max_guests} onChange={(event) => setPackageForm({ ...packageForm, max_guests: event.target.value })} />
-                </div>
-                {(packagePresentation === 'venue' || packagePresentation === 'menu') && (
-                  <p className="text-xs text-muted-foreground sm:col-span-2">
-                    Your largest maximum shows on your profile as “{packagePresentation === 'venue' ? 'Up to' : 'Serves up to'} … guests”, and customers can filter by it.
-                  </p>
-                )}
-              </div>}
-              <SpecFields idPrefix="package-spec" definitions={definitionsFor('package_attributes', packageForm.category)} value={packageForm.specs} onChange={(specs) => setPackageForm({ ...packageForm, specs })} />
-            </section>
-            <section aria-labelledby="package-price" className={sectionClass}>
-              <h3 id="package-price" className="text-base font-semibold">Price</h3>
-              <div className={fieldClass}>
-                <Label htmlFor="package-price-type">Pricing method</Label>
-                <select id="package-price-type" className={selectClass} value={packageForm.price_type} onChange={(event) => setPackageForm({ ...packageForm, price_type: event.target.value as PackageInput['price_type'], price_from: event.target.value === 'on_request' ? '' : packageForm.price_from, price_to: event.target.value === 'range' ? packageForm.price_to : '' })}>
-                  <option value="fixed">Fixed price</option>
-                  <option value="starting_at">Starting at</option>
-                  <option value="range">Price range</option>
-                  <option value="on_request">Price on request</option>
-                </select>
-              </div>
-              {packageForm.price_type !== 'on_request' && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className={fieldClass}>
-                    <Label htmlFor="package-price-from">{packageForm.price_type === 'range' ? 'Starting price (₱)' : 'Price (₱)'}</Label>
-                    <Input id="package-price-from" required inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={packageForm.price_from} onChange={(event) => setPackageForm({ ...packageForm, price_from: event.target.value })} onBlur={() => setPackageForm({ ...packageForm, price_from: withCommas(packageForm.price_from) })} />
-                  </div>
-                  {packageForm.price_type === 'range' && (
-                    <div className={fieldClass}>
-                      <Label htmlFor="package-price-to">Upper price (₱)</Label>
-                      <Input id="package-price-to" className="peer" ref={(input) => input?.setCustomValidity(upperPriceError(packageForm))} aria-invalid={!!upperPriceError(packageForm)} aria-describedby="package-price-to-error" required inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={packageForm.price_to} onChange={(event) => setPackageForm({ ...packageForm, price_to: event.target.value })} onBlur={() => setPackageForm({ ...packageForm, price_to: withCommas(packageForm.price_to) })} />
-                      <p id="package-price-to-error" className="text-sm text-destructive empty:hidden peer-focus:hidden">{upperPriceError(packageForm)}</p>
-                    </div>
-                  )}
-                  {packageForm.price_type === 'range' && (
-                    <div className="sm:col-span-2">
-                      <PriceRangeSlider from={packageForm.price_from} to={packageForm.price_to} onChange={(change) => setPackageForm({ ...packageForm, ...change })} />
-                    </div>
-                  )}
-                </div>
-              )}
-              <div className={fieldClass}>
-                <Label htmlFor="package-service">Linked service (optional)</Label>
-                <select id="package-service" className={selectClass} value={packageForm.service} onChange={(event) => {
-                  const linkedService = serviceItems.find((item) => item.id === event.target.value)
-                  setPackageForm({
-                    ...packageForm,
-                    service: event.target.value,
-                    category: linkedService?.category?.slug ?? packageForm.category,
-                    specs: (linkedService?.category?.slug ?? packageForm.category) === packageForm.category ? packageForm.specs : {},
-                  })
-                }}>
-                  <option value="">None</option>
-                  {/* A linked service that was deactivated later stays listed, so the form shows what it sends. */}
-                  {serviceItems.filter((item) => item.is_active || item.id === packageForm.service).map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_active ? '' : ' (inactive)'}</option>)}
-                </select>
-                <p className="text-xs text-muted-foreground">Priced per head? Link the per-head service, so customers see “per head”.</p>
-              </div>
-            </section>
-            {packageSave.isError && <FormAlert error={withFieldMessage(packageSave.error)} />}
-            <DialogFooter className={footerClass}>
-              <Button type="button" variant="outline" size="lg" disabled={packageSave.isPending} onClick={closePackage}>Cancel</Button>
-              <Button type="submit" size="lg" disabled={packageSave.isPending}>{packageSave.isPending ? 'Saving…' : 'Save package'}</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {packageForm && <PackageForm business={business.data} services={serviceItems} item={packageForm === 'new' ? null : packageForm} onSaved={packageSaved} onClose={() => setPackageForm(null)} />}
     </div>
   )
 }

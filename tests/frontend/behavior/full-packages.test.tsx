@@ -12,10 +12,15 @@ import * as portfolio from '@/lib/supplier/portfolio-api'
 import * as supplierApi from '@/lib/supplier/api'
 import { createBusiness } from '../fixtures/business'
 import { createPlan, createPlanSummary, PLAN_ID } from '../fixtures/event-plan'
+import { createPackageFixture } from '../fixtures/package'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
 vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
+vi.mock('@/lib/supplier/collaborators-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/supplier/collaborators-api')>()), getCredits: vi.fn(async () => [
+  { id: 'c1', status: 'pending', role: 'Florist', supplier: { id: 's1', name: 'Rosal Flowers', slug: 'rosal', logo_url: null } },
+  { id: 'c2', status: 'accepted', role: 'Band', supplier: { id: 's2', name: 'Villa Band', slug: 'villa', logo_url: null } },
+]) }))
 vi.mock('@/lib/public/full-packages', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/full-packages')>()), listFullPackages: vi.fn() }))
 vi.mock('@/lib/public/my-inquiries', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/my-inquiries')>()), listMyInquiries: vi.fn(), startOrganizerPlan: vi.fn() }))
 vi.mock('@/lib/event-plans', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/event-plans')>()), getPlan: vi.fn(), listMyPlans: vi.fn(), listPublishedPlans: vi.fn(() => new Promise(() => {})) }))
@@ -31,7 +36,7 @@ vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({
 
 const PACKAGE_ID = '01jpackage0000000000000001'
 const fullPackage = (overrides: Partial<FullPackage> = {}): FullPackage => ({
-  id: PACKAGE_ID, name: 'Complete garden wedding', event_type: { slug: 'wedding', name: 'Wedding' }, price_type: 'fixed', price_from: '180000.00', price_to: null,
+  id: PACKAGE_ID, name: 'Complete garden wedding', event_type: { slug: 'wedding', name: 'Wedding' }, price_type: 'fixed', price_from: '180000.00', price_to: null, price_basis: null,
   min_guests: null, max_guests: 150, inclusions: ['Venue styling', 'Food', 'Host', 'Photos'], cover: { url: 'https://example.test/a.webp', srcset: null, alt_text: 'Garden aisle' },
   supplier: { slug: 'grand-day', name: 'Grand Day Events', logo_url: null, town: 'City of Kabankalan' },
   team: [{ id: 't1', name: 'Rosal Flowers', slug: 'rosal', logo_url: null, role: 'Florist' }], ...overrides,
@@ -102,6 +107,13 @@ describe('Compare a plan with full packages', () => {
     await userEvent.selectOptions(screen.getByLabelText('Package to compare'), 'other')
     expect(screen.getByText(/gives a price on request/)).toBeInTheDocument()
     expect(screen.queryByText(/more than your own plan/)).not.toBeInTheDocument()
+  })
+  it('counts a price per person for all guests, and gives no total for a price per hour', async () => {
+    list.mockResolvedValue(page([fullPackage({ price_from: '900.00', price_basis: 'per head' }), fullPackage({ id: 'other', name: 'By the hour', price_from: '5000.00', price_basis: 'per hour' })]))
+    await open()
+    expect(await screen.findByText('The package is ₱60,000.50 less than your own plan')).toBeInTheDocument() // 100 guests
+    await userEvent.selectOptions(screen.getByLabelText('Package to compare'), 'other')
+    expect(screen.getByText('This price is per hour, so ask the organizer for a total to compare.')).toBeInTheDocument()
   })
   it('says a starting price can go up', async () => {
     list.mockResolvedValue(page([fullPackage({ price_type: 'starting_at' })]))
@@ -175,20 +187,36 @@ it('shows client events only to someone who has them', async () => {
 it('asks for the event and its album on a full event package', async () => {
   vi.mocked(authApi.fetchMe).mockResolvedValue(createMe())
   vi.mocked(supplierApi.getBusiness).mockResolvedValue(createBusiness())
-  vi.mocked(supplierApi.getPackages).mockResolvedValue([{
-    id: PACKAGE_ID, name: 'Complete garden wedding', description: null, category: null, service: null, full_event: { slug: 'wedding', name: 'Wedding' }, album: { id: 'a1', title: 'Ana and Ben' },
-    missing: ['the Verified badge'], price_type: 'on_request', price_from: null, price_to: null, min_guests: null, max_guests: null, inclusions: ['All'], specs: null, is_active: true, sort_order: 0, created_at: null, updated_at: null,
-  }])
+  vi.mocked(supplierApi.getPackages).mockResolvedValue([createPackageFixture({
+    id: PACKAGE_ID, name: 'Complete garden wedding', category: null, full_event: { slug: 'wedding', name: 'Wedding' }, album: { id: 'a1', title: 'Ana and Ben' },
+    missing: ['the Verified badge', 'an answer from every supplier you asked'], waiting_for: 1, inclusions: ['All'],
+  })])
   vi.mocked(portfolio.getAlbums).mockResolvedValue([{ id: 'a1', title: 'Ana and Ben', description: null, event_type: null, location: null, event_month: null, category: null, service: null, cover: null, layout: 'gallery', visibility: 'visible', tags: [], sort_order: 0, items_count: 3 }])
   renderRoute('/supplier/test-supplier/services')
-  expect(await screen.findByText('To show in Full packages it still needs the Verified badge.')).toBeInTheDocument()
+  expect(await screen.findByText('To show in Full packages it still needs the Verified badge and an answer from every supplier you asked.')).toBeInTheDocument()
+  expect(screen.getByText(/Customers do not see it yet: 1 supplier has not answered/)).toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Add package' }))
   expect(screen.queryByLabelText('Album of an event like this')).not.toBeInTheDocument()
+  expect(screen.queryByText('Participating suppliers')).not.toBeInTheDocument()
   await userEvent.type(screen.getByLabelText('Package name'), 'Full wedding')
-  await userEvent.selectOptions(screen.getByLabelText('Does it cover a whole event?'), 'wedding')
+  await userEvent.click(screen.getByRole('radio', { name: /Whole-event package/ }))
+  await userEvent.selectOptions(await screen.findByLabelText('Kind of event'), 'wedding')
   await userEvent.selectOptions(screen.getByLabelText('Album of an event like this'), 'a1')
-  await userEvent.selectOptions(screen.getByLabelText('Pricing method'), 'on_request')
+  // Who takes part, and who still has to answer.
+  const team = await screen.findByRole('region', { name: 'Participating suppliers' })
+  expect(await within(team).findByText('Rosal Flowers')).toBeInTheDocument()
+  expect(within(team).getByText('Pending')).toBeInTheDocument()
+  expect(within(team).getByText(/Customers see the package after the pending supplier answers/)).toBeInTheDocument()
+  expect(within(team).getByRole('button', { name: 'Add or manage suppliers' })).toBeInTheDocument()
+  await userEvent.selectOptions(screen.getByLabelText('Pricing type'), 'on_request')
+  // The preview shows only suppliers who accepted.
+  await userEvent.click(screen.getByRole('button', { name: 'Preview as a customer' }))
+  const preview = await screen.findByRole('dialog', { name: 'Preview' })
+  expect(within(preview).getByText('Covers the whole event: Wedding')).toBeInTheDocument()
+  expect(within(preview).getByText('Villa Band')).toBeInTheDocument()
+  expect(within(preview).queryByText('Rosal Flowers')).not.toBeInTheDocument()
+  await userEvent.click(within(preview).getByRole('button', { name: 'Back to the form' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save package' }))
   await waitFor(() => expect(supplierApi.createPackage).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ full_event: 'wedding', album: 'a1' })))
 })

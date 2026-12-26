@@ -29,5 +29,7 @@ describe('price wording', () => {
     expect(packagePrice({ price_type: 'starting_at', price_from: '20000.00' })).toBe('From ₱20,000')
     expect(packagePrice({ price_type: 'range', price_from: '20000.00', price_to: '35000.00' })).toBe('₱20,000 – ₱35,000')
     expect(packagePrice({ price_type: 'on_request', price_from: null })).toBe('Price on request')
+    expect(packagePrice({ price_type: 'starting_at', price_from: '450.00', price_basis: 'per head' })).toBe('From ₱450 per head')
+    expect(packagePrice({ price_type: 'on_request', price_from: null, price_basis: 'per head' })).toBe('Price on request')
   })
 })

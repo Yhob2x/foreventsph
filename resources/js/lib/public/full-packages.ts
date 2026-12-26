@@ -10,6 +10,7 @@ const fullPackageSchema = z.object({
   price_type: z.string(),
   price_from: z.string().nullable(),
   price_to: z.string().nullable(),
+  price_basis: z.string().nullable().default(null),
   min_guests: z.number().nullable(),
   max_guests: z.number().nullable(),
   inclusions: z.array(z.string()),

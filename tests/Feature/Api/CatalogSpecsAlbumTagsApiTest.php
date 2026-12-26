@@ -196,7 +196,7 @@ class CatalogSpecsAlbumTagsApiTest extends TestCase
         $package = fn (array $data) => $this->postJson($this->url($supplier, '/packages'), $data + ['name' => 'Buffet A', 'price_type' => 'on_request']);
         $package(['category' => 'catering', 'specs' => ['courses' => 5]])->assertCreated()->assertJsonPath('data.specs', ['courses' => 5]);
         $package(['category' => 'catering', 'specs' => ['quantity' => 5]])->assertUnprocessable()->assertJsonValidationErrors('specs', 'error.details');
-        $package(['specs' => ['courses' => 5]])->assertUnprocessable()->assertJsonValidationErrors('specs', 'error.details');
+        $package(['specs' => ['courses' => 5]])->assertUnprocessable()->assertJsonValidationErrors('category', 'error.details'); // details belong to a category
         $package(['category' => 'catering', 'specs' => 'five'])->assertUnprocessable()->assertJsonValidationErrors('specs', 'error.details');
     }
 

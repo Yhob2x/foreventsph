@@ -63,9 +63,11 @@ final class AlbumCollaboratorService
                 'status' => CollaboratorStatus::Pending, 'invited_by_user_id' => $by->id, 'responded_at' => null,
             ])->save();
             $this->audit->record('supplier.collaborator.invited', $by, $row, changes: ['album' => $album->ulid, 'supplier' => $guest->ulid]);
+            // What they would agree to: the album may already sell a whole event (WP-9.17).
+            $package = $owner->packages()->where('is_active', true)->whereNotNull('full_event_type_id')->where('portfolio_album_id', $album->id)->value('name');
             // Taking an unanswered request back and sending it again must not ring every time.
             RateLimiter::attempt($this->noticeKey($row), 1, fn () => InAppNotice::toSupplier($guest, 'collaboration.invited', 'Collaboration request',
-                "{$owner->name} credited you on “{$album->title}”. Accept to show it on your profile.", 'portfolio'), PortfolioAlbumCollaborator::COOLDOWN_DAYS * 86400);
+                "{$owner->name} credited you on “{$album->title}”. Accept to show it on your profile.".($package === null ? '' : " You then also show in the package “{$package}”."), 'portfolio'), PortfolioAlbumCollaborator::COOLDOWN_DAYS * 86400);
 
             return $row;
         });

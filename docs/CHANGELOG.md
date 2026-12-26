@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - One package form for every supplier (WP-9.17, BR-380)
+
+- **Owner request:** the package form has five parts: basic information, package type, pricing, what is included, and optional additional details. It is the same for every category. The category only changes the examples and suggestions, kept in one file (`resources/js/lib/supplier/package-templates.ts`). A category without its own set gets general suggestions.
+- Three examples for each of the 13 categories, and two for a whole event. An example never replaces text the supplier wrote unless they press **Replace with the example**, and it never fills a price, hours or quantities. **Blank package** starts empty.
+- Included items are separate lines: add, edit, move, remove, or paste a list.
+- A price can say what it is for: per event, hour, day, person, item, set or trip, or the supplier's own words. "Up to" filters and the comparison with a plan count a price per person for all guests. A price per hour, or in own words, gets no total.
+- New optional details: not included, additional charges, duration, delivery, service locations, terms. Customers see them with the package.
+- **Preview as a customer** shows the package with the same component as the public profile.
+- **Changed rule (BR-380):** customers see a whole-event package only after every asked supplier answered. This also hides packages that are already published while a supplier has not answered. The organizer sees who is pending in the form and in the list.
+- A new package needs a category, unless it is a whole event or is linked to a service. Saved packages without one can still be edited.
+- Missing fields say so under the field.
+- One additive migration, `2027_01_02_100000_add_price_unit_and_details_to_supplier_packages`: run `php artisan migrate` and `npm run build`. Packages cannot be saved before the migration.
+
 ## 2026-12-26 - Package examples and price range slider (WP-1.5)
 
 - **Owner request:** a new package can start from an example for its category, or for a whole event. It fills the empty boxes for name, description and inclusions; typed text stays. It never fills a price, number of hours or quantity.

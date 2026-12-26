@@ -62,7 +62,7 @@ class Supplier extends Model
             ->where('bp.price_type', '!=', 'on_request')->whereNotNull('bp.price_from')
             ->when($categoryId !== null, fn ($c) => $c->where(fn ($w) => $w->whereNull('bp.supplier_category_id')->orWhere('bp.supplier_category_id', $categoryId)));
         $query->where(fn (Builder $q) => $q->whereNotExists($priced)
-            ->orWhereExists(fn ($p) => $priced($p)->whereRaw("bp.price_from * (CASE WHEN bs.price_unit = 'per_head' THEN CAST(? AS DECIMAL(10,0)) ELSE 1 END) <= CAST(? AS DECIMAL(14,2))", [$guests ?? 1, $max])));
+            ->orWhereExists(fn ($p) => $priced($p)->whereRaw("bp.price_from * (CASE WHEN COALESCE(bp.price_unit, bs.price_unit) = 'per_head' THEN CAST(? AS DECIMAL(10,0)) ELSE 1 END) <= CAST(? AS DECIMAL(14,2))", [$guests ?? 1, $max])));
     }
 
     /** The largest guest number among active packages of the main category (profile highlight). */

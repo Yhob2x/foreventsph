@@ -98,7 +98,7 @@ class EveryRouteOwnershipTest extends TestCase
         $made = fn (string $path, array $body): string => (string) $this->postJson("{$base}/{$path}", $body)->assertCreated()->json('data.id');
 
         $this->ids['service'] = $made('services', ['category' => 'photography', 'name' => 'Coverage']);
-        $this->ids['package'] = $made('packages', ['name' => 'Gold', 'price_type' => 'on_request']);
+        $this->ids['package'] = $made('packages', ['name' => 'Gold', 'category' => 'photography', 'price_type' => 'on_request']);
         $this->ids['album'] = $made('albums', ['title' => 'Santos wedding']);
         $this->ids['item'] = $this->publicPhoto($this->theirs)->ulid;
         $this->ids['reply'] = $made('replies', ['title' => 'Prices', 'body' => 'Hello']);
@@ -204,7 +204,7 @@ class EveryRouteOwnershipTest extends TestCase
             'replies.store' => ['title' => 'Taken', 'body' => 'Taken'], 'replies.update' => ['title' => 'Taken', 'body' => 'Taken'],
             'quotations' => ['lines' => $lines], 'quotations.store' => ['lines' => $lines], 'quotations.draft' => ['lines' => $lines], 'quotations.update' => ['lines' => $lines],
             'services.store' => ['category' => 'photography', 'name' => 'Taken'], 'services.update' => ['name' => 'Taken'],
-            'packages.store' => ['name' => 'Taken', 'price_type' => 'on_request'], 'packages.update' => ['name' => 'Taken'],
+            'packages.store' => ['name' => 'Taken', 'category' => 'photography', 'price_type' => 'on_request'], 'packages.update' => ['name' => 'Taken'],
             'businesses.logo' => $image, 'businesses.cover' => $image, 'portfolio.store' => $image, 'portfolio.videos.store' => ['url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'rights_attested' => true],
             'portfolio.update' => ['caption' => 'Taken'], 'portfolio.reorder' => ['items' => [$this->ids['item'] ?? '']],
             'albums.store' => ['title' => 'Taken'], 'albums.update' => ['title' => 'Taken'], 'albums.reorder' => ['albums' => [$this->ids['album'] ?? '']],

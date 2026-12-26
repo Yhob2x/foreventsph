@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Supplier;
 
+use App\Enums\PriceUnit;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Supplier\SupplierPackageResource;
 use App\Models\Supplier;
@@ -16,7 +17,10 @@ use Illuminate\Validation\ValidationException;
 
 class PackageController extends Controller
 {
-    private const MESSAGES = ['album.required_with' => 'Choose the album that shows an event like this.'];
+    private const MESSAGES = [
+        'album.required_with' => 'Choose the album that shows an event like this.',
+        'category.required_without_all' => 'Choose a category for this package.',
+    ];
 
     public function __construct(
         private readonly SupplierOfferingService $offerings,
@@ -34,7 +38,8 @@ class PackageController extends Controller
     {
         Gate::authorize('update', $supplier);
         $data = $request->validate([
-            'category' => ['nullable', 'string', 'max:160'],
+            // A linked service brings its category, and an organizer's whole event has none of its own.
+            'category' => ['nullable', 'string', 'max:160', 'required_without_all:service,full_event'],
             'service' => ['nullable', 'string', 'size:26'],
             // Full event package (WP-8.2): the event it covers, and the album with its photos and credited suppliers.
             'full_event' => ['nullable', 'string', 'max:160'],
@@ -51,6 +56,7 @@ class PackageController extends Controller
             // Category details (WP-2.13, §5.4): contents checked against the row's category by SupplierOfferingService.
             'specs' => ['sometimes', 'nullable', 'array', 'max:30'],
             'is_active' => ['sometimes', 'boolean'],
+            ...self::extraRules(),
         ], self::MESSAGES);
         $this->validatePackagePrice($data);
 
@@ -80,6 +86,7 @@ class PackageController extends Controller
             // Category details (WP-2.13, §5.4): contents checked against the row's category by SupplierOfferingService.
             'specs' => ['sometimes', 'nullable', 'array', 'max:30'],
             'is_active' => ['sometimes', 'boolean'],
+            ...self::extraRules(),
         ], self::MESSAGES);
         $this->validatePackagePrice(array_merge([
             'price_type' => $data['price_type'] ?? $item->price_type->value,
@@ -101,6 +108,28 @@ class PackageController extends Controller
         $this->offerings->deletePackage($supplier, $item, $request->user());
 
         return response()->noContent();
+    }
+
+    /**
+     * What the price is for, and the optional details (WP-9.17). `details` is sent whole and replaces what was saved.
+     *
+     * @return array<string, mixed>
+     */
+    private static function extraRules(): array
+    {
+        return [
+            'price_unit' => ['sometimes', 'nullable', Rule::enum(PriceUnit::class)],
+            'details' => ['sometimes', 'nullable', 'array:price_basis,exclusions,extra_charges,duration,turnaround,areas,terms'],
+            // The supplier's own words when no unit fits, for example "for 3 hours".
+            'details.price_basis' => ['nullable', 'string', 'max:60'],
+            'details.exclusions' => ['nullable', 'array', 'max:30'],
+            'details.exclusions.*' => ['required', 'string', 'min:1', 'max:120'],
+            'details.extra_charges' => ['nullable', 'string', 'max:500'],
+            'details.duration' => ['nullable', 'string', 'max:120'],
+            'details.turnaround' => ['nullable', 'string', 'max:120'],
+            'details.areas' => ['nullable', 'string', 'max:300'],
+            'details.terms' => ['nullable', 'string', 'max:2000'],
+        ];
     }
 
     /** @param array<string, mixed> $data */

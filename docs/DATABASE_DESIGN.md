@@ -1032,8 +1032,10 @@ Columns: std, `supplier_id` FK→suppliers **CASCADE**, `location_id` FK→locat
 | price_type | VARCHAR(32) | no | `'starting_at'` | `fixed`, `starting_at`, `range`, `on_request` |
 | price_from | DECIMAL(12,2) | yes | NULL | NULL only when `on_request` |
 | price_to | DECIMAL(12,2) | yes | NULL | `range` only |
+| price_unit | VARCHAR(32) | yes | NULL | What the price is for (`PriceUnit`); WP-9.17 |
 | min_guests, max_guests | SMALLINT UNSIGNED | yes | NULL | |
 | inclusions | JSON | yes | NULL | Ordered list of short strings. *JSON justified:* display-only, never filtered |
+| details | JSON | yes | NULL | Optional: `price_basis`, `exclusions[]`, `extra_charges`, `duration`, `turnaround`, `areas`, `terms`. *JSON justified:* display-only, never filtered; WP-9.17 |
 | is_active | TINYINT(1) | no | 1 | |
 | sort_order | INT UNSIGNED | no | 0 | |
 | deleted_at | TIMESTAMP | yes | NULL | |

@@ -59,7 +59,7 @@ class OrganizerPlanService
 
     private function newPlan(SupplierInquiry $inquiry, SupplierPackage $package, Supplier $supplier, User $customer): EventPlan
     {
-        $price = $package->price_type === PackagePriceType::Fixed ? $package->price_from : null;
+        $price = $package->price_type === PackagePriceType::Fixed && $package->hasTotalPrice() ? $package->price_from : null;
         $plan = $this->plans->create($customer, [
             'request_key' => (string) Str::uuid(),
             'title' => Str::limit("{$package->fullEventType->name} with {$supplier->name}", 147),

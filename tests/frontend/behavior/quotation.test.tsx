@@ -7,6 +7,7 @@ import { fetchBilling, startTrial } from '@/lib/supplier/billing'
 import * as quotationsApi from '@/lib/supplier/quotations'
 import type { Quotation, QuotationInput } from '@/lib/supplier/quotations'
 import { downloadBlob } from '@/lib/supplier/share-card'
+import { createPackageFixture } from '../fixtures/package'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -114,15 +115,12 @@ describe('quotations (WP-4.8)', () => {
   })
 
   it('starts from a package', async () => {
-    vi.mocked(supplierApi.getPackages).mockResolvedValue([{
-      id: '01jpack00000000000000000001', name: 'Gold', description: null, category: null, service: null, full_event: null, album: null, missing: [], price_type: 'fixed', price_from: '18000.00', price_to: null,
-      min_guests: null, max_guests: null, inclusions: [], specs: null, is_active: true, sort_order: 0, created_at: null, updated_at: null,
-    }])
+    vi.mocked(supplierApi.getPackages).mockResolvedValue([createPackageFixture({ name: 'Gold', category: null, price_type: 'fixed', price_from: '18000.00' })])
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/services')
     await user.click(await screen.findByRole('button', { name: 'Make a quotation for Gold' }))
     await screen.findByLabelText('Quotation total')
-    expect(api.startQuotation).toHaveBeenCalledWith(ID, { package: '01jpack00000000000000000001' })
+    expect(api.startQuotation).toHaveBeenCalledWith(ID, { package: '01jpackage000000000000000001' })
   })
 
   it('offers Share only where the browser can share a picture', async () => {

@@ -97,11 +97,11 @@ final class PromoContentBuilder
         $packages = $supplier->packages()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->with('service')->get()
             ->map(fn (SupplierPackage $package) => $this->offer('package', $package->ulid, $package->name, $package->description,
                 $package->price_type === PackagePriceType::OnRequest ? null
-                    : $this->price($package->price_from, $package->price_to, $package->price_type === PackagePriceType::StartingAt, $package->service?->price_unit === PriceUnit::PerHead ? PriceUnit::PerHead : null),
+                    : $this->price($package->price_from, $package->price_to, $package->price_type === PackagePriceType::StartingAt, $package->priceBasis() ?? ($package->service?->price_unit === PriceUnit::PerHead ? 'per head' : null)),
                 $package->inclusions ?? []));
         $services = $supplier->services()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get()
             ->map(fn (SupplierService $service) => $this->offer('service', $service->ulid, $service->name, $service->description,
-                $this->price($service->price_from, $service->price_to, true, $service->price_unit), []));
+                $this->price($service->price_from, $service->price_to, true, $service->price_unit === null ? null : str_replace('_', ' ', $service->price_unit->value)), []));
 
         return [...$packages, ...$services];
     }
@@ -191,7 +191,7 @@ final class PromoContentBuilder
     }
 
     /** Same wording as resources/js/lib/format/price.ts. */
-    private function price(?string $from, ?string $to, bool $starting, ?PriceUnit $unit): ?string
+    private function price(?string $from, ?string $to, bool $starting, ?string $basis): ?string
     {
         if ($from === null) {
             return null;
@@ -203,7 +203,7 @@ final class PromoContentBuilder
             default => $peso($from),
         };
 
-        return $unit === null ? $text : $text.' '.str_replace('_', ' ', $unit->value);
+        return $basis === null ? $text : $text.' '.$basis;
     }
 
     /** Replaces {name}, {category} and {location}; a line whose value is missing is left out. */

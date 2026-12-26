@@ -31,7 +31,7 @@ class FullPackageController extends Controller
             ->when($filters['event_type'] ?? null, fn ($q, string $slug) => $q->whereHas('fullEventType', fn ($e) => $e->where('slug', $slug)))
             ->when($filters['location'] ?? null, fn ($q, string $slug) => $q->whereIn('supplier_id', Supplier::query()->matchingDiscovery(['location' => $slug])->select('suppliers.id')))
             // A package without a price says "price on request": it cannot answer "up to".
-            ->when(isset($filters['max_price']), fn ($q) => $q->where('price_from', '<=', $filters['max_price']))
+            ->when(isset($filters['max_price']), fn ($q) => $q->whereRaw("price_from * (CASE WHEN price_unit = 'per_head' THEN CAST(? AS DECIMAL(10,0)) ELSE 1 END) <= CAST(? AS DECIMAL(14,2))", [$filters['guests'] ?? 1, $filters['max_price']]))
             ->when($filters['guests'] ?? null, fn ($q, $guests) => $q
                 ->where(fn ($g) => $g->whereNull('min_guests')->orWhere('min_guests', '<=', $guests))
                 ->where(fn ($g) => $g->whereNull('max_guests')->orWhere('max_guests', '>=', $guests)));
@@ -60,6 +60,7 @@ class FullPackageController extends Controller
             'price_type' => $package->price_type->value,
             'price_from' => $package->price_from,
             'price_to' => $package->price_to,
+            'price_basis' => $package->priceBasis(),
             'min_guests' => $package->min_guests,
             'max_guests' => $package->max_guests,
             'inclusions' => $package->inclusions ?? [],

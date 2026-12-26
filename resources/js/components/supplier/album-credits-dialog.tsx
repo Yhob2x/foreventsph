@@ -15,8 +15,8 @@ import {
 } from '@/lib/supplier/collaborators-api'
 import { listCategories, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
-const STATUS_LABEL: Record<AlbumCredit['status'], string> = { pending: 'Pending', accepted: 'Accepted', declined: 'Declined', removed: 'Removed' }
-const STATUS_CLASS: Record<AlbumCredit['status'], string> = {
+export const STATUS_LABEL: Record<AlbumCredit['status'], string> = { pending: 'Pending', accepted: 'Accepted', declined: 'Declined', removed: 'Removed' }
+export const STATUS_CLASS: Record<AlbumCredit['status'], string> = {
   pending: 'bg-muted text-muted-foreground', accepted: 'bg-primary/10 text-primary', declined: 'bg-destructive/10 text-destructive', removed: 'bg-muted text-muted-foreground',
 }
 

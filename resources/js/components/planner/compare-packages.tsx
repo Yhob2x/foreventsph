@@ -25,8 +25,12 @@ function Trial({ plan, item }: { plan: Plan; item: FullPackage }) {
   const lines = plan.budget.items
   const own = lines.reduce((sum, line) => sum + centavos(costOf(line)), 0)
   const onTop = lines.filter((line) => extra.includes(line.id)).reduce((sum, line) => sum + centavos(costOf(line)), 0)
-  const priced = item.price_type !== 'on_request' && item.price_from !== null
-  const total = centavos(item.price_from) + onTop
+  // A price per person counts for all guests; one per hour or in the organizer's own words gives no total.
+  const times = !item.price_basis || item.price_basis === 'per event' ? 1 : item.price_basis === 'per head' ? plan.guest_count : null
+  const hasPrice = item.price_type !== 'on_request' && item.price_from !== null
+  const priced = hasPrice && !!times
+  const cost = centavos(item.price_from) * (times ?? 0)
+  const total = cost + onTop
   const from = priced && item.price_type !== 'fixed' ? 'From ' : ''
   const difference = total - own
   const missing = lines.filter((line) => !costOf(line)).length
@@ -66,10 +70,10 @@ function Trial({ plan, item }: { plan: Plan; item: FullPackage }) {
         </section>
       </div>
       <div role="status" className="mt-5 rounded-lg bg-muted p-4 sm:p-5">
-        {!priced ? <p>This organizer gives a price on request, so ask them first to compare the totals.</p> : own === 0 ? <p>Write down amounts in your budget to compare the totals.</p> : <>
+        {hasPrice && !priced ? <p>This price is {item.price_basis}, so {item.price_basis === 'per head' ? 'add the number of guests to your plan' : 'ask the organizer for a total'} to compare.</p> : !priced ? <p>This organizer gives a price on request, so ask them first to compare the totals.</p> : own === 0 ? <p>Write down amounts in your budget to compare the totals.</p> : <>
           <p className="text-lg font-semibold">{difference === 0 ? 'Both cost the same' : `The package is ${money(Math.abs(difference))} ${difference < 0 ? 'less' : 'more'} than your own plan`}</p>
           <p className="mt-1 text-sm">{onTop > 0
-            ? `${from}${money(centavos(item.price_from))} for the package and ${money(onTop)} you pay yourself is ${money(total)}. Your own plan is ${money(own)}.`
+            ? `${from}${money(cost)} for the package and ${money(onTop)} you pay yourself is ${money(total)}. Your own plan is ${money(own)}.`
             : `${from}${money(total)} for the package. Your own plan is ${money(own)}.`}</p>
           {from && <p className="mt-1 text-sm text-muted-foreground">This uses the organizer’s lowest price. Yours can be higher.</p>}
           {missing > 0 && <p className="mt-1 text-sm text-muted-foreground">{missing} of your budget items {missing === 1 ? 'has' : 'have'} no amount yet, so your own plan can cost more.</p>}

@@ -336,6 +336,7 @@
 | BR-367 | Full packages lists only active packages of public, verified businesses with a visible album that has a public photo. Newest first, at most two of one business before everybody else's. Paid plans do not count. | [C] | Query | 8 |
 | BR-368 | A full package shows the organizer's own price, never the prices of the suppliers in it. The suppliers shown are the accepted credits of the album; they are told when it is used, and can leave the credit. | [C] | Service, UI | 8 |
 | BR-369 | Only the customer who sent an inquiry about a full package starts the event from it, after reading that the organizer sees and changes everything in the plan. An inquiry sent from a plan uses that plan, and only its owner can let the organizer in. | [C] | Service | 8 |
+| BR-380 | A whole-event package is hidden from customers (Full packages, public profile, inquiries) while a supplier asked to take part has not answered. Declining is an answer: that supplier is not shown. Only suppliers who accepted are named. | [C] owner 2026-12-27 | Service, UI | 9 |
 | BR-370 | The customer owns the plan. The owner of the organizer's business is an administrator of it until the customer removes them or they leave. A plan has one organizer. | [C] | Service | 8 |
 | BR-371 | Starting an event is not a booking or a payment, and the page says so. | [C] | UI | 8 |
 | BR-377 | The page of one service in one town exists for open towns and active categories. Search engines may index it from the number of public businesses in `landing_min_businesses` (3), and a town page from 1. | [R] US-M31-01, Q-07 | Controller | 5 |
@@ -348,6 +349,7 @@
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.9.0 | 2026-12-27 | BR-380 whole-event packages wait for every supplier's answer (WP-9.17) |
 | 0.8.0 | 2026-12-25 | BR-377 to BR-379 town pages, guides and opening towns (WP-5.2, WP-5.5) |
 | 0.7.0 | 2026-12-25 | BR-376 featured weeks; BR-252, BR-255 and BR-256 changed (OD-07, WP-4.9) |
 | 0.6.0 | 2026-12-25 | BR-176 messages on an offer (WP-8.3) |

@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as supplierApi from '@/lib/supplier/api'
+import { suggestionsFor } from '@/lib/supplier/package-templates'
 import { createBusiness } from '../fixtures/business'
+import { createPackageFixture } from '../fixtures/package'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
@@ -44,6 +46,7 @@ vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
 
 const auth = vi.mocked(authApi)
 const supplier = vi.mocked(supplierApi)
+const LAUNCH_CATEGORIES = ['photography', 'videography', 'catering', 'venues', 'event-styling-florists', 'event-coordinators', 'hair-makeup', 'sounds-lights', 'hosts-entertainment', 'cakes-desserts', 'rentals', 'souvenirs', 'transportation']
 const businessId = '01jfake0000000000000000001'
 
 it('keeps the form open while it is saving, so a late save cannot close the next form', async () => {
@@ -98,25 +101,7 @@ beforeEach(() => {
     created_at: null,
     updated_at: null,
   })
-  supplier.createPackage.mockResolvedValue({
-    id: '01jpackage000000000000000001',
-    name: 'Wedding package',
-    description: null,
-    category: { slug: 'photography', name: 'Photography' },
-    service: null,
-    full_event: null, album: null, missing: [],
-    price_type: 'on_request',
-    price_from: null,
-    price_to: null,
-    min_guests: null,
-    max_guests: null,
-    inclusions: [],
-    specs: null,
-    is_active: true,
-    sort_order: 0,
-    created_at: null,
-    updated_at: null,
-  })
+  supplier.createPackage.mockResolvedValue(createPackageFixture({ name: 'Wedding package' }))
 })
 
 describe('supplier services and packages', () => {
@@ -166,7 +151,7 @@ describe('supplier services and packages', () => {
     renderRoute('/supplier/test-supplier/services')
 
     await user.click(await screen.findByRole('button', { name: 'Add package' }))
-    expect(screen.getByLabelText('Menu and inclusions (one item per line)')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Menu and inclusions' })).toBeInTheDocument()
     expect(screen.getByText(/Serves up to … guests/)).toBeInTheDocument()
   })
 
@@ -191,17 +176,13 @@ describe('supplier services and packages', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add package' }))
     expect(screen.getByLabelText('Maximum guests (optional)')).toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText('Category (optional)'), 'venues')
+    await user.selectOptions(screen.getByLabelText('Service category'), 'venues')
     expect(screen.getByText(/Up to … guests/)).toBeInTheDocument()
   })
 
   it('keeps a saved guest number on a photography package and sends it unchanged', async () => {
     const user = userEvent.setup()
-    const saved = {
-      id: '01jpackage000000000000000003', name: 'Big day', description: null, category: { slug: 'photography', name: 'Photography' }, service: null,
-      full_event: null, album: null, missing: [], price_type: 'on_request' as const, price_from: null, price_to: null, min_guests: null, max_guests: 120, inclusions: ['Coverage'], specs: null,
-      is_active: true, sort_order: 0, created_at: null, updated_at: null,
-    }
+    const saved = createPackageFixture({ id: '01jpackage000000000000000003', name: 'Big day', max_guests: 120, inclusions: ['Coverage'] })
     supplier.getPackages.mockResolvedValue([saved])
     supplier.updatePackage.mockResolvedValue(saved)
     renderRoute('/supplier/test-supplier/services')
@@ -231,8 +212,11 @@ describe('supplier services and packages', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add package' }))
     await user.type(screen.getByLabelText('Package name'), 'Wedding package')
-    await user.selectOptions(screen.getByLabelText('Pricing method'), 'on_request')
-    await user.type(screen.getByLabelText("What's included (one item per line)"), 'Ceremony coverage\nEdited digital photos')
+    await user.selectOptions(screen.getByLabelText('Pricing type'), 'on_request')
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    // Enter goes on to the next line; an empty line is not sent.
+    await user.keyboard('Ceremony coverage{Enter}Edited digital photos{Enter}')
+    expect(supplier.createPackage).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Save package' }))
 
     await waitFor(() => expect(supplier.createPackage).toHaveBeenCalledWith(businessId, {
@@ -245,9 +229,11 @@ describe('supplier services and packages', () => {
       price_type: 'on_request',
       price_from: null,
       price_to: null,
+      price_unit: null,
       min_guests: null,
       max_guests: null,
       inclusions: ['Ceremony coverage', 'Edited digital photos'],
+      details: { price_basis: null, exclusions: [], extra_charges: null, duration: null, turnaround: null, areas: null, terms: null },
     }))
   })
 
@@ -258,7 +244,7 @@ describe('supplier services and packages', () => {
     await user.click(await screen.findByRole('button', { name: 'Add package' }))
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
     await user.type(screen.getByLabelText('Package name'), 'Wedding package')
-    await user.selectOptions(screen.getByLabelText('Pricing method'), 'range')
+    await user.selectOptions(screen.getByLabelText('Pricing type'), 'range')
     const starting = screen.getByRole('slider', { name: 'Starting price slider' })
     const upper = screen.getByRole('slider', { name: 'Upper price slider' })
     expect(starting).toHaveAttribute('aria-valuetext', 'Not set')
@@ -287,36 +273,130 @@ describe('supplier services and packages', () => {
     await waitFor(() => expect(supplier.createPackage).toHaveBeenCalledWith(businessId, expect.objectContaining({ price_type: 'range', price_from: '1000', price_to: '750000' })))
   })
 
-  it('fills a new package from an example without replacing typed text or setting a price', async () => {
+  const items = () => screen.queryAllByLabelText(/^Item \d+$/).map((input) => (input as HTMLInputElement).value)
+
+  it('fills a new package from an example, and replaces own text only when asked', async () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/services')
 
     await user.click(await screen.findByRole('button', { name: 'Add package' }))
-    await user.type(screen.getByLabelText('Package name'), 'My own name')
-    await user.click(screen.getByRole('button', { name: 'Wedding photo coverage' }))
-    // Another example replaces the first one, never the typed name.
-    await user.click(screen.getByRole('button', { name: 'Party photo coverage' }))
-    expect(screen.getByLabelText('Package name')).toHaveValue('My own name')
-    expect(screen.getByLabelText('Description (optional)')).toHaveValue('Photo coverage of your birthday, debut or family celebration.')
-    const inclusions = screen.getByLabelText("What's included (one item per line)")
-    expect(inclusions).toHaveValue('Event coverage\nFamily and group photos\nEdited digital photos\nOnline gallery')
+    const name = screen.getByLabelText('Package name')
+    await user.click(screen.getByRole('button', { name: 'Basic Coverage' }))
+    expect(name).toHaveValue('Basic photo coverage')
+    expect(items()).toEqual(['Photographer', 'Event coverage', 'Edited photos', 'Digital gallery'])
+    expect(screen.getByLabelText('Price is for (optional)')).toHaveValue('per_event')
     expect(screen.getByLabelText('Price (₱)')).toHaveValue('')
 
-    await user.click(screen.getByRole('button', { name: 'Online gallery', pressed: true }))
-    await user.click(screen.getByRole('button', { name: 'Printed photos', pressed: false }))
-    expect(inclusions).toHaveValue('Event coverage\nFamily and group photos\nEdited digital photos\nPrinted photos')
+    // Untouched text follows the next example; the edited name stays until Replace.
+    await user.clear(name)
+    await user.type(name, 'My own name')
+    await user.click(screen.getByRole('button', { name: 'Full-Day Coverage' }))
+    expect(name).toHaveValue('My own name')
+    expect(items()).toContain('Ceremony coverage')
+    expect(screen.getByText(/We kept your own name/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Replace with the example' }))
+    expect(name).toHaveValue('Full-day photo coverage')
 
-    await user.selectOptions(screen.getByLabelText('Does it cover a whole event?'), 'wedding')
-    expect(screen.getByRole('button', { name: 'Full wedding package' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Blank package' }))
+    expect(name).toHaveValue('')
+    expect(items()).toEqual([])
+  })
+
+  it('edits, reorders and removes inclusions, and takes a pasted list', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/services')
+    await user.click(await screen.findByRole('button', { name: 'Add package' }))
+
+    await user.click(screen.getByRole('button', { name: 'Photographer', pressed: false }))
+    await user.type(screen.getByLabelText('Item 1'), ' for 6 hours')
+    expect(screen.getByRole('button', { name: 'Photographer', pressed: false })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    await user.paste('- Album\n- Drone photos\n\n- USB copy')
+    expect(items()).toEqual(['Photographer for 6 hours', 'Album', 'Drone photos', 'USB copy'])
+
+    await user.click(screen.getByRole('button', { name: 'Move Drone photos up' }))
+    expect(items()).toEqual(['Photographer for 6 hours', 'Drone photos', 'Album', 'USB copy'])
+    expect(screen.getByRole('button', { name: 'Move Drone photos up' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Remove Album' }))
+    expect(items()).toEqual(['Photographer for 6 hours', 'Drone photos', 'USB copy'])
+  })
+
+  it('says under each field what is missing, and drops the message once it is filled', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/services')
+    await user.click(await screen.findByRole('button', { name: 'Add package' }))
+    await user.selectOptions(screen.getByLabelText('Service category'), '')
+    await user.selectOptions(screen.getByLabelText('Pricing type'), 'range')
+    await user.type(screen.getByLabelText('Starting price (₱)'), '12x')
+    await user.click(screen.getByRole('button', { name: 'Save package' }))
+
+    expect(screen.getByLabelText('Service category')).toHaveFocus()
+    expect(screen.getByLabelText('Service category')).toHaveAccessibleDescription('Choose a category.')
+    expect(screen.getByLabelText('Package name')).toHaveAccessibleDescription('Give the package a name.')
+    expect(screen.getByLabelText('Upper price (₱)')).toHaveAccessibleDescription('Enter the upper price.')
+    expect(screen.getByLabelText('Starting price (₱)')).toBeInvalid()
+
+    await user.type(screen.getByLabelText('Package name'), 'Gold')
+    expect(screen.queryByText('Give the package a name.')).not.toBeInTheDocument()
+    expect(screen.getByText('Choose a category.')).toBeInTheDocument()
+    expect(supplier.createPackage).not.toHaveBeenCalled()
+  })
+
+  it('sends the optional details and an own price basis, and previews exactly that', async () => {
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/services')
+    await user.click(await screen.findByRole('button', { name: 'Add package' }))
+    await user.type(screen.getByLabelText('Package name'), 'Studio session')
+    await user.selectOptions(screen.getByLabelText('Pricing type'), 'fixed')
+    await user.type(screen.getByLabelText('Price (₱)'), '3500')
+    await user.selectOptions(screen.getByLabelText('Price is for (optional)'), 'custom')
+    await user.type(screen.getByLabelText('Your own words'), 'for 3 hours')
+    await user.click(screen.getByText('Additional details (optional)'))
+    await user.click(screen.getByRole('button', { name: 'Overtime', pressed: false }))
+    await user.type(screen.getByLabelText('Terms and conditions'), 'Down payment first')
+
+    await user.click(screen.getByRole('button', { name: 'Preview as a customer' }))
+    const preview = await screen.findByRole('dialog', { name: 'Preview' })
+    expect(within(preview).getByText('₱3,500 for 3 hours')).toBeInTheDocument()
+    expect(within(preview).getByText('Overtime')).toBeInTheDocument()
+    expect(within(preview).getByText('Down payment first')).toBeInTheDocument()
+    expect(supplier.createPackage).not.toHaveBeenCalled()
+    await user.click(within(preview).getByRole('button', { name: 'Back to the form' }))
+
+    await user.click(screen.getByRole('button', { name: 'Save package' }))
+    await waitFor(() => expect(supplier.createPackage).toHaveBeenCalledWith(businessId, expect.objectContaining({
+      price_from: '3500', price_unit: null, details: expect.objectContaining({ price_basis: 'for 3 hours', exclusions: ['Overtime'], terms: 'Down payment first' }),
+    })))
+  })
+
+  it.each([...LAUNCH_CATEGORIES, 'a-category-added-later'])('works for %s', async (slug) => {
+    supplier.getBusiness.mockResolvedValue(createBusiness({ categories: [{ slug, name: 'Category', is_primary: true, is_active: true, presentation: 'gallery' }] }))
+    const { templates, inclusions = [], exclusions } = suggestionsFor(slug)
+    expect(templates).toHaveLength(slug === 'a-category-added-later' ? 0 : 3)
+    // The API takes lines of up to 120 characters.
+    for (const line of [...inclusions, ...exclusions, ...templates.flatMap((one) => one.inclusions)]) expect(line.length).toBeLessThanOrEqual(120)
+
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/services')
+    await user.click(await screen.findByRole('button', { name: 'Add package' }))
+    for (const template of templates) {
+      await user.click(screen.getByRole('button', { name: template.label }))
+      expect(screen.getByLabelText('Package name')).toHaveValue(template.name)
+      expect(items()).toEqual(template.inclusions)
+    }
+    if (templates.length === 0) {
+      expect(screen.queryByText('Start from an example (optional)')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Setup' })).toBeInTheDocument()
+      await user.type(screen.getByLabelText('Package name'), 'Something new')
+    }
+    await user.selectOptions(screen.getByLabelText('Pricing type'), 'on_request')
+    await user.click(screen.getByRole('button', { name: 'Save package' }))
+    await waitFor(() => expect(supplier.createPackage).toHaveBeenCalledWith(businessId, expect.objectContaining({ category: slug, price_unit: null, price_from: null })))
   })
 
   it('asks for inclusions on a package that has none, and opens it for editing', async () => {
     const user = userEvent.setup()
-    supplier.getPackages.mockResolvedValue([{
-      id: '01jpackage000000000000000002', name: 'Gold', description: null, category: { slug: 'photography', name: 'Photography' }, service: null,
-      full_event: null, album: null, missing: [], price_type: 'fixed', price_from: '50000.00', price_to: null, min_guests: null, max_guests: null, inclusions: [], specs: null,
-      is_active: true, sort_order: 0, created_at: null, updated_at: null,
-    }])
+    supplier.getPackages.mockResolvedValue([createPackageFixture({ price_type: 'fixed', price_from: '50000.00' })])
     renderRoute('/supplier/test-supplier/services')
 
     expect(await screen.findByText(/No inclusions yet/)).toBeInTheDocument()

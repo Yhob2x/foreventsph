@@ -130,9 +130,11 @@ final class SupplierOfferingService
                 'price_type' => $data['price_type'],
                 'price_from' => $data['price_from'] ?? null,
                 'price_to' => $data['price_to'] ?? null,
+                'price_unit' => $data['price_unit'] ?? null,
                 'min_guests' => $data['min_guests'] ?? null,
                 'max_guests' => $data['max_guests'] ?? null,
                 'inclusions' => $data['inclusions'] ?? [],
+                'details' => $data['details'] ?? null,
                 'specs' => OfferingSpecs::normalize(CategoryAttributeScope::Package, $categoryId, $data['specs'] ?? null),
                 'is_active' => $data['is_active'] ?? true,
                 'sort_order' => $data['sort_order'] ?? 0,
@@ -143,7 +145,7 @@ final class SupplierOfferingService
 
             $this->refreshMinimumPackagePrice($supplier);
             $this->audit->record('supplier.package.created', $user, $package, changes: [
-                'fields' => ['category', 'service', 'name', 'description', 'price_type', 'price_from', 'price_to', 'min_guests', 'max_guests', 'inclusions', 'specs', 'is_active'],
+                'fields' => ['category', 'service', 'name', 'description', 'price_type', 'price_from', 'price_to', 'price_unit', 'min_guests', 'max_guests', 'inclusions', 'details', 'specs', 'is_active'],
             ]);
             $this->refreshCompleteness($supplier);
 
@@ -303,9 +305,12 @@ final class SupplierOfferingService
     private function tellCredited(Supplier $supplier, SupplierPackage $package): void
     {
         $package->unsetRelation('album');
-        $package->album?->collaborators()->where('status', CollaboratorStatus::Accepted)->with('supplier')->get()
-            ->each(fn (PortfolioAlbumCollaborator $credit) => InAppNotice::toSupplier($credit->supplier, 'collaboration.in_full_package', 'Your credit shows in a full package',
-                "{$supplier->name} uses “{$package->album->title}”, which credits you, in the package “{$package->name}”. You can leave the credit if you do not want this.", 'portfolio'));
+        $package->album?->collaborators()->whereIn('status', [CollaboratorStatus::Accepted, CollaboratorStatus::Pending])->with('supplier')->get()
+            ->each(fn (PortfolioAlbumCollaborator $credit) => $credit->status === CollaboratorStatus::Pending
+                ? InAppNotice::toSupplier($credit->supplier, 'collaboration.in_full_package', 'You are asked to join a full package',
+                    "{$supplier->name} wants to show you in the package “{$package->name}”, with “{$package->album->title}”. Accept or decline the credit. Customers do not see the package before you answer.", 'portfolio')
+                : InAppNotice::toSupplier($credit->supplier, 'collaboration.in_full_package', 'Your credit shows in a full package',
+                    "{$supplier->name} uses “{$package->album->title}”, which credits you, in the package “{$package->name}”. You can leave the credit if you do not want this.", 'portfolio'));
     }
 
     private function refreshMinimumPackagePrice(Supplier $supplier): void

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlbumIcon, BadgeCheckIcon, CalendarHeartIcon, ChevronRightIcon, ClockIcon, EyeIcon, FlagIcon, GlobeIcon, MapIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, ShareIcon, TagIcon, ThumbsUpIcon, UsersIcon } from 'dafyn'
 import { Link } from '@inertiajs/react'
 import { Tabs } from 'radix-ui'
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { AddToPlanButton } from '@/components/planner/add-to-plan-button'
 import { InfoRow, ProfileLayout } from '@/components/profile/profile-layout'
@@ -12,6 +12,7 @@ import { Count } from '@/components/public/feed-card'
 import { FadeImage } from '@/components/public/fade-image'
 import { SkeletonProfile } from '@/components/skeletons'
 import { tabBarClass, tabClass } from '@/components/profile/tab-class'
+import { OfferRow, PackageRow, SpecList, type PublicPackage } from '@/components/public/package-row'
 import { PageLoadError } from '@/components/public/page-load-error'
 import { PhotoViewer, SupplierInquiryDialog } from '@/components/public/on-demand'
 import type { ViewerPhoto } from '@/components/public/photo-viewer'
@@ -23,7 +24,7 @@ import { useFavorites } from '@/hooks/use-favorites'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { formatDate } from '@/lib/admin/format'
-import { compactCount, guestRange } from '@/lib/format/count'
+import { compactCount } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { PRICE_ON_REQUEST, packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
 import { setAppreciated, takePendingAppreciation } from '@/lib/public/appreciations'
@@ -46,60 +47,11 @@ const OFFERS_LABEL: Record<string, string> = { menu: 'Menus & packages', catalog
 /** Packages listed in the side column's Pricing box; the dialog shows them all. */
 const PRICING_ROWS = 4
 
-type Spec = { label: string; value: string; unit: string | null }
-/** Service and package specs as stated by the supplier (WP-2.13); display only. */
-function SpecList({ specs }: { specs: Spec[] }) {
-  if (specs.length === 0) return null
-  return (
-    <dl className="mt-3 grid gap-1 text-sm">
-      {specs.map((spec) => (
-        <div key={spec.label} className="flex flex-wrap gap-x-2">
-          <dt className="text-muted-foreground">{spec.label}:</dt>
-          <dd>{spec.unit ? `${spec.value} ${spec.unit}` : spec.value}</dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
 /** Phones: three small tiles in one row, so the work starts on the first screen. From lg: full-width pills in the side column. */
 const ACTION = 'max-lg:h-16 max-lg:min-w-0 max-lg:flex-1 max-lg:flex-col max-lg:gap-1 max-lg:rounded-lg max-lg:px-1 max-lg:text-xs lg:w-full'
 const saveFailed = (note: string) => { if (note) toast(note, { tone: 'error' }) }
 
 const monthLabel = (month: string | null) => month ? new Date(`${month}-01T00:00:00`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric' }) : null
-
-/** One package or service row: name, price and details on the left, Send inquiry on the right. */
-function OfferRow({ id, name, price, onInquire, children }: { id?: string; name: string; price: ReactNode; onInquire?: () => void; children?: ReactNode }) {
-  return (
-    <li id={id} className="flex scroll-mt-4 flex-col gap-3 py-5 sm:flex-row sm:items-start sm:gap-6">
-      <div className="min-w-0 flex-1">
-        <h4 className="text-base font-semibold">{name}</h4>
-        <p className="mt-0.5 text-sm font-semibold text-brand-strong">{price}</p>
-        {children}
-      </div>
-      {onInquire && (
-        <Button variant="outline" className="shrink-0" aria-label={`Send inquiry about ${name}`} onClick={onInquire}>Send inquiry</Button>
-      )}
-    </li>
-  )
-}
-
-/** A package for a whole event (WP-8.2): photos of such an event, and the suppliers credited for it. */
-function WholeEvent({ supplier, pkg }: { supplier: PublicSupplier; pkg: PublicSupplier['packages'][number] }) {
-  const photos = supplier.portfolio.filter((item) => pkg.album && item.album?.id === pkg.album && item.image_url).slice(0, 4)
-  const team = supplier.albums.find((album) => album.id === pkg.album)?.collaborators ?? []
-  return (
-    <div className="mt-4 rounded-lg bg-muted p-4 text-sm">
-      <p className="font-semibold">Covers the whole event: {pkg.full_event}</p>
-      <p className="mt-1 text-muted-foreground">{supplier.name} is in charge of all suppliers. Ask who will do your event.</p>
-      {photos.length > 0 && <ul className="mt-3 grid grid-cols-4 gap-1.5">{photos.map((photo) => <li key={photo.id}><FadeImage src={photo.image_url!} srcSet={photo.srcset ?? undefined} sizes="150px" alt={photo.alt_text ?? ''} loading="lazy" decoding="async" className="aspect-square w-full rounded object-cover" /></li>)}</ul>}
-      {team.length > 0 && <>
-        <h5 className="mt-3 font-semibold">Suppliers who made the event in these photos</h5>
-        <ul className="mt-1 flex flex-wrap gap-x-4">{team.map((one) => <li key={one.id}><Link href={`/suppliers/${one.slug}`} className="inline-flex min-h-11 items-center gap-1 sm:min-h-8"><span className="font-semibold text-brand-strong underline">{one.name}</span>{one.role && <span className="text-muted-foreground">{one.role}</span>}</Link></li>)}</ul>
-      </>}
-    </div>
-  )
-}
 
 /**
  * Packages and services in a dialog from the side column (owner 2026-12-24): one column, the same row for both,
@@ -113,26 +65,10 @@ function OffersDialog({ supplier, focus, onClose, onMessage }: { supplier: Publi
   useEffect(() => {
     if (focus !== null) document.getElementById(`package-${focus}`)?.scrollIntoView({ block: 'start' })
   }, [focus])
-  const packageRow = (pkg: PublicSupplier['packages'][number], index: number) => (
-    // Menus read "per head" only when the linked service is priced per head (never assumed).
-    <OfferRow key={index} id={`package-${index}`} name={pkg.name} price={<>{packagePrice(pkg)}{perHead(presentation, pkg)}</>} onInquire={inquire(`package:${pkg.name}`)}>
-      {guestRange(pkg.min_guests, pkg.max_guests) && <p className="mt-1 text-sm text-muted-foreground">{guestRange(pkg.min_guests, pkg.max_guests)}</p>}
-      {pkg.description && <p className="mt-2 text-sm text-muted-foreground">{pkg.description}</p>}
-      {pkg.inclusions.length > 0 && (presentation === 'menu' ? (
-        <div className="mt-3">
-          <h5 className="text-sm font-semibold">Menu and inclusions</h5>
-          <ul aria-label={`${pkg.name} menu`} className="mt-1 divide-y divide-border border-y border-border text-sm">
-            {pkg.inclusions.map((dish, i) => <li key={i} className="py-1.5">{dish}</li>)}
-          </ul>
-        </div>
-      ) : (
-        <ul className="mt-2 list-inside list-disc space-y-1 text-sm text-muted-foreground">
-          {pkg.inclusions.map((v, i) => <li key={i}>{v}</li>)}
-        </ul>
-      ))}
-      <SpecList specs={pkg.specs} />
-      {pkg.full_event && <WholeEvent supplier={supplier} pkg={pkg} />}
-    </OfferRow>
+  const packageRow = (pkg: PublicPackage, index: number) => (
+    <PackageRow key={index} id={`package-${index}`} pkg={pkg} presentation={presentation} organizer={supplier.name} onInquire={inquire(`package:${pkg.name}`)}
+      photos={supplier.portfolio.filter((item) => pkg.album && item.album?.id === pkg.album && item.image_url).slice(0, 4)}
+      team={supplier.albums.find((album) => album.id === pkg.album)?.collaborators ?? []} />
   )
   // Outside the catalog, a package linked to a listed service shows under that service (owner 2026-12-24).
   const grouped = presentation !== 'catalog'
@@ -506,7 +442,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
                     ? <span className="font-semibold">See all {supplier.packages.length > PRICING_ROWS ? `${supplier.packages.length} packages` : 'packages'}{supplier.services.length > 0 ? ' and services' : ''}</span>
                     : peso(supplier.min_package_price) === null
                       ? <span className="font-semibold">{fromPrice === null ? PRICE_ON_REQUEST : `Services from ${fromPrice}`}</span>
-                      : <>Packages from <span className="font-semibold">{peso(supplier.min_package_price)}</span>{cheapest && perHead(presentation, cheapest)}</>}
+                      : <>Packages from <span className="font-semibold">{peso(supplier.min_package_price)}</span>{cheapest && (cheapest.price_basis ? ` ${cheapest.price_basis}` : perHead(presentation, cheapest))}</>}
                 </span>
                 <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               </button>

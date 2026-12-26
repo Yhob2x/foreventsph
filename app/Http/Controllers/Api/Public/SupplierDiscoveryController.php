@@ -84,7 +84,7 @@ class SupplierDiscoveryController extends Controller
             'serviceAreas' => fn ($q) => $q->where('locations.is_active', true)->orderBy('locations.name')->with('parent'),
             'services' => fn ($q) => $q->where('is_active', true)->whereHas('category', fn ($category) => $category->where('is_active', true))
                 ->orderBy('sort_order')->orderBy('name')->with(['category' => fn ($category) => $category->where('is_active', true)]),
-            'packages' => fn ($q) => $q->where('is_active', true)->orderBy('sort_order')->orderBy('name')->with([
+            'packages' => fn ($q) => $q->where('is_active', true)->teamAnswered()->orderBy('sort_order')->orderBy('name')->with([
                 'category' => fn ($category) => $category->where('is_active', true), 'service', 'fullEventType',
             ]),
             'portfolioItems' => fn ($q) => $q->publicWork()->orderBy('sort_order')->orderBy('id')

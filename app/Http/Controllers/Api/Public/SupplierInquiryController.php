@@ -82,7 +82,7 @@ class SupplierInquiryController extends Controller
         $packageId = null;
         if ($interest !== '') {
             $isService = $supplier->services()->where('is_active', true)->pluck('name')->contains($interest);
-            $packageId = $supplier->packages()->where('is_active', true)->pluck('name', 'id')->search($interest) ?: null;
+            $packageId = $supplier->packages()->where('is_active', true)->teamAnswered()->pluck('name', 'id')->search($interest) ?: null;
             if (! $isService && $packageId === null) {
                 throw ValidationException::withMessages(['interest' => 'Choose a service or package this supplier offers.']);
             }
@@ -92,7 +92,7 @@ class SupplierInquiryController extends Controller
         }
         // The picked package itself: a name can be shared by a service or another package.
         if (! empty($data['package'])) {
-            $packageId = $supplier->packages()->where('is_active', true)->where('ulid', $data['package'])->where('name', $interest)->value('id')
+            $packageId = $supplier->packages()->where('is_active', true)->teamAnswered()->where('ulid', $data['package'])->where('name', $interest)->value('id')
                 ?? throw ValidationException::withMessages(['interest' => 'Choose a service or package this supplier offers.']);
         }
         $message = trim(($interest !== '' ? "Interested in: {$interest}\n\n" : '').trim((string) ($data['message'] ?? '')));

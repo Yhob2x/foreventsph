@@ -755,7 +755,11 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
   await page.getByLabel('Package name').fill('Sample package')
   await page.getByLabel('Price (₱)').fill('25,000')
   await page.getByLabel('Maximum guests (optional)').fill('150')
-  await page.getByLabel(caterer ? 'Menu and inclusions (one item per line)' : "What's included (one item per line)").fill('First item\nSecond item')
+  await expect(page.getByRole('heading', { name: caterer ? 'Menu and inclusions' : "What's included" })).toBeVisible()
+  await page.getByRole('button', { name: 'Add item' }).click()
+  await page.keyboard.type('First item')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Second item')
   await page.getByRole('button', { name: 'Save package' }).click()
   await expect(page.getByText(/From ₱25,000/)).toBeVisible()
 

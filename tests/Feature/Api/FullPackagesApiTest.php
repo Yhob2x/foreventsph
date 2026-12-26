@@ -133,6 +133,39 @@ class FullPackagesApiTest extends TestCase
         }
     }
 
+    public function test_customers_see_a_whole_event_only_after_every_asked_supplier_answered(): void
+    {
+        $band = $this->supplier('Sinag Band', [], ['photography']);
+        $member = $this->member($band, 'band@example.test');
+        $this->credit($this->album, $band, 'pending');
+        $id = $this->fullPackage()->assertCreated()->assertJsonPath('data.waiting_for', 1)
+            ->assertJsonPath('data.missing', ['an answer from every supplier you asked'])->json('data.id');
+        $this->assertSame('You are asked to join a full package', $member->notifications()->sole()->data['title']);
+
+        $seen = fn (int $count) => [
+            $this->getJson('/api/v1/full-packages')->assertOk()->assertJsonCount($count, 'data'),
+            $this->getJson("/api/v1/suppliers/{$this->organizer->slug}")->assertOk()->assertJsonCount($count, 'data.packages'),
+        ];
+        $seen(0);
+
+        // Declining is an answer too: the package shows, without them.
+        $row = $this->album->collaborators()->where('supplier_id', $band->id)->sole();
+        $this->actingAs($member)->postJson("/api/v1/supplier/businesses/{$band->ulid}/collaborations/{$row->ulid}/decline")->assertOk();
+        $seen(1);
+        $this->getJson('/api/v1/full-packages')->assertJsonCount(1, 'data.0.team')->assertJsonPath('data.0.team.0.name', 'Rosal Flowers');
+        $this->actingAs($this->boss)->getJson("/api/v1/supplier/businesses/{$this->organizer->ulid}/packages")->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.waiting_for', 0);
+    }
+
+    public function test_a_price_per_person_is_not_taken_for_the_whole_event(): void
+    {
+        $this->fullPackage(['price_from' => '900.00', 'price_unit' => 'per_head'])->assertCreated();
+        $this->getJson('/api/v1/full-packages?max_price=100000&guests=100')->assertJsonCount(1, 'data')->assertJsonPath('data.0.price_basis', 'per head');
+        $this->getJson('/api/v1/full-packages?max_price=80000&guests=100')->assertJsonCount(0, 'data');
+
+        $this->start($this->ask())->assertSuccessful();
+        $this->assertNull(EventPlan::query()->sole()->budgetItems()->sole()->planned_amount);
+    }
+
     public function test_the_page_filters_and_gives_every_business_a_place(): void
     {
         $this->fullPackage(['name' => 'One'])->assertCreated();
