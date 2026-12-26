@@ -82,7 +82,7 @@ class EventRequestsApiTest extends TestCase
             ->assertJsonPath('data.can_cancel', true)
             ->assertJsonPath('data.location.name', 'City of Kabankalan')
             ->assertJsonCount(2, 'data.categories');
-        $this->assertSame(['applications', 'budget_total', 'can_cancel', 'categories', 'created_at', 'event_date', 'event_type', 'guest_count', 'id', 'location', 'notes', 'open_to_applications', 'status', 'suppliers_declined', 'suppliers_found', 'unmatched_categories'], collect($response->json('data'))->keys()->sort()->values()->all());
+        $this->assertSame(['applications', 'budget_total', 'can_cancel', 'categories', 'created_at', 'declined_categories', 'event_date', 'event_type', 'guest_count', 'id', 'location', 'notes', 'open_to_applications', 'status', 'suppliers_declined', 'suppliers_found', 'unmatched_categories'], collect($response->json('data'))->keys()->sort()->values()->all());
 
         $request = EventRequest::sole();
         $this->assertSame($this->customer->id, $request->customer_user_id);

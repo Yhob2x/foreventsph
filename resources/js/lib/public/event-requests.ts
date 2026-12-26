@@ -23,6 +23,7 @@ const eventRequestSchema = z.object({
   open_to_applications: z.boolean().default(false),
   // Requested services nobody matched, once matching ran (BR-158).
   unmatched_categories: z.array(z.string()),
+  declined_categories: z.array(z.string()).default([]),
   created_at: z.string().nullable(),
 })
 const pageSchema = z.object({

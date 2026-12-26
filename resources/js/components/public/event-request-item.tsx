@@ -61,6 +61,9 @@ export function EventRequestItem({ request, consent, busy, onCancel, extra }: { 
         {request.can_cancel && request.unmatched_categories.length > 0 && (
           <p className="mt-1 text-sm">We couldn't find a matching supplier for {request.unmatched_categories.join(' and ')} yet. Our team can see your request and may follow up. <Link href="/?view=suppliers" className="font-semibold text-brand-strong underline">Look for suppliers yourself</Link></p>
         )}
+        {request.can_cancel && request.declined_categories.length > 0 && (
+          <p className="mt-1 text-sm">Every supplier we asked for {request.declined_categories.join(' and ')} declined. Our team can see your request and may follow up. <Link href="/?view=suppliers" className="font-semibold text-brand-strong underline">Look for suppliers yourself</Link></p>
+        )}
         {request.open_to_applications && (
           <p className="flex flex-wrap items-center gap-x-3 text-sm">
             Other verified suppliers can apply.

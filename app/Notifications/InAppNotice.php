@@ -6,15 +6,23 @@ use App\Enums\UserStatus;
 use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification as Notifier;
 
 /**
- * In-app notification (WP-2.7, M19), stored on the database channel only; no email (OD-16 open).
+ * In-app notification (WP-2.7, M19) on the database channel. The types in EMAILED also go out as an email (NoticeMail, WP-9.14).
  * `data` holds a type key, display-safe text and a relative link: never contact details, messages,
  * budgets or IPs (REQ-M19-02). Sent synchronously so it commits or rolls back with the change.
  */
 class InAppNotice extends Notification
 {
+    /** What somebody waits for or has to act on. One new-message notice covers a burst (InquiryMessageService). */
+    public const EMAILED = [
+        'inquiry.received', 'inquiry.message', 'offer.message', 'lead.new', 'lead.contact_shared', 'proposal.accepted', // suppliers
+        'supplier.published', 'supplier.rejected', 'verification.verified', 'verification.needs_info', 'verification.rejected',
+        'proposal.received', 'proposal.backed_out', 'event_request.no_match', 'event_request.all_declined', // customers
+    ];
+
     public function __construct(
         public readonly string $type,
         public readonly string $title,
@@ -43,14 +51,23 @@ class InAppNotice extends Notification
     {
         $members = $supplier->members()->wherePivotNotNull('accepted_at')->where('users.status', UserStatus::Active)->get();
         // The /supplier/{tab}?business= redirect survives slug changes.
-        Notifier::send($members, new self($type, $title, $body, rtrim("/supplier/{$tab}", '/').'?'.http_build_query(['business' => $supplier->ulid, ...$query])));
+        self::deliver($members, new self($type, $title, $body, rtrim("/supplier/{$tab}", '/').'?'.http_build_query(['business' => $supplier->ulid, ...$query])));
     }
 
     /** The customer only while their account is active. */
     public static function toUser(?User $user, string $type, string $title, string $body, string $link): void
     {
         if ($user !== null && $user->status === UserStatus::Active) {
-            $user->notify(new self($type, $title, $body, $link));
+            self::deliver(collect([$user]), new self($type, $title, $body, $link));
+        }
+    }
+
+    /** @param  Collection<int, User>  $users */
+    private static function deliver(Collection $users, self $notice): void
+    {
+        Notifier::send($users, $notice);
+        if (in_array($notice->type, self::EMAILED, true)) {
+            Notifier::send($users->whereNotNull('email_verified_at'), new NoticeMail($notice->title, $notice->body, $notice->link));
         }
     }
 }

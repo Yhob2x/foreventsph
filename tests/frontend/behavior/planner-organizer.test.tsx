@@ -154,7 +154,7 @@ describe('Documents', () => {
 describe('Proposals', () => {
   const request: MyEventRequest = {
     id: '01jrequest0000000000000001', status: 'open', can_cancel: true, event_type: { slug: 'wedding', name: 'Wedding' }, event_date: '2099-01-01', location: null, guest_count: 100, budget_total: null,
-    categories: [{ slug: 'photography', name: 'Photography' }], notes: null, suppliers_found: 1, suppliers_declined: 0, applications: 0, open_to_applications: false, unmatched_categories: [], created_at: '2026-12-23T08:00:00+08:00',
+    categories: [{ slug: 'photography', name: 'Photography' }], notes: null, suppliers_found: 1, suppliers_declined: 0, applications: 0, open_to_applications: false, unmatched_categories: [], declined_categories: [], created_at: '2026-12-23T08:00:00+08:00',
   }
   const proposal: MyProposal = {
     id: '01jprop0000000000000000001', event_request_id: request.id, status: 'sent', can_decline: true, can_accept: true, contact_shared_at: null, can_share_contact: true,

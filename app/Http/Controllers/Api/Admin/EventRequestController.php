@@ -24,7 +24,7 @@ use Illuminate\Validation\Rule;
  */
 class EventRequestController extends Controller
 {
-    private const WITH = ['eventType', 'location', 'categories', 'knownLeads'];
+    private const WITH = ['eventType', 'location', 'categories', 'knownLeads', 'alsoFits'];
 
     public function __construct(private readonly EventRequestService $requests, private readonly AuditLogger $audit) {}
 
@@ -149,9 +149,8 @@ class EventRequestController extends Controller
             'budget_total' => $eventRequest->budget_total,
             'categories' => $eventRequest->categories->map(fn (SupplierCategory $category) => $category->name)->values()->all(),
             // Services without a matched supplier, once matching has run (as in MyEventRequestResource).
-            'unmatched_categories' => $eventRequest->matched_at === null ? [] : $eventRequest->categories
-                ->reject(fn (SupplierCategory $category) => $eventRequest->knownLeads->contains('supplier_category_id', $category->id))
-                ->pluck('name')->values()->all(),
+            'unmatched_categories' => $eventRequest->unmatchedCategories()->pluck('name')->all(),
+            'declined_categories' => $eventRequest->declinedCategories()->pluck('name')->all(),
             'notes' => $eventRequest->notes,
             'created_at' => $eventRequest->created_at?->toIso8601String(),
         ];

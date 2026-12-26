@@ -43,9 +43,9 @@ class MyEventRequestResource extends JsonResource
             // WP-8.1: suppliers who applied and sent an offer; whether more can.
             'applications' => $this->knownLeads->count() - $matched->count(),
             'open_to_applications' => $this->open_to_applications && $this->status->isLive(),
-            'unmatched_categories' => $this->matched_at === null ? [] : $this->categories
-                ->reject(fn (SupplierCategory $category) => $this->knownLeads->contains('supplier_category_id', $category->id))
-                ->pluck('name')->values(),
+            'unmatched_categories' => $this->unmatchedCategories()->pluck('name'),
+            // WP-9.14: services every asked supplier declined.
+            'declined_categories' => $this->declinedCategories()->pluck('name'),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

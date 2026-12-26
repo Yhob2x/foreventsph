@@ -164,17 +164,46 @@ class ContactShareApiTest extends TestCase
         $this->accept($second)->assertOk();
     }
 
-    public function test_br_187_supplier_cannot_withdraw_an_accepted_proposal(): void
+    public function test_br_187_a_supplier_that_backs_out_frees_the_service_and_loses_the_contact(): void
+    {
+        $proposal = $this->send($this->mine, $this->owner);
+        $second = $this->send($this->rival, $this->rivalOwner);
+        $this->accept($proposal)->assertOk();
+        $this->assertNotNull($this->contactSeenBy($this->mine, $this->owner));
+
+        $this->actingAs($this->owner)->postJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$this->lead($this->mine)->ulid}/proposal/withdraw")
+            ->assertOk()->assertJsonPath('data.proposal.status', 'withdrawn')->assertJsonPath('data.status', 'viewed')->assertJsonPath('data.shared_contact', null);
+        $this->assertNull($this->contactSeenBy($this->mine, $this->owner));
+        $notice = Notification::where('notifiable_id', $this->customer->id)->where('data->type', 'proposal.backed_out')->sole();
+        $this->assertStringContainsString('Mine Studio withdrew the proposal you accepted. You can accept another', $notice->data['body']);
+        $this->actingAs($this->customer)->getJson("/api/v1/me/proposals/{$proposal->ulid}")->assertOk()
+            ->assertJsonPath('data.status', 'withdrawn')->assertJsonPath('data.contact_shared_at', null);
+        $this->accept($second)->assertOk();
+    }
+
+    public function test_br_187_a_new_offer_after_backing_out_shows_the_contact_only_once_accepted(): void
+    {
+        $this->accept($this->send($this->mine, $this->owner))->assertOk();
+        $this->actingAs($this->owner)->postJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$this->lead($this->mine)->ulid}/proposal/withdraw")->assertOk();
+
+        $again = $this->send($this->mine, $this->owner);
+        $this->assertNull($this->contactSeenBy($this->mine, $this->owner));
+        $this->accept($again)->assertOk();
+        $this->assertSame('Bea Secret', $this->contactSeenBy($this->mine, $this->owner)['name']);
+    }
+
+    public function test_br_187_an_accepted_proposal_stands_after_the_event_and_never_expires(): void
     {
         $proposal = $this->send($this->mine, $this->owner);
         $this->accept($proposal)->assertOk();
 
-        $this->actingAs($this->owner)->postJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$this->lead($this->mine)->ulid}/proposal/withdraw")
-            ->assertStatus(409)->assertJsonPath('error.code', 'PROPOSAL_ACCEPTED');
-        $this->assertSame(ProposalStatus::Accepted, $proposal->fresh()->status);
-        // Nor does the expiry job touch it.
         $this->travel(30)->days();
         $this->artisan('proposals:expire')->assertSuccessful();
+        $this->assertSame(ProposalStatus::Accepted, $proposal->fresh()->status);
+
+        $this->travel(3)->months();
+        $this->actingAs($this->owner)->postJson("/api/v1/supplier/businesses/{$this->mine->ulid}/leads/{$this->lead($this->mine)->ulid}/proposal/withdraw")
+            ->assertStatus(409)->assertJsonPath('error.code', 'PROPOSAL_ACCEPTED');
         $this->assertSame(ProposalStatus::Accepted, $proposal->fresh()->status);
     }
 

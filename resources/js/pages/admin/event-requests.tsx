@@ -82,11 +82,13 @@ function MatchingSettingsCard() {
   )
 }
 
-/** Names the services still without a supplier when others matched; the request itself no longer waits in the queue. */
+/** Names the services that need follow-up while the request itself no longer waits in the queue: no match when others have one, or everyone declined. */
 function NoMatchYet({ request }: { request: AdminEventRequest }) {
-  const { categories, unmatched_categories: unmatched } = request
-  if (unmatched.length === 0 || unmatched.length === categories.length) return null
-  return <p className="font-medium text-warning">No match yet: {unmatched.join(', ')}</p>
+  const { categories, unmatched_categories: unmatched, declined_categories: declined } = request
+  return <>
+    {unmatched.length > 0 && unmatched.length < categories.length && <p className="font-medium text-warning">No match yet: {unmatched.join(', ')}</p>}
+    {declined.length > 0 && <p className="font-medium text-warning">Everyone declined: {declined.join(', ')}</p>}
+  </>
 }
 
 /** Event requests (WP-2.5): customers' requests for follow-up; since WP-3.1 also the suppliers each was matched with. */

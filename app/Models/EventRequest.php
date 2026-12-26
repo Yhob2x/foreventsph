@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EventRequestStatus;
 use App\Enums\LeadDistributionStatus;
+use App\Enums\LeadMatchReason;
 use App\Enums\ProposalStatus;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 /**
  * A customer's multi-category event request (WP-2.5). Event details and the customer's contact are
@@ -104,6 +106,36 @@ class EventRequest extends Model
     public function knownLeads(): HasMany
     {
         return $this->leadDistributions()->where(fn (Builder $q) => $q->matched()->orWhere(fn (Builder $o) => $o->withOffer()->whereHas('supplier')));
+    }
+
+    /** Other requested services a supplier holding this request also fits: it gets one lead, not one per service. @return HasMany<LeadMatch, $this> */
+    public function alsoFits(): HasMany
+    {
+        return $this->leadMatches()->where('exclusion_reason', LeadMatchReason::AlreadyHolding);
+    }
+
+    /** Services no supplier was found for, once matching has run (BR-158). @return Collection<int, SupplierCategory> */
+    public function unmatchedCategories(): Collection
+    {
+        return $this->matched_at === null ? new Collection : $this->categories->filter(fn (SupplierCategory $category) => $this->leadsFor($category)->isEmpty())->values();
+    }
+
+    /** Services every supplier that was asked has declined. @return Collection<int, SupplierCategory> */
+    public function declinedCategories(): Collection
+    {
+        return $this->categories->filter(function (SupplierCategory $category): bool {
+            $leads = $this->leadsFor($category);
+
+            return $leads->isNotEmpty() && $leads->every(fn (LeadDistribution $lead) => $lead->status === LeadDistributionStatus::Declined);
+        })->values();
+    }
+
+    /** @return Collection<int, LeadDistribution> */
+    private function leadsFor(SupplierCategory $category): Collection
+    {
+        $also = $this->alsoFits->where('supplier_category_id', $category->id)->pluck('supplier_id');
+
+        return $this->knownLeads->filter(fn (LeadDistribution $lead) => $lead->supplier_category_id === $category->id || $also->contains($lead->supplier_id));
     }
 
     /** Every candidate considered (WP-3.2, admins only). @return HasMany<LeadMatch, $this> */

@@ -710,7 +710,7 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers nev
 - Trigger: `POST /me/event-requests` dispatches the queued `MatchEventRequest` job (unique per request). `php artisan event-requests:match {ulid?}` runs it now for one request or every live one (idempotent). With `--stuck` (hourly, BR-161) it takes only requests whose matching did not finish 15 minutes after the last change: `matching`, or `submitted` and never run. A request that ran and found nobody is left alone. One failing request does not stop the others; the command then exits with 1.
 - States: `submitted` → `matching` → `open` (≥1 lead). No match → back to `submitted` with `matched_at` set, so it stays in the admins' Submitted list (BR-158).
 - Settings (`platform_settings`, OD-15): `lead_max_suppliers_per_category` (5), `lead_monthly_cap_per_supplier` (20, calendar month in Asia/Manila); also read: `matching_require_verified` (true), `lead_budget_tolerance` (1.2).
-- One `lead_distributions` row per (request, supplier), unique; a supplier offering two requested services gets the request once.
+- One `lead_distributions` row per (request, supplier), unique; a supplier offering two requested services gets the request once, and covers both in `unmatched_categories` (WP-9.14).
 - Notices (in-app): supplier members `lead.new` "New event request lead for {category} in {town}." → `/supplier/leads?business={ulid}` (the Leads tab since WP-3.2); customer `event_request.matched` (real count) or `event_request.no_match` (FUNCTIONAL_REQUIREMENTS §5.2 wording). No contact data, notes or budget.
 - Audit: `event_request.matched` (status and lead count before/after; actor = admin or system).
 - `lead_matches` (WP-3.2, BR-156): one row per supplier offering a requested category, upserted on every run (unique request + category + supplier). `reason` (first failed criterion, in §8.3 order): `location`, `budget`, `guests`, `not_published`, `nobody_to_answer` (every member is suspended or closed), `not_verified`, `entitlement`, `already_holding`, `lead_cap` (monthly), `same_owner` (another business of this owner has the place, BR-160), `cap_reached` (category already has N); `null` with `is_selected` true when the supplier holds that category's lead. `rank_position` among eligible candidates; `criteria` (rank inputs) is stored but not served. Deleted with the request (cascade).
@@ -725,7 +725,7 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers nev
 
 - `Lead` (§8.5, BR-170): `id`, `status`, `category` (the service it was matched for), `event_type`, `event_date` (`Y-m-d`), `location` (town name), `guest_count`, `budget_band` (e.g. `₱30,000–₱49,999`; bands TBD by the owner, BR-172), `requested_services` (names), `notes`, `received_at`, `viewed_at`, `declined_at`, `decline_reason`. Never the customer's name, email, phone, user id, the exact budget or other recipients.
 - When a request becomes `cancelled`, `closed`, `expired`, `rejected_spam` or is deleted, its `delivered`/`viewed` leads become `expired` (a decline is kept). Leads of deleted requests are hidden. `GET …/leads` returns `meta.needs_verification`: true when matching requires verification and this business is not verified. `meta.unread_messages` counts the leads that are no longer `delivered` and have an unread customer message (WP-9.1). A customer never sees a proposal that was not sent. After a sent proposal expires, the supplier may write a new one while the request is open. `MyProposal.supplier.listed` is false when the profile is not public.
-- No customer notice for viewed or declined; the customer's request shows `suppliers_declined` as a count.
+- No customer notice for viewed or for one decline; the customer's request shows `suppliers_declined` as a count. When every supplier asked for a service declined, the customer gets `event_request.all_declined`, and the request lists the service in `declined_categories` (customer and admin, WP-9.14).
 - Since WP-3.3: `status` may also be `responded` (a proposal was sent), the lead has `responded_at` and `proposal` (the newest `SupplierProposal` or null), and `notes` are shown with emails and phone numbers replaced by `[contact removed]` (stored text unchanged).
 - Since WP-8.1: `applied` is true when the business applied to an open job; otherwise matching sent the lead.
 
@@ -752,7 +752,7 @@ Supplier routes: `auth:sanctum`, `active`, `role:supplier`, member (SupplierPoli
 |---|---|---|---|---|
 | PUT | `/supplier/businesses/{supplier}/leads/{ulid}/proposal` | `title` (≤150), `summary?` (≤5000), `valid_until` (`Y-m-d`, today…event date), `terms_note?` (≤2000), `items` (1–30): `description` (≤500), `quantity` (>0, ≤10000, 2 dp), `unit_price` (0–999999.99, 2 dp). Totals sent by the client are ignored | `200 { data: Lead }` with `proposal.status = draft`; creates the draft or replaces it and its items | `409 PROPOSAL_NOT_DRAFT` (already sent, declined or expired), `409 LEAD_NOT_OPEN` (lead or request not live, BR-189), `422` |
 | POST | `…/leads/{ulid}/proposal/send` | — | `200 { data: Lead }`: proposal `sent`, lead `responded`; customer notice `proposal.received`; audited `proposal.sent`. Throttle `proposals` (30/hour/user) | `409 PROPOSAL_NOT_DRAFT`, `409 LEAD_NOT_OPEN`, `422 valid_until` |
-| POST | `…/leads/{ulid}/proposal/withdraw` | — | `200 { data: Lead }`: proposal `withdrawn`, lead back to `viewed`; audited `proposal.withdrawn` | `409 PROPOSAL_NOT_PENDING` |
+| POST | `…/leads/{ulid}/proposal/withdraw` | — | `200 { data: Lead }`: proposal `withdrawn`, lead back to `viewed`; audited `proposal.withdrawn`. Also for an `accepted` proposal until the event date (WP-9.14): customer notice `proposal.backed_out` | `409 PROPOSAL_NOT_PENDING`, `409 PROPOSAL_ACCEPTED` (event date passed) |
 | GET | `/me/event-requests/{ulid}/proposals` | — | `200 { data: MyProposal[] }`, newest sent first; drafts never listed | `404` |
 | GET | `/me/proposals/{ulid}` | — | `200 { data: MyProposal }`; first open moves `sent` → `viewed` | `404` |
 | POST | `/me/proposals/{ulid}/decline` | `reason?` (≤255) | `200 { data: MyProposal }`; supplier notice `proposal.declined`; audited `proposal.declined` (states only) | `409 PROPOSAL_NOT_PENDING`, `422` |
@@ -773,7 +773,7 @@ Customer routes: `auth:sanctum`, `active`, `role:customer`, own event requests o
 
 - `MyProposal` adds `can_accept` (pending, valid, request live, no accepted proposal for the same service), `can_share_contact`, `contact_shared_at` (when this supplier was allowed to see the contact; never the contact), `accepted_at`. `status` may be `accepted`.
 - Supplier `Lead` adds `shared_contact`: `null`, or `{ name, email, mobile, shared_at, shared_via }` read from the customer's account at request time, only while a share exists for this lead and the account is active (not deactivated or deleted). Other suppliers on the same request always get `null`. While the business is suspended `shared_contact` is `null` and `contact_hidden` is `true`.
-- `SupplierProposal` adds `accepted_at`; `POST …/proposal/withdraw` on an accepted proposal is `409 PROPOSAL_ACCEPTED` (BR-187, owner approved 2026-12-23). `proposals:expire` never touches accepted proposals.
+- `SupplierProposal` adds `accepted_at`; withdrawing an accepted proposal (BR-187, WP-9.14) frees the service, and `shared_contact` and `MyProposal.contact_shared_at` become `null` when the contact was shared by that acceptance; the consent record stays. `proposals:expire` never touches accepted proposals.
 - `/me/export` adds `contact_shares [{ event_request_id, supplier, reason, shared_at, consent_version }]`.
 
 ### 5.16d-1 Messages on an offer — implemented (WP-8.3, BR-176)
@@ -806,7 +806,7 @@ The inquiry messages of §5.12a, about a proposal: the same message object, pagi
 
 ### 5.17 In-app notifications — implemented (WP-2.7)
 
-Database channel on the existing `notifications` table; **no email** (OD-16 open; the admin supplier email of WP-2.7a is separate). All routes: `auth:sanctum` + `active`, any role, own rows only.
+Database channel on the existing `notifications` table. The types in `InAppNotice::EMAILED` are also emailed (WP-9.14): the same text and a link, queued, only to checked addresses. Until OD-16 names a provider the mail goes to the log. All routes: `auth:sanctum` + `active`, any role, own rows only.
 
 | Method | Path | Body / query | Success | Errors |
 |---|---|---|---|---|

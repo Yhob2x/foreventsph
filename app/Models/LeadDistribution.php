@@ -109,10 +109,11 @@ class LeadDistribution extends Model
         return $this->hasOne(SupplierProposal::class)->ofMany(['id' => 'max'], fn (Builder $q) => $q->whereNotNull('sent_at'));
     }
 
-    /** Whether the supplier may see the customer's contact details: they were shared, and the customer did not leave since. */
+    /** Whether the supplier may see the customer's contact details: they were shared, the customer did not leave since, and the supplier did not withdraw the offer they were shared for (WP-9.14). */
     public function showsContact(): bool
     {
-        $customer = $this->contact_shared_at === null ? null : $this->eventRequest?->customer;
+        $backedOut = $this->contact_shared_via === ContactShareReason::ProposalAccepted && $this->latestOffer?->status !== ProposalStatus::Accepted;
+        $customer = $this->contact_shared_at === null || $backedOut ? null : $this->eventRequest?->customer;
 
         return $customer !== null && $customer->status === UserStatus::Active && $customer->deletion_requested_at === null;
     }

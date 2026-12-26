@@ -141,6 +141,7 @@ export function ProposalEditor({ business, lead, onSaved }: { business: { id: st
   }
 
   if (proposal && !writable) {
+    const accepted = proposal.status === 'accepted'
     return (
       <section aria-label="Your proposal" className="mt-6 border-t border-border pt-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -148,7 +149,7 @@ export function ProposalEditor({ business, lead, onSaved }: { business: { id: st
             <h4 className="font-semibold">{proposal.title}</h4>
             <p className="text-sm text-muted-foreground">{PROPOSAL_STATUS_LABEL[proposal.status]} · Valid until {manilaDate(proposal.valid_until)}</p>
           </div>
-          {(proposal.status === 'sent' || proposal.status === 'viewed') && (
+          {(proposal.status === 'sent' || proposal.status === 'viewed' || accepted) && (
             <Button type="button" variant="outline" className="h-11" disabled={withdraw.isPending} onClick={() => setWithdrawing(true)}>
               {withdraw.isPending ? 'Withdrawing…' : 'Withdraw proposal'}
             </Button>
@@ -165,15 +166,15 @@ export function ProposalEditor({ business, lead, onSaved }: { business: { id: st
         {proposal.availability && <p className="mt-3 text-sm"><span className="font-semibold">Free on this date: </span>{AVAILABILITY[proposal.availability]}</p>}
         {proposal.photos.length > 0 && <p className="mt-3 text-sm">{proposal.photos.length} {proposal.photos.length === 1 ? 'photo' : 'photos'} of your work attached</p>}
         {proposal.terms_note && <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">{proposal.terms_note}</p>}
-        {proposal.status === 'accepted' && <p className="mt-3 text-sm">The customer accepted this proposal. It can no longer be withdrawn.</p>}
+        {proposal.status === 'accepted' && <p className="mt-3 text-sm">The customer accepted this proposal and counts on you. Withdraw only if you can no longer do the event.</p>}
         {proposal.status === 'declined' && <p className="mt-3 text-sm">The customer declined this proposal{proposal.decline_reason ? `: “${proposal.decline_reason}”` : '.'}</p>}
         {/* Only hidden, so an open quotation is kept when the customer declines meanwhile. */}
         {business.status !== 'suspended' && <div hidden={!['sent', 'viewed', 'accepted'].includes(proposal.status)} className="mt-4"><MakeQuotation business={business} from={{ proposal: proposal.id }} /></div>}
         {withdraw.isError && <div className="mt-3"><FormAlert error={toApiError(withdraw.error)} /></div>}
         <ConfirmDialog
           open={withdrawing}
-          title="Withdraw this proposal?"
-          description="The customer will see it as withdrawn."
+          title={accepted ? 'Withdraw from this event?' : 'Withdraw this proposal?'}
+          description={accepted ? 'The customer accepted this proposal. We tell them at once that you can no longer do the event, and you stop seeing their contact details. Messages about this proposal close, so write to them first.' : 'The customer will see it as withdrawn.'}
           confirmLabel="Withdraw"
           dismissLabel="Keep it"
           onConfirm={() => { setWithdrawing(false); withdraw.mutate() }}

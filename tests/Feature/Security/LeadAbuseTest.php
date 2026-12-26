@@ -44,8 +44,13 @@ class LeadAbuseTest extends TestCase
         $this->actingAs($this->customer)->postJson("/api/v1/me/proposals/{$proposal->ulid}/accept", ['consent' => true])->assertOk();
         $this->postJson("/api/v1/me/proposals/{$proposal->ulid}/decline")->assertStatus(409);
         $this->actingAs($owner)->putJson($url, $offer('9000'))->assertStatus(409);
-        $this->postJson("{$url}/withdraw")->assertStatus(409);
         $this->assertSame('2000.00', (string) $proposal->fresh()->total_amount);
+
+        // Backing out (BR-187) is no way to raise an accepted price: a new offer waits for the customer, and the old one keeps its total.
+        $this->postJson("{$url}/withdraw")->assertOk();
+        $this->putJson($url, $offer('9000'))->assertOk();
+        $this->postJson("{$url}/send")->assertOk()->assertJsonPath('data.proposal.status', 'sent')->assertJsonPath('data.shared_contact', null);
+        $this->assertSame(['2000.00', 'withdrawn'], [(string) $proposal->fresh()->total_amount, $proposal->fresh()->status->value]);
     }
 
     public function test_odd_plan_amounts_are_refused(): void

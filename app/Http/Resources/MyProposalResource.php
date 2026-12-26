@@ -38,7 +38,7 @@ class MyProposalResource extends JsonResource
             'can_decline' => in_array($this->status, ProposalStatus::PENDING, true),
             'can_accept' => $this->canAccept(),
             // Whether this supplier can see the customer's contact (WP-3.4); never the contact itself here.
-            'contact_shared_at' => $this->lead?->contact_shared_at?->toIso8601String(),
+            'contact_shared_at' => $this->lead?->showsContact() ? $this->lead->contact_shared_at->toIso8601String() : null,
             'can_share_contact' => $supplier->status !== SupplierStatus::Suspended && $this->lead !== null && $this->lead->contact_shared_at === null
                 && in_array($this->lead->status, LeadDistributionStatus::LIVE, true),
             'category' => $category === null ? null : ['slug' => $category->slug, 'name' => $category->name],

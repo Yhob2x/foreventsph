@@ -59,7 +59,7 @@ const eventRequestPage = () => {
         id: requestId, status: 'open', can_cancel: true, event_type: { slug: 'birthday', name: 'Birthday' }, event_date: '2027-02-14',
         location: { slug: 'kabankalan-city', name: 'City of Kabankalan' }, guest_count: 100, budget_total: null,
         categories: [{ slug: 'photography', name: 'Photography' }], notes: null, suppliers_found: 1, suppliers_declined: 0, applications: 0, open_to_applications: false,
-        unmatched_categories: [], created_at: '2026-12-23T08:00:00+08:00',
+        unmatched_categories: [], declined_categories: [], created_at: '2026-12-23T08:00:00+08:00',
       }],
       meta: { current_page: 1, last_page: 1, per_page: 20, total: 1 },
   })

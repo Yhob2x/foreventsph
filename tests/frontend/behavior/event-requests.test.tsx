@@ -53,6 +53,7 @@ const row = (overrides: Partial<MyEventRequest> = {}): MyEventRequest => ({
   applications: 0,
   open_to_applications: false,
   unmatched_categories: [],
+  declined_categories: [],
   created_at: '2026-12-23T08:00:00+08:00',
   ...overrides,
 })
@@ -197,7 +198,7 @@ describe('Event requests list', () => {
       data: [
         row({ unmatched_categories: ['Catering'] }),
         row({ id: '2', status: 'expired', can_cancel: false }),
-        row({ id: '3', status: 'open', suppliers_found: 3, suppliers_declined: 1 }),
+        row({ id: '3', status: 'open', suppliers_found: 3, suppliers_declined: 1, declined_categories: ['Photography'] }),
       ],
       meta: { ...meta, total: 3 },
     })
@@ -209,6 +210,7 @@ describe('Event requests list', () => {
     // WP-3.2: declines are a count only.
     expect(screen.getByText('Shared with 3 suppliers, 1 declined')).toBeInTheDocument()
     expect(screen.getByText("We couldn't find a matching supplier for Catering yet. Our team can see your request and may follow up.")).toBeInTheDocument()
+    expect(screen.getByText(/^Every supplier we asked for Photography declined\./)).toBeInTheDocument()
     const cancel = screen.getAllByRole('button', { name: 'Cancel request' })
     expect(cancel).toHaveLength(2)
     await userEvent.click(cancel[0])
@@ -251,11 +253,11 @@ describe('Admin event requests', () => {
     vi.clearAllMocks()
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
     vi.mocked(adminApi.listAdminEventRequests).mockResolvedValue({
-      data: [{ id: '01jrequest0000000000000001', status: 'submitted', event_type: 'Birthday', event_date: '2027-02-14', location: 'City of Kabankalan', guest_count: 100, budget_total: '30000.00', categories: ['Catering', 'Photography'], unmatched_categories: [], notes: 'Garden party', created_at: '2026-12-23T08:00:00+08:00' }],
+      data: [{ id: '01jrequest0000000000000001', status: 'submitted', event_type: 'Birthday', event_date: '2027-02-14', location: 'City of Kabankalan', guest_count: 100, budget_total: '30000.00', categories: ['Catering', 'Photography'], unmatched_categories: [], declined_categories: [], notes: 'Garden party', created_at: '2026-12-23T08:00:00+08:00' }],
       meta,
     })
     vi.mocked(adminApi.getAdminEventRequest).mockResolvedValue({
-      id: '01jrequest0000000000000001', status: 'submitted', event_type: 'Birthday', event_date: '2027-02-14', location: 'City of Kabankalan', guest_count: 100, budget_total: null, categories: ['Catering'], unmatched_categories: [], notes: null, created_at: null,
+      id: '01jrequest0000000000000001', status: 'submitted', event_type: 'Birthday', event_date: '2027-02-14', location: 'City of Kabankalan', guest_count: 100, budget_total: null, categories: ['Catering'], unmatched_categories: [], declined_categories: [], notes: null, created_at: null,
       admin_note: null, consent_given_at: null, customer: { name: 'Bea Santos', email: 'bea@example.test', mobile_number: '09171234567' },
       matched_at: '2026-12-23T08:01:00+08:00', leads: [{ supplier: { name: 'Bloom Studio', slug: 'bloom-studio' }, category: 'Catering', status: 'viewed', distributed_at: '2026-12-23T08:01:00+08:00' }],
       matches: [

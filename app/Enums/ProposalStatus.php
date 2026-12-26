@@ -4,8 +4,8 @@ namespace App\Enums;
 
 /**
  * A proposal's state (MASTER_BLUEPRINT §9.4, BR-182): draft → sent → viewed (customer's first open) →
- * accepted | declined | expired | withdrawn. Accepting (WP-3.4) is never a booking or payment (BR-185) and is final:
- * the supplier can no longer withdraw it (BR-187, owner approved 2026-12-23).
+ * accepted | declined | expired | withdrawn. Accepting (WP-3.4) is never a booking or payment (BR-185). The
+ * supplier can still withdraw until the event date; the customer is told and can accept another (BR-187, WP-9.14).
  */
 enum ProposalStatus: string
 {

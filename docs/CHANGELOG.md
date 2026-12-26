@@ -10,6 +10,15 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - Share cards, monthly ranking pictures and supplier ranking cards show the mark too, in the accent colour on dark cards. Cached pictures are drawn again.
 - No migration. Run `npm run build`. A phone that already installed the app can show the old icon for a while.
 
+## 2026-12-26 - Gaps in event requests, and email notices (WP-9.14)
+
+- **Every supplier declined:** the customer is told once per service, without naming anyone, and sees it on the request. Admins see "Everyone declined" on the request, so they can follow up.
+- **One supplier for two services:** a supplier that got the request for one service and also fits another one now counts for both. The second service is no longer shown as "no supplier found".
+- **A supplier can back out after its offer was accepted (changes BR-187):** until the event date. The customer is told at once and can accept another offer for that service. The supplier stops seeing contact details it got through the acceptance.
+- **Email notices:** new inquiry, new message, new lead, shared contact, accepted offer, publication and verification results for suppliers; new offer, supplier backed out, no supplier found and everyone declined for customers. The email has the same text as the notice and a link; never contact details, messages or budgets.
+- **Emails are not delivered yet:** they go to the log until a mail provider is chosen (OD-16). The queue worker must run.
+- No migration. Run `npm run build`.
+
 ## 2026-12-26 - Ready to announce (WP-9.13)
 
 - **Verified is explained where people see it.** A verified profile says "We checked proof that this business really provides event services. This is not a guarantee of service quality." Supplier cards say "Not yet verified" when that is so.

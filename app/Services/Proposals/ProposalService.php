@@ -119,16 +119,20 @@ class ProposalService
         });
     }
 
-    /** sent/viewed → withdrawn (BR-187); the lead goes back to viewed so the supplier may write a new one or decline. */
+    /**
+     * sent/viewed → withdrawn, and accepted → withdrawn until the event date (BR-187, WP-9.14): the customer is told at once and
+     * the service is free again. The lead goes back to viewed so the supplier may write a new one or decline.
+     */
     public function withdraw(Supplier $supplier, string $leadUlid, User $actor): void
     {
         DB::transaction(function () use ($supplier, $leadUlid, $actor) {
             [$request, $lead] = $this->lock($supplier, $leadUlid);
             $proposal = $this->current($lead);
-            if ($proposal?->status === ProposalStatus::Accepted) { // BR-187, owner approved 2026-12-23
-                throw new ApiException(409, 'PROPOSAL_ACCEPTED', 'The customer accepted this proposal, so it can\'t be withdrawn.');
+            $accepted = $proposal?->status === ProposalStatus::Accepted;
+            if ($accepted && $request->event_date !== null && $request->event_date->toDateString() < LocalDate::today()) {
+                throw new ApiException(409, 'PROPOSAL_ACCEPTED', 'The event date has passed, so this accepted proposal can\'t be withdrawn.');
             }
-            if ($proposal === null || ! in_array($proposal->status, ProposalStatus::PENDING, true)) {
+            if ($proposal === null || ! in_array($proposal->status, ProposalStatus::STANDING, true)) {
                 throw new ApiException(409, 'PROPOSAL_NOT_PENDING', 'Only a sent proposal can be withdrawn.');
             }
             $before = $proposal->status->value;
@@ -137,7 +141,12 @@ class ProposalService
                 $lead->forceFill(['status' => LeadDistributionStatus::Viewed, 'responded_at' => null])->save();
             }
             $this->audit->record('proposal.withdrawn', $actor, $proposal, changes: ['status' => ['before' => $before, 'after' => 'withdrawn']]);
-            $this->tellCustomer($request, $proposal, 'proposal.withdrawn', 'Proposal withdrawn', "{$supplier->name} withdrew their proposal");
+            if ($accepted) { // also when the request is closed: the customer counts on this supplier
+                InAppNotice::toUser(User::find($request->customer_user_id), 'proposal.backed_out', 'A supplier can no longer do your event',
+                    "{$supplier->name} withdrew the proposal you accepted.".($request->status->isLive() ? ' You can accept another proposal for this service.' : ''), "/account/proposals/{$proposal->ulid}");
+            } else {
+                $this->tellCustomer($request, $proposal, 'proposal.withdrawn', 'Proposal withdrawn', "{$supplier->name} withdrew their proposal");
+            }
         });
     }
 

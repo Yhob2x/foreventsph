@@ -359,7 +359,7 @@ describe('supplier lead inbox', () => {
     expect(screen.getAllByText(/Customer contact details are shared only if the customer chooses you/).length).toBeGreaterThan(0)
   })
 
-  it('shows name, email and mobile with the not-a-booking line after an accept, and no withdraw', async () => {
+  it('shows name, email and mobile with the not-a-booking line after an accept, and warns before withdrawing', async () => {
     const user = userEvent.setup()
     const accepted: supplierApi.SupplierProposal = {
       id: '01jprop0000000000000000001', status: 'accepted', title: 'Birthday coverage', summary: null, exclusions: null, availability: null, photos: [],
@@ -382,7 +382,9 @@ describe('supplier lead inbox', () => {
     expect(within(card).getByText(/This is not a booking or payment/)).toBeInTheDocument()
     const mine = screen.getByRole('region', { name: 'Your proposal' })
     expect(within(mine).getByText(/Proposal accepted/)).toBeInTheDocument()
-    expect(within(mine).queryByRole('button', { name: 'Withdraw proposal' })).not.toBeInTheDocument()
+    await userEvent.click(within(mine).getByRole('button', { name: 'Withdraw proposal' }))
+    expect(await screen.findByRole('dialog', { name: 'Withdraw from this event?' })).toHaveTextContent('We tell them at once')
+    expect(supplier.withdrawProposal).not.toHaveBeenCalled()
   })
 })
 

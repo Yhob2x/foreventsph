@@ -17,7 +17,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class MyEventRequestController extends Controller
 {
-    private const WITH = ['eventType', 'location', 'categories', 'knownLeads'];
+    private const WITH = ['eventType', 'location', 'categories', 'knownLeads', 'alsoFits'];
 
     public function __construct(private readonly EventRequestService $requests) {}
 

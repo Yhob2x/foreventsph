@@ -8,6 +8,7 @@ use App\Enums\SupplierStatus;
 use App\Models\AuditLog;
 use App\Models\LeadDistribution;
 use App\Models\LeadMatch;
+use App\Models\Notification;
 use App\Models\SubscriptionLimit;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
@@ -157,6 +158,44 @@ class LeadInboxApiTest extends TestCase
         // The customer sees a count only (never which supplier).
         $this->actingAs($this->customer)->getJson('/api/v1/me/event-requests')
             ->assertJsonPath('data.0.suppliers_found', 1)->assertJsonPath('data.0.suppliers_declined', 1);
+    }
+
+    public function test_the_customer_hears_once_when_every_supplier_asked_for_a_service_declined(): void
+    {
+        [$one, $two] = [$this->supplier('One'), $this->supplier('Two')];
+        [$first, $second] = [$this->member($one, 'one@example.test'), $this->member($two, 'two@example.test')];
+        $caterer = $this->supplier('Caterer', categories: ['catering']);
+        $cook = $this->member($caterer, 'cook@example.test');
+        $this->submit(['categories' => ['photography', 'catering']]);
+        $lead = fn ($supplier) => LeadDistribution::where('supplier_id', $supplier->id)->sole()->ulid;
+        $told = fn () => Notification::where('notifiable_id', $this->customer->id)->where('data->type', 'event_request.all_declined')->get();
+
+        $this->actingAs($first)->postJson($this->url($one, "/{$lead($one)}/decline"))->assertOk();
+        $this->assertCount(0, $told()); // the other photographer can still answer
+        $this->actingAs($second)->postJson($this->url($two, "/{$lead($two)}/decline"))->assertOk();
+        $this->assertStringContainsString('asked for Photography declined', $told()->sole()->data['body']);
+        $this->assertStringNotContainsString('Two', $told()->sole()->data['body']);
+        $this->actingAs($this->customer)->getJson('/api/v1/me/event-requests')
+            ->assertJsonPath('data.0.declined_categories', ['Photography'])->assertJsonPath('data.0.unmatched_categories', []);
+
+        $this->actingAs($cook)->postJson($this->url($caterer, "/{$lead($caterer)}/decline"))->assertOk();
+        $this->assertCount(2, $told()); // about catering now, not photography again
+        $this->assertStringContainsString('asked for Catering declined', $told()->pluck('data.body')->implode(' '));
+    }
+
+    public function test_one_supplier_with_two_requested_services_covers_both(): void
+    {
+        $both = $this->supplier('Both', categories: ['photography', 'catering']);
+        $owner = $this->member($both, 'both@example.test');
+        $this->submit(['categories' => ['photography', 'catering']]);
+
+        $this->actingAs($this->customer)->getJson('/api/v1/me/event-requests')
+            ->assertJsonPath('data.0.suppliers_found', 1)->assertJsonPath('data.0.unmatched_categories', []);
+        $this->assertStringNotContainsString("couldn't find", Notification::where('data->type', 'event_request.matched')->sole()->data['body']);
+
+        // It answers for both services, so its decline leaves both open.
+        $this->actingAs($owner)->postJson($this->url($both, '/'.LeadDistribution::sole()->ulid.'/decline'))->assertOk();
+        $this->assertStringContainsString('Catering and Photography declined', Notification::where('data->type', 'event_request.all_declined')->sole()->data['body']);
     }
 
     public function test_leads_expire_when_the_request_is_no_longer_live_and_hide_when_deleted(): void

@@ -196,7 +196,7 @@ class LeadMatchingService
             InAppNotice::toSupplier($supplier, 'lead.new', 'New event request lead',
                 "New event request lead for {$category->name} in {$locked->location->name}.", 'leads', ['lead' => $lead->ulid]);
         }
-        $this->notifyCustomer($locked, $total, $new->count(), $firstRun, $perCategory);
+        $this->notifyCustomer($locked, $total, $new->count(), $firstRun);
 
         return $new->count();
     }
@@ -312,9 +312,9 @@ class LeadMatchingService
     }
 
     /** BR-158 / FUNCTIONAL_REQUIREMENTS §5.2: real counts only, honest wording for categories without a match. */
-    private function notifyCustomer(EventRequest $request, int $total, int $new, bool $firstRun, array $perCategory): void
+    private function notifyCustomer(EventRequest $request, int $total, int $new, bool $firstRun): void
     {
-        $unmatched = $request->categories->filter(fn (SupplierCategory $c) => ($perCategory[$c->id] ?? 0) === 0)->pluck('name')->join(', ', ' and ');
+        $unmatched = $request->load(['knownLeads', 'alsoFits'])->unmatchedCategories()->pluck('name')->join(', ', ' and ');
         $noMatch = $unmatched === '' ? '' : "We couldn't find a matching supplier for {$unmatched} yet. Our team can see your request and may follow up.";
         $customer = User::find($request->customer_user_id);
 
@@ -322,7 +322,7 @@ class LeadMatchingService
             $suppliers = $total === 1 ? '1 matching supplier' : "{$total} matching suppliers";
             InAppNotice::toUser($customer, 'event_request.matched', 'Suppliers found for your event request',
                 trim("We shared your event details with {$suppliers}. They see your event details, not your name, phone or email. {$noMatch}"), '/account/event-requests');
-        } elseif ($total === 0 && $firstRun) {
+        } elseif ($total === 0 && $firstRun && $noMatch !== '') {
             InAppNotice::toUser($customer, 'event_request.no_match', 'No matching suppliers yet', $noMatch, '/account/event-requests');
         }
     }
