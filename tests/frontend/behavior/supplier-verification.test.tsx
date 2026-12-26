@@ -129,9 +129,9 @@ describe('supplier business verification', () => {
     renderRoute('/supplier/test-supplier/verification')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Review' }))
-    expect(screen.getByRole('button', { name: 'Add your Facebook link' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Choose a category' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Submit for review' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add contact' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add category' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Submit for review' })).not.toBeInTheDocument()
   })
 
   it('warns a verified business next to its name and Facebook link, and nobody else', async () => {

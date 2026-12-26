@@ -5,11 +5,11 @@ import { Button } from '@/components/ui/button'
 export type FormStep = { back?: () => void; next: () => void }
 
 /** Previous and Next under a step. Without `onNext`, Next submits the form around it. */
-export function StepNav({ back, onNext, pending }: { back?: () => void; onNext?: () => void; pending?: boolean }) {
+export function StepNav({ back, onNext, pending, pendingLabel = 'Saving…' }: { back?: () => void; onNext?: () => void; pending?: boolean; pendingLabel?: string }) {
   return (
     <div className="mt-2 flex items-center justify-between gap-3 border-t border-border pt-5">
       {back ? <Button type="button" variant="ghost" className="-ml-3 h-11 px-3" onClick={back}><ArrowLeftIcon aria-hidden="true" /> Previous</Button> : <span />}
-      <Button type={onNext ? 'button' : 'submit'} className="h-11 px-6" onClick={onNext} disabled={pending}>{pending ? 'Saving…' : <>Next <ArrowRightIcon aria-hidden="true" /></>}</Button>
+      <Button type={onNext ? 'button' : 'submit'} className="h-11 px-6" onClick={onNext} disabled={pending}>{pending ? pendingLabel : <>Next <ArrowRightIcon aria-hidden="true" /></>}</Button>
     </div>
   )
 }

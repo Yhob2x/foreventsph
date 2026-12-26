@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import * as supplierApi from '@/lib/supplier/api'
+import * as portfolioApi from '@/lib/supplier/portfolio-api'
 import * as verificationApi from '@/lib/supplier/verification-api'
 import { businessStatusLabel, nextSteps } from '@/lib/supplier/status'
 import { createBusiness, createEntitlements } from '../fixtures/business'
@@ -20,7 +21,7 @@ vi.mock('@/lib/supplier/stats-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supplier/stats-api')>()), getSupplierStats: vi.fn(async () => { throw new Error('not needed here') }),
 }))
 vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()), getPortfolio: vi.fn(async () => []),
+  ...(await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()), getPortfolio: vi.fn(async () => []), uploadPortfolioImage: vi.fn(), deletePortfolioItem: vi.fn(async () => {}),
 }))
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/taxonomy/public')>()), listEventTypes: vi.fn(async () => []),
@@ -40,6 +41,7 @@ beforeEach(() => {
   api.getEntitlements.mockResolvedValue(createEntitlements(3, 1))
   api.getInquiries.mockResolvedValue(page(2))
   api.getLeads.mockResolvedValue(page(0))
+  vi.mocked(portfolioApi.getPortfolio).mockResolvedValue([])
 })
 
 describe('supplier next steps', () => {
@@ -156,8 +158,11 @@ describe('go live card', () => {
     expect(screen.queryByRole('heading', { name: 'Profile checklist' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Get the Verified badge' })).not.toBeInTheDocument()
     await user.click(within(card).getByRole('button', { name: 'Review' }))
-    expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
-    await user.click(within(card).getByRole('button', { name: 'Add your Facebook link' }))
+    // Not a dead button: it leads to what is left.
+    expect(within(card).getByText('3 steps left.')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Submit for review' })).not.toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Go to category' })).toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: 'Add contact' }))
     expect(within(card).getByRole('group', { name: 'Step 3 of 5: Contact' })).toHaveFocus()
   })
 
@@ -186,7 +191,8 @@ describe('go live card', () => {
     expect(await within(card).findByText('Add your Facebook link, so customers can message you.')).toBeInTheDocument()
     await user.type(within(card).getByLabelText('Facebook link'), 'facebook.com/testpage')
     await user.click(within(card).getByRole('button', { name: 'Next' }))
-    expect(await within(card).findByRole('group', { name: 'Step 4 of 5: Photos' })).toBeInTheDocument()
+    // The photos are done already, so Next leads to the review.
+    expect(await within(card).findByRole('group', { name: 'Step 5 of 5: Review' })).toBeInTheDocument()
     expect(api.updateBusiness).toHaveBeenCalledWith('01jfake0000000000000000001', { base_location: null, facebook_url: 'https://facebook.com/testpage' })
   })
 
@@ -215,18 +221,70 @@ describe('go live card', () => {
     await user.click(within(card).getByRole('button', { name: 'Send a new link' }))
     expect(await within(card).findByRole('status')).toHaveTextContent('A new link is on its way.')
     await user.click(within(card).getByRole('button', { name: 'Photos' }))
-    expect(within(card).getByRole('link', { name: 'Add photos' })).toHaveAttribute('href', '/supplier/test-supplier/photos')
+    expect(await within(card).findByLabelText('Choose photos')).toBeInTheDocument()
   })
 
-  it('needs 3 photos before it can be submitted', async () => {
-    api.getBusiness.mockResolvedValue(createBusiness({ ...ready, completeness: { score: 80, missing: [{ key: 'photos', label: 'Add at least 3 photos to your portfolio' }] } }))
-    const user = userEvent.setup()
-    renderRoute('/supplier/test-supplier/dashboard')
-    const card = await screen.findByRole('region', { name: 'Go live' })
-    expect(within(card).getByRole('group', { name: 'Step 4 of 5: Photos' })).toBeInTheDocument()
-    await user.click(within(card).getByRole('button', { name: 'Next' }))
-    expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
+  const needsPhotos = { ...ready, completeness: { score: 80, missing: [{ key: 'photos', label: 'Add at least 3 photos to your portfolio' }] } }
+  const photo = (id: number, processing_status: 'pending' | 'ready' = 'ready'): portfolioApi.PortfolioItem => ({
+    id: `01jphoto000000000000000000${id}`, type: 'image', video: null, album: null, caption: null, alt_text: null, visibility: 'visible', moderation_status: 'approved',
+    sort_order: id, processing_status, size_bytes: 1, image: {}, created_at: null,
   })
+  const file = (name: string) => new File(['x'], name, { type: 'image/jpeg' })
+
+  it('uploads photos inside the step, stays on it, and moves on only with 3', async () => {
+    URL.createObjectURL = vi.fn((blob: Blob | MediaSource) => `blob:${(blob as File).name}`)
+    URL.revokeObjectURL = vi.fn()
+    api.getBusiness.mockResolvedValue(createBusiness(needsPhotos))
+    const saved: portfolioApi.PortfolioItem[] = []
+    vi.mocked(portfolioApi.getPortfolio).mockImplementation(async () => [...saved])
+    vi.mocked(portfolioApi.uploadPortfolioImage).mockImplementation(async () => {
+      saved.push(photo(saved.length + 1))
+      if (saved.length === 3) api.getBusiness.mockResolvedValue(createBusiness(ready))
+      return saved.at(-1)!
+    })
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier')
+    const card = await screen.findByRole('region', { name: 'Go live' })
+    const input = await within(card).findByLabelText('Choose photos')
+    // One place to add photos on the page.
+    expect(screen.queryByText('Upload your first photos')).not.toBeInTheDocument()
+    await user.click(within(card).getByRole('button', { name: 'Next' }))
+    expect(within(card).getByText('Add 3 more photos to go on.')).toBeInTheDocument()
+
+    // Nothing is sent before the supplier confirms the consent; ticking it starts the upload.
+    await user.upload(input, file('one.jpg'))
+    expect(within(card).getByText('Tick the box above to upload your photos.')).toBeInTheDocument()
+    expect(portfolioApi.uploadPortfolioImage).not.toHaveBeenCalled()
+    await user.click(within(card).getByRole('checkbox', { name: /I own or have permission/ }))
+    expect(await within(card).findByText('1 of 3 photos added')).toBeInTheDocument()
+
+    await user.upload(input, [file('two.jpg'), file('three.jpg')])
+    expect(await within(card).findByText('3 photos added. You can go on, or add more.')).toBeInTheDocument()
+    expect(vi.mocked(portfolioApi.uploadPortfolioImage).mock.calls.map((call) => call[4])).toEqual([true, true, true])
+    // The step got done, and the form did not jump.
+    expect(await within(card).findByRole('button', { name: 'Photos, done' })).toBeInTheDocument()
+    expect(within(card).getByRole('group', { name: 'Step 4 of 5: Photos' })).toBeInTheDocument()
+
+    await user.click(within(card).getByRole('button', { name: 'Next' }))
+    expect(within(card).getByRole('heading', { name: 'Ready to submit' })).toBeInTheDocument()
+    expect(within(card).getByText('3 photos')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeEnabled()
+  })
+
+  it('says that photos are being prepared, and lets the supplier submit when they are', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness(needsPhotos))
+    vi.mocked(portfolioApi.getPortfolio).mockResolvedValue([photo(1, 'pending'), photo(2, 'pending'), photo(3, 'pending')])
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier')
+    const card = await screen.findByRole('region', { name: 'Go live' })
+    await within(card).findByLabelText('Choose photos')
+    await user.click(within(card).getByRole('button', { name: 'Next' }))
+    expect(within(card).getByText('Your photos are being prepared. This takes a moment.')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeDisabled()
+    api.getBusiness.mockResolvedValue(createBusiness(ready))
+    vi.mocked(portfolioApi.getPortfolio).mockResolvedValue([photo(1), photo(2), photo(3)])
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Submit for review' })).toBeEnabled(), { timeout: 5000 })
+  }, 10_000)
 
   it.each(['draft', 'pending_review', 'rejected'])('shows only the tabs a %s business needs, and the open one', async (status) => {
     api.getBusiness.mockResolvedValue(createBusiness({ ...ready, status }))

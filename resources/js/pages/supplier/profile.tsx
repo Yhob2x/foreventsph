@@ -290,17 +290,18 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         <section className="pt-6">
             {/* Publishing lives with the work, not only in Verification (audit 2026-12-24 §2). */}
             <div className="mb-6 empty:hidden"><PublishCard business={data} /></div>
+            {/* While going live, photos are added in the card above; an empty second upload box only confuses. */}
             <h2 className="sr-only">Your portfolio</h2>
             {portfolio.isPending ? (
               <SkeletonPhotos label="Loading your photos…" />
             ) : !portfolio.data ? (
               <FormAlert error={toApiError(portfolio.error)} onRetry={() => void portfolio.refetch()} />
-            ) : items.length === 0 ? (
+            ) : items.length === 0 ? !goingLive && (
               <div className="flex flex-col items-center rounded-lg border border-dashed border-border bg-muted/50 px-6 py-20 text-center">
                 <UploadIcon aria-hidden="true" className="size-12 text-brand" />
                 <h3 className="mt-4 text-xl font-semibold">Upload your first photos</h3>
                 <p className="mt-2 max-w-md text-muted-foreground">Show your best event work. Customers choose suppliers by their photos.</p>
-                {!locked && <Button size="lg" variant={goingLive ? 'outline' : 'default'} className="mt-6" onClick={() => router.visit(`/supplier/${data.slug}/photos`)}>Add photos</Button>}
+                {!locked && <Button size="lg" className="mt-6" onClick={() => router.visit(`/supplier/${data.slug}/photos`)}>Add photos</Button>}
               </div>
             ) : (
               <>

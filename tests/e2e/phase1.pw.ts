@@ -720,16 +720,24 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
   await expect(page.getByRole('navigation', { name: 'Your profile' }).getByRole('link')).toHaveText(['Work', 'Services', 'Verification'])
   await expect(page.getByRole('heading', { name: 'Profile checklist' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Get the Verified badge' })).toHaveCount(0)
+  // Photos are uploaded in the form, which stays open on the same step.
+  await golive.getByRole('button', { name: 'Photos' }).click()
+  await expect(golive.getByText('2 of 3 photos added')).toBeVisible()
+  await golive.getByRole('checkbox', { name: /I own or have permission/ }).check()
+  await golive.getByLabel('Choose photos').setInputFiles('public/share-default.png')
+  await expect(golive.getByText('3 photos added. You can go on, or add more.')).toBeVisible()
+  await expect(golive.getByRole('group', { name: /: Photos$/ })).toBeVisible()
+  await expect(golive.getByRole('button', { name: /^Photos.*done$/ })).toBeVisible()
   await page.goto(`${base}/dashboard`)
   await golive.getByRole('button', { name: 'Review' }).click()
-  await expect(golive.getByRole('link', { name: 'Add a service or package with your price' })).toBeVisible()
+  await expect(golive.getByRole('list', { name: 'Your details' }).getByRole('listitem')).toHaveCount(4)
   await expect(page.getByRole('heading', { name: "What's next" })).toHaveCount(0)
 
   // The last step names what is missing and opens the right step.
   await page.goto(`${base}/verification`)
   await page.getByRole('button', { name: 'Review' }).click()
-  await expect(page.getByRole('button', { name: 'Submit for review' })).toBeDisabled()
-  await page.getByRole('button', { name: 'Add your Facebook link' }).click()
+  await expect(page.getByRole('button', { name: 'Submit for review' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Add contact' }).click()
   await expect(page.getByRole('group', { name: /: Contact$/ }).getByLabel('Facebook link')).toBeVisible()
 
   // A link to a section still opens the edit dialog there.

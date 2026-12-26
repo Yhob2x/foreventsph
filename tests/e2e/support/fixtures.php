@@ -142,7 +142,7 @@ foreach (['desktop', 'phone'] as $project) {
     $users["leaver-{$project}"] = $user("leaver-{$project}@example.test", 'Test Leaver', 'customer');
     // A supplier straight after sign-up: a named business and 3 photos, because uploads are not part of the browser tests (E2E-13).
     $newcomer = Supplier::factory()->create(['slug' => "newcomer-{$project}", 'name' => $project === 'desktop' ? 'Sample Kitchen' : 'Sample Pavilion', 'tagline' => null, 'description' => null, 'base_location_id' => null]);
-    foreach (range(0, 2) as $n) {
+    foreach (range(0, 1) as $n) { // the third is uploaded in the Go live form (E2E-13)
         $photo($newcomer, $n);
     }
     $users["newcomer-{$project}"] = $user("newcomer-{$project}@example.test", "Test Newcomer {$project}", 'supplier');

@@ -1,13 +1,14 @@
 import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDownIcon, ArrowUpIcon, DragIcon, PlayIcon, UploadIcon } from 'dafyn'
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
+import { ArrowDownIcon, ArrowUpIcon, DragIcon, PlayIcon } from 'dafyn'
+import { useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FadeImage } from '@/components/public/fade-image'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { CollaborationsSection } from '@/components/supplier/collaborations-section'
 import { PortfolioAlbums, selectClass } from '@/components/supplier/portfolio-albums'
 import { PhotoOrder } from '@/components/supplier/photo-order'
+import { formatBytes, PAUSED_TEXT, PhotoDrop, RightsCheckbox, UploadTile } from '@/components/supplier/photo-upload'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { SectionCard } from '@/components/supplier/section-card'
 import { VideoLinkDialog } from '@/components/supplier/video-link-dialog'
@@ -18,50 +19,27 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness } from '@/hooks/use-business'
+import { usePhotoUploads, type Upload } from '@/hooks/use-photo-uploads'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
-import { businessKey, entitlementsKey, getEntitlements } from '@/lib/supplier/api'
+import { entitlementsKey, getEntitlements } from '@/lib/supplier/api'
 import { billingKey, fetchBilling, plansOpen } from '@/lib/supplier/billing'
 import {
   albumsKey, deletePortfolioItem, getAlbums, getPortfolio, isPublicPhoto, itemName, pollWhileProcessing, portfolioKey, reorderPortfolio, updatePortfolioItem,
-  uploadPortfolioImage, type PortfolioItem, type PortfolioItemChanges,
+  type PortfolioItem, type PortfolioItemChanges,
 } from '@/lib/supplier/portfolio-api'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
-import { canUploadImage, IMAGE_ACCEPT, imagesNotAdded, isHeicFile, prepareImage } from '@/lib/supplier/prepare-image'
 import { toast } from '@/lib/toast'
-import { cn } from '@/lib/utils'
 
-const formatBytes = (bytes: number) => bytes < 1024 * 1024
-  ? `${(bytes / 1024).toFixed(0)} KB`
-  : `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 const control = 'h-11 min-w-11'
-
-/** `preview` is a temporary browser link to the chosen file; null when the browser cannot show it (HEIC). */
-type Upload = { file: File; preview: string | null; status: 'waiting' | 'uploading' | 'done' | 'failed'; /** Percent sent to the server. */ progress?: number; error?: string }
-/** The server takes 10 uploads a minute. */
-const LIMIT_WAIT = 60_000
-const STATUS_TEXT: Record<Upload['status'], string> = { waiting: 'Waiting', uploading: 'Uploading…', done: 'Uploaded', failed: 'Failed' }
 
 export function SupplierPortfolioPage() {
   const { active } = useActiveBusiness()
   const decisions = useBusiness(active?.id).data?.decisions ?? []
   const queryClient = useQueryClient()
-  // Several files upload one after another; the server still takes one request per file.
-  const [uploads, setUploads] = useState<Upload[]>([])
-  const [uploading, setUploading] = useState(false)
-  /** Waiting for the server's upload limit; `uploading` stays true. */
-  const [paused, setPaused] = useState(false)
-  const left = useRef(false)
-  useEffect(() => {
-    left.current = false
-    return () => { left.current = true }
-  }, [])
-  const [dragging, setDragging] = useState(false)
   const [caption, setCaption] = useState('')
   const [altText, setAltText] = useState('')
-  const [uploaded, setUploaded] = useState(0)
   const [rightsAttested, setRightsAttested] = useState(false)
-  const [localError, setLocalError] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ id: string; caption: string; alt: string } | null>(null)
   const [deleting, setDeleting] = useState<PortfolioItem | null>(null)
   const [videoOpen, setVideoOpen] = useState(false)
@@ -90,18 +68,10 @@ export function SupplierPortfolioPage() {
   const catalog = entitlementQuery.data?.limits.catalog_photos
   // "See plans" only when paid plans can be bought, as on the dashboard (UpgradeBand).
   const billingQuery = useQuery({ queryKey: billingKey(active?.id ?? ''), queryFn: () => fetchBilling(active!.id), enabled: !!active?.id && full })
-  // A failed photo stays in the batch, so uploading again retries it.
-  const waiting = uploads.filter((upload) => upload.status === 'waiting' || upload.status === 'failed')
+  const { uploads, uploading, paused, uploaded, error: localError, refresh, add, upload, remove: dropUpload, waiting } = usePhotoUploads(active?.id ?? '', { max, used })
   const edited = editing && items.find((item) => item.id === editing.id)
   const detailsDirty = !!edited && (editing.caption !== (edited.caption ?? '') || editing.alt !== (edited.alt_text ?? ''))
   useLeaveWarning(uploading || waiting.length > 0 || detailsDirty)
-  // Changes wait for the fresh list, so the next move starts from the real order. A refused change reloads it too:
-  // the photo may be gone in another window.
-  const refresh = async () => {
-    if (!active?.id) return
-    // The business too: deleting a removed photo ends the decision about it. Its key covers the plan limits.
-    await Promise.all([portfolioKey(active.id), businessKey(active.id), albumsKey(active.id)].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
-  }
   const update = useMutation({
     mutationFn: ({ item, changes }: { item: PortfolioItem; changes: PortfolioItemChanges }) =>
       updatePortfolioItem(active!.id, item.id, changes),
@@ -132,78 +102,11 @@ export function SupplierPortfolioPage() {
   // Per-card busy state: only the card being changed waits.
   const updating = (item: PortfolioItem) => update.isPending && update.variables?.item.id === item.id
 
-  function chooseFiles(event: ChangeEvent<HTMLInputElement>) {
-    const chosen = [...(event.target.files ?? [])]
-    event.target.value = ''
-    addFiles(chosen)
-  }
-
-  // Always handled here: a file the page does not take would open in the browser and leave the page.
-  function dropFiles(event: DragEvent) {
-    event.preventDefault()
-    setDragging(false)
-    if (!uploading && event.dataTransfer.files.length > 0) addFiles([...event.dataTransfer.files])
-  }
-
-  function addFiles(chosen: File[]) {
-    const refused = chosen.filter((file) => !canUploadImage(file))
-    setLocalError(refused.length ? imagesNotAdded(refused) : null)
-    const fresh = chosen.filter((file) => !refused.includes(file)).map((file): Upload => ({ file, preview: isHeicFile(file) ? null : URL.createObjectURL(file), status: 'waiting' }))
-    setUploaded(0)
-    setUploads((all) => [...all.filter((upload) => upload.status !== 'done'), ...fresh])
-  }
-
   async function uploadBatch(batch: Upload[]) {
-    if (batch.length === 0) { setLocalError('Choose an image to upload.'); return }
-    if (!rightsAttested) { setLocalError('Confirm that you own or may use this work and have consent from the people shown to publish it.'); return }
-    if (typeof max === 'number' && used + batch.length > max) {
-      setLocalError(`Your plan allows ${max} photos. You can add ${Math.max(0, max - used)} more.`)
-      return
-    }
-    setLocalError(null)
-    setUploaded(0)
-    setUploading(true)
-    const change = (file: File, changes: Partial<Upload>) => setUploads((all) => all.map((entry) => (entry.file === file ? { ...entry, ...changes } : entry)))
-    let done = 0
-    let waited = false
-    const rest = [...batch]
-    // Who leaves the page gives up the rest: nothing may appear in the portfolio unseen.
-    while (rest.length > 0 && !left.current) {
-      const { file } = rest[0]
-      change(file, { status: 'uploading', progress: 0, error: undefined })
-      try {
-        await uploadPortfolioImage(active!.id, await prepareImage(file), caption.trim(), altText.trim(), rightsAttested, (progress) => change(file, { progress }))
-        change(file, { status: 'done' })
-        done += 1
-        waited = false
-      } catch (error) {
-        if (toApiError(error).status === 429) {
-          change(file, { status: 'waiting' })
-          // Still refused after the wait, for example by uploads in another window: keep the rest ready.
-          if (waited) {
-            setLocalError('You can upload 10 photos a minute. Wait a minute, then upload the rest.')
-            break
-          }
-          waited = true
-          setPaused(true)
-          await new Promise((resolve) => setTimeout(resolve, LIMIT_WAIT))
-          setPaused(false)
-          continue
-        }
-        change(file, { status: 'failed', error: withFieldMessage(error).message })
-      }
-      rest.shift()
-    }
-    setUploading(false)
-    setUploaded(done)
-    if (done === waiting.length) {
-      // They are in "Your photos" now; a second copy here would only push that list down.
-      setUploads([])
-      setCaption('')
-      setAltText('')
-      setRightsAttested(false)
-    }
-    void refresh()
+    if (await upload(batch, { rights: rightsAttested, caption, altText }) !== waiting.length || waiting.length === 0) return
+    setCaption('')
+    setAltText('')
+    setRightsAttested(false)
   }
 
   function saveDetails(event: FormEvent<HTMLFormElement>, item: PortfolioItem) {
@@ -249,44 +152,11 @@ export function SupplierPortfolioPage() {
         <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void uploadBatch(waiting) }}>
           <div className="grid gap-1.5">
             <Label htmlFor="portfolio-image">Image files</Label>
-            {/* The real file input lies invisibly over the whole area, so tap, keyboard and screen readers work as usual. */}
-            <div
-              onDragOver={(event) => { event.preventDefault(); if (!uploading) setDragging(true) }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={dropFiles}
-              className={cn('relative grid min-h-36 place-content-center justify-items-center gap-2 rounded-lg border-2 border-dashed border-input p-4 text-center text-sm transition-colors has-focus-visible:border-ring has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
-                dragging ? 'border-primary bg-brand-subtle' : uploading ? 'opacity-50' : 'hover:bg-muted/50')}
-            >
-              <UploadIcon aria-hidden="true" className="size-6 text-muted-foreground" />
-              <p aria-hidden="true"><span className="font-semibold text-brand-strong">Choose photos</span> or drag them here</p>
-              <input id="portfolio-image" type="file" title="" multiple accept={IMAGE_ACCEPT} onChange={chooseFiles} disabled={uploading} className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:pointer-events-none" />
-            </div>
+            <PhotoDrop id="portfolio-image" disabled={uploading} onFiles={add} />
             {uploads.length > 0 && (
               <ul aria-label="Selected photos" aria-live="polite" className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3 lg:grid-cols-4">
-                {uploads.map((upload, index) => (
-                  <li key={upload.preview ?? `${upload.file.name}-${index}`} className="grid content-start gap-1">
-                    <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded bg-muted text-muted-foreground">
-                      {upload.preview
-                        ? <img src={upload.preview} alt={`Preview of ${upload.file.name}`} onLoad={(event) => URL.revokeObjectURL(event.currentTarget.src)} className="size-full object-cover" />
-                        : 'Preview after upload'}
-                    </div>
-                    <span className="min-w-0 truncate">{upload.file.name} · {formatBytes(upload.file.size)}</span>
-                    <span className={upload.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}>
-                      {STATUS_TEXT[upload.status]}{upload.error ? `: ${upload.error}` : ''}
-                    </span>
-                    {upload.status === 'uploading' && (
-                      <span aria-hidden="true" className="flex items-center gap-2 tabular-nums">
-                        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${upload.progress ?? 0}%` }} /></span>
-                        {upload.progress ?? 0}%
-                      </span>
-                    )}
-                    {!uploading && upload.status === 'failed' && (
-                      <Button type="button" variant="outline" className="h-11 px-3 md:h-8" aria-label={`Try ${upload.file.name} again`} onClick={() => void uploadBatch([upload])}>Try again</Button>
-                    )}
-                    {!uploading && upload.status !== 'done' && (
-                      <Button type="button" variant="ghost" className="h-11 px-3 md:h-8" aria-label={`Do not upload ${upload.file.name}`} onClick={() => setUploads((all) => all.filter((entry) => entry !== upload))}>Remove</Button>
-                    )}
-                  </li>
+                {uploads.map((entry, index) => (
+                  <UploadTile key={entry.preview ?? `${entry.file.name}-${index}`} upload={entry} busy={uploading} onRetry={() => void uploadBatch([entry])} onRemove={() => dropUpload(entry)} />
                 ))}
               </ul>
             )}
@@ -300,12 +170,9 @@ export function SupplierPortfolioPage() {
             <Input id="portfolio-alt" maxLength={300} value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="e.g. Long table with white flowers and candles" />
             <p className="text-xs text-muted-foreground">The description helps blind customers and search. Caption and description apply to every photo in this batch. Edit each photo below afterwards.</p>
           </div>
-          <label className="flex min-h-11 items-start gap-3 text-sm">
-            <input type="checkbox" checked={rightsAttested} onChange={(event) => setRightsAttested(event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
-            <span>I own or have permission to use these images, and I have consent from the people shown (for example, clients in before-and-after photos and identifiable guests) to publish them.</span>
-          </label>
+          <RightsCheckbox checked={rightsAttested} onChange={setRightsAttested} />
           <p role="status" className="text-sm empty:hidden">
-            {paused && 'You can upload 10 photos a minute. The rest continue by themselves in a minute. Keep this page open.'}
+            {paused && PAUSED_TEXT}
             {uploaded > 0 && <>{uploaded === 1 ? '1 photo uploaded.' : `${uploaded} photos uploaded.`} <a href="#portfolio-gallery-heading" className="text-brand-strong underline">See your photos</a></>}
           </p>
           {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}

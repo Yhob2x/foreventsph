@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - Go live: photos inside the form, and a clear last step (WP-9.9)
+
+- **Owner feedback:** the form was complicated, and adding photos closed it. Photos are now uploaded in the Photos step. The upload starts as soon as the photos are chosen and the consent box is ticked, and the form stays on the step until the supplier presses Next. Next needs 3 photos.
+- **Review** lists every step with its answer and a Change or Add button. While something is missing, the main button leads there instead of a dead Submit button. Optional extras are folded away and can wait until after submitting.
+- Next passes over finished steps, so a change from Review leads straight back to it.
+- The second "Upload your first photos" box is gone while the form is shown.
+- Manage photos and the form share one upload (`use-photo-uploads.ts`, `photo-upload.tsx`). No migration. Run `npm run build`.
+
 ## 2026-12-27 - The GitHub repository is public (ADR-0003, OD-17)
 
 - **Owner decision:** `github.com/Yhob2x/foreventsph` is public again and stays public. Anyone can read every pushed file and the full history, so the rule stays: no `.env` files, credentials, personal data or machine-specific paths in commits.
