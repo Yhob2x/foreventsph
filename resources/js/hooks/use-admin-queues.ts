@@ -23,7 +23,7 @@ export function useAdminQueues(): Record<string, number | undefined> {
   const reviews = useQuery({ queryKey: [...reviewRequestsKey, 1], queryFn: () => listReviewRequests(1), ...fresh })
   const requests = useQuery({ queryKey: [...adminEventRequestsKey, { status: 'submitted' }, 1], queryFn: () => listAdminEventRequests({ status: 'submitted' }, 1), ...fresh })
   const plans = useQuery({ queryKey: [...adminEventPlansKey, 'list', 'pending', 1], queryFn: () => listAdminEventPlans('pending', 1), ...fresh })
-  const support = useQuery({ queryKey: [...adminSupportKey, 'list', 'waiting', 1], queryFn: () => listSupport('waiting', 1), ...fresh })
+  const support = useQuery({ queryKey: [...adminSupportKey, 'list', {}, 1], queryFn: () => listSupport({}, 1), ...fresh })
   const payments = useQuery({
     queryKey: [...adminPaymentsKey, 'pending', '', 1], queryFn: () => listPayments('pending', '', 1), ...fresh,
     enabled: me?.permissions.includes('payments.manage') ?? false,

@@ -76,7 +76,7 @@ describe('Your account overview', () => {
   it('has one menu on every account page; suppliers do not see customer-only pages', async () => {
     const first = renderRoute('/account')
     const nav = await screen.findByRole('navigation', { name: 'Your account' })
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Overview', 'Plans', 'Event requests', 'Inquiries', 'Saved', 'Notifications'])
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Overview', 'Plans', 'Event requests', 'Inquiries', 'Saved', 'Notifications', 'Support'])
     expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
     first.unmount()
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['supplier'] }))

@@ -198,6 +198,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.15 | Help chat: common questions, a chat for customers, suppliers and visitors, admin Support page (no AI) | M19, M33 | Done in code and tests on `main`. Owner check `progress/HANDOFF.md` step 0z33 | WP-9.14, OD-16 for email delivery |
 | WP-9.16 | Reminder for suppliers to record whether they were hired, after the event date | M07, M19 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z34 | WP-1.10, WP-2.7 |
 | WP-9.17 | One package form for every category: examples, price basis, optional details, preview, and whole events only after every supplier answered | M10 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z35 | WP-1.5, WP-8.2 |
+| WP-9.18 | Customer support: tickets of customers and suppliers with files and replies, admin module with notes, priority, assignment and history | M19, M20, M33 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z36 | WP-9.15, OD-16 for email delivery |
 
 ---
 

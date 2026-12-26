@@ -21,7 +21,8 @@ class InAppNotice extends Notification
         'inquiry.received', 'inquiry.message', 'offer.message', 'lead.new', 'lead.contact_shared', 'proposal.accepted', // suppliers
         'supplier.published', 'supplier.rejected', 'verification.verified', 'verification.needs_info', 'verification.rejected',
         'proposal.received', 'proposal.backed_out', 'event_request.no_match', 'event_request.all_declined', // customers
-        'support.reply', // anyone with an account (WP-9.15)
+        'support.reply', 'support.update', // anyone with an account (WP-9.15, WP-9.18)
+        'support.new', 'support.message', 'support.reopened', // admins (WP-9.18)
     ];
 
     public function __construct(

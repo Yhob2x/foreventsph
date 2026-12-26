@@ -14,6 +14,8 @@ use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\SupplierProposal;
+use App\Models\SupportAttachment;
+use App\Models\SupportThread;
 use App\Models\User;
 use App\Services\Billing\FeaturedWeekService;
 use App\Services\Billing\SubscriptionService;
@@ -150,6 +152,9 @@ class EveryRouteOwnershipTest extends TestCase
         $this->postJson("{$base}/leads/{$lead->ulid}/proposal/send")->assertOk();
         $this->ids['proposals'] = SupplierProposal::query()->sole()->ulid;
         $this->ids['id'] = $this->customer->notifications()->firstOrFail()->id;
+        $this->actingAs($this->customer)->post('/api/v1/me/support-tickets', $this->body('support-tickets.store') + ['files' => [UploadedFile::fake()->image('a.png')]], ['Accept' => 'application/json'])->assertCreated();
+        $this->ids['ticket'] = SupportThread::query()->sole()->ulid;
+        $this->ids['attachment'] = SupportAttachment::query()->sole()->ulid;
     }
 
     private function fillPlan(): void
@@ -191,6 +196,7 @@ class EveryRouteOwnershipTest extends TestCase
             'publication.preview' => $share, 'publication.store' => $share, 'guests.store' => ['name' => 'Taken'], 'guests.update' => ['name' => 'Taken'],
             'guests.import' => ['file' => UploadedFile::fake()->createWithContent('guests.csv', "name\nAna")],
             'documents.store' => ['file' => UploadedFile::fake()->image('a.png'), 'category' => EventPlanDocumentCategory::cases()[0]->value], 'documents.update' => ['name' => 'Taken'],
+            'support-tickets.store' => ['category' => 'other', 'subject' => 'SECRET subject', 'body' => 'SECRET question'],
             'share-contact' => ['consent' => true, 'supplier' => 'their-studio'], 'proposals.accept' => ['consent' => true], 'messages.store' => ['body' => 'Hello'],
             'businesses.update' => ['description' => 'Taken over'], 'businesses.destroy' => ['confirm_name' => 'Their Studio'], 'decisions.review' => ['message' => 'Please look at this again.'],
             'businesses.categories' => ['categories' => ['photography']], 'service-areas' => ['service_areas' => ['kabankalan-city']], 'businesses.event-types' => ['event_types' => ['wedding']],

@@ -125,7 +125,7 @@ class EventPlanDocumentService
      * What the bytes are, not what the name says; both must agree. Word and Excel files are zip files, so those are
      * told apart by the parts inside them, and files with macros are refused.
      */
-    private static function typeOf(UploadedFile $file): string
+    public static function typeOf(UploadedFile $file, string $field = 'file'): string
     {
         $named = strtolower($file->getClientOriginalExtension());
         $named = $named === 'jpeg' ? 'jpg' : $named;
@@ -138,14 +138,14 @@ class EventPlanDocumentService
             }
         }
         if ($found === false || $found !== $named) {
-            throw ValidationException::withMessages(['file' => 'Choose a PDF, a JPG, PNG or WebP picture, or a Word (.docx) or Excel (.xlsx) file.']);
+            throw ValidationException::withMessages([$field => 'Choose a PDF, a JPG, PNG or WebP picture, or a Word (.docx) or Excel (.xlsx) file.']);
         }
 
         return $found;
     }
 
     /** Without the characters that no file name may have, or that hide what a name really is. */
-    private static function cleanName(string $name): string
+    public static function cleanName(string $name): string
     {
         $clean = trim(preg_replace(['/[\/\\\\:*?"<>|%]+/u', '/[\p{C}]+/u', '/\s+/u'], [' ', '', ' '], mb_scrub($name)), " .\t");
 

@@ -1088,23 +1088,41 @@ A package that covers a whole event, and the plan a customer runs with its organ
 - `GET /me/event-plans?clients=1`: only events the caller's business runs for clients, the next event first. `meta.clients` counts them. Each plan has `organizer_name` and `next_task`.
 - Audit: `event_plan.organizer_added`. Tests: `FullPackagesApiTest`.
 
-### 5.28 Help chat — implemented (WP-9.15)
+### 5.28 Support tickets and the visitors' help chat — implemented (WP-9.15, WP-9.18)
 
-One chat per account, or per browser for a visitor. `GET /help` and `POST /help/messages` take no id: the caller is known by the session, else by the encrypted cookie `help_chat` (random token, 7 days after the last message; only its hash is stored).
+Accounts have tickets; a visitor has one help chat per browser. Both are rows of `support_threads` and share one admin inbox.
+
+**The person's own tickets** (signed in; a ticket of someone else is `404`)
 
 | Method | Path | Body / query | Success | Errors |
 |---|---|---|---|---|
-| GET | `/help` | — | `200 { data: { started, messages: [SupportMessage] } }`, oldest first, the newest 100. Marks answers read | — |
-| POST | `/help/messages` | `body` (max 2,000), `email` (required for a visitor's first message, else ignored) | `201 { data: SupportMessage }`; the chat becomes `waiting` | `422`, `429` (30 tries an hour per account or address) |
-| GET | `/admin/support` | `status?` (`waiting` default, `answered`, `closed`), `q?` (name or email), `page?` | `200 { data: [{ id, status, name (null without an account), email, businesses: [{ id, name }], last_message }], meta }`; waiting ones oldest first | `401`, `403` |
-| GET | `/admin/support/{thread}/messages` | — | `200 { data: [SupportMessage] }` | `404` |
-| POST | `/admin/support/{thread}/messages` | `body` | `201 { data: SupportMessage }`; the chat becomes `answered`; audited `support.replied` | `422` |
-| POST | `/admin/support/{thread}/close` | `seen` (id of the newest message on screen) | `204`; audited `support.closed` | `409 SUPPORT_NEW_MESSAGE` |
+| GET | `/me/support-tickets` | `page?` | `200 { data: [Ticket], meta }`, latest message first | `401` |
+| POST | `/me/support-tickets` | `category`, `subject` (3 to 150), `body` (max 2,000), `files[]?` (max 3) | `201 { data: Ticket }` | `422`, `429` (20 tickets an hour) |
+| GET | `/me/support-tickets/{ticket}` | `before?` (message id) | `200 { data: Ticket + { messages, has_earlier } }`, the newest 50, or the 50 before `before`. Marks answers read | `404` |
+| POST | `/me/support-tickets/{ticket}/messages` | `body`, `files[]?`, `reopen?` | `201 { data: SupportMessage }` | `404`, `409 SUPPORT_RESOLVED` (send `reopen`), `409 SUPPORT_CLOSED`, `422`, `429` (30 messages an hour) |
+| GET | `/me/support-tickets/{ticket}/attachments/{attachment}` | — | the file, as a download | `404`, also for a file of an internal note |
 
-- `SupportMessage`: `{ id, from: person|admin, body, created_at }`. Never names the admin.
-- Admin routes need `users.manage`. An answer sends `support.reply` (notice and email, one until the person opens the chat, without the text); a visitor gets the answer text by email (`SupportReplyMail`).
-- Retention: `retention:purge` deletes chats 12 months after the last message; `account:purge-deleted` deletes the account's chat. Export key: `help_messages`.
-- Tests: `tests/Feature/Api/HelpChatApiTest.php`.
+**Visitors.** `GET /help` and `POST /help/messages` take no id: the browser is known by the encrypted cookie `help_chat` (random token, 7 days after the last message; only its hash is stored). `POST` takes `body` and, for the first message, `email`. Signed in, `GET` answers `started: false` and `POST` `409 SUPPORT_USE_TICKET`.
+
+**Admins** (permission `support.manage`, else `403`)
+
+| Method | Path | Body / query | Success | Errors |
+|---|---|---|---|---|
+| GET | `/admin/support` | `status?` (`needs_answer` default, `unassigned`, `all` or one status), `category?`, `priority?`, `from?`, `to?` (created, Manila days), `q?` (number, subject, name, email), `sort?` (`number`, `subject`, `priority`, `status`, `created`, `updated`), `direction?`, `page?` | `200 { data: [AdminTicket], meta }`, 20 a page | `422` |
+| GET | `/admin/support/stats` | — | `200 { data: { total, by_status, unassigned, average_first_response_seconds, average_resolution_seconds } }`; an average is null while there is nothing to count | — |
+| GET | `/admin/support/{thread}` | `before?` | `200 { data: AdminTicket + person, messages with sender and is_internal_note, next_statuses, assignees, history }`. Marks questions read; a `new` ticket becomes `open` | `404` |
+| PATCH | `/admin/support/{thread}` | one of `status` (with `seen`, the newest message on screen that is not a note), `priority`, `assigned_admin` (admin id or null) | `204` | `409 SUPPORT_STATUS`, `409 SUPPORT_NEW_MESSAGE`, `422` |
+| POST | `/admin/support/{thread}/messages` | `body`, `files[]?` (not to a visitor), `status?` (`waiting_for_customer` default, `in_progress`) | `201 { data: message }` | `409` on a resolved or closed ticket, `422` |
+| POST | `/admin/support/{thread}/notes` | `body`, `files[]?` | `201 { data: message }`; only admins ever get it | `422` |
+| GET | `/admin/support/{thread}/attachments/{attachment}` | — | the file, as a download; audited | `404` |
+
+- `Ticket`: `{ id, number, category, subject, status, unread, created_at, last_message_at }`. `SupportMessage`: `{ id, from: person|admin, body, created_at, attachments: [{ id, file_name, size_bytes }] }`. Neither names the admin, the priority or who has the ticket.
+- Files: PDF, JPG, PNG, WebP, DOCX or XLSX, 10 MB each, checked by content, on the private disk under `support/{ticket}/`.
+- Status moves: `new`, `open`, `in_progress`, `waiting_for_customer`, `waiting_for_admin` to each other or to `resolved`; `resolved` to `closed` or `open`; `closed` to `open`. No one sets `new` or `waiting_for_admin` by hand.
+- Audited: `support.opened`, `support.status_changed`, `support.replied`, `support.note_added`, `support.priority_changed`, `support.assigned`, `support.file_downloaded`. The history on the ticket page reads these.
+- Notices: `support.reply`, `support.update`, `support.status` to the person; `support.new`, `support.message`, `support.reopened`, `support.assigned` to the admin who has the ticket, else to every support admin. Without the text of the message. A visitor gets the answer by email (`SupportReplyMail`).
+- Retention: `retention:purge` deletes tickets 12 months after the last message; `account:purge-deleted` deletes those of the account; both with files. Export key: `support_tickets`.
+- Tests: `SupportTicketsApiTest`, `HelpChatApiTest`, `SupportTicketMigrationTest`, `EveryRouteOwnershipTest`, `support-tickets.test.tsx`, `support-tickets.pw.ts`.
 
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 

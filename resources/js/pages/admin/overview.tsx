@@ -22,7 +22,7 @@ const QUEUES = [
   { to: '/admin/event-requests', title: 'Event requests', text: 'Follow up with customers, by hand when nothing matched.' },
   { to: '/admin/event-plans', title: 'Event plans', text: 'Plans people share. Check new ones, and hide what should not be there.' },
   { to: '/admin/payments', title: 'Payments', text: 'Confirm or reject the plan payments suppliers sent.' },
-  { to: '/admin/support', title: 'Support', text: 'Answer the questions people sent through Help.' },
+  { to: '/admin/support', title: 'Customer support', text: 'Answer support tickets from customers and suppliers, and questions from visitors.' },
 ]
 const SECTIONS = [
   { to: '/admin/best-of', title: 'Best of foreventsPh', text: 'The photos picked for the Home page.' },

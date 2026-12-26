@@ -74,7 +74,7 @@ class PurgeOldPersonalData extends Command
             'inquiries' => [$this->dueInquiries(), $this->eraseInquiry(...)],
             'event_requests' => [$this->dueEventRequests(), $this->eraseEventRequest(...)],
             'quotations' => [SupplierQuotation::query()->where('updated_at', '<=', now()->subMonthsNoOverflow(self::QUOTATION_MONTHS)), fn (SupplierQuotation $quotation): bool => (bool) $quotation->delete()],
-            'help_chats' => [SupportThread::query()->where('last_message_at', '<=', now()->subMonthsNoOverflow(self::HELP_MONTHS)), fn (SupportThread $thread): bool => (bool) $thread->delete()],
+            'help_chats' => [SupportThread::query()->where('last_message_at', '<=', now()->subMonthsNoOverflow(self::HELP_MONTHS)), fn (SupportThread $thread): bool => EventPlanDocumentService::erase($thread->folder()) && $thread->delete()],
             'deleted_businesses' => [$this->dueSuppliers(), $this->eraseSupplier(...)],
             'deleted_event_plans' => [$this->dueEventPlans(), fn (EventPlan $plan): bool => EventPlanDocumentService::erase(EventPlanDocumentService::folder($plan)) && $plan->forceDelete()], // files first: tried again when that fails
             'unused_plan_invites' => [EventPlanMember::query()->whereNull('user_id')->where('expires_at', '<=', now()->subDays(self::DELETED_PLAN_DAYS)), fn (EventPlanMember $invite): bool => (bool) $invite->delete()],

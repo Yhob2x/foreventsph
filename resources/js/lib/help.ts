@@ -7,6 +7,7 @@ export const supportMessageSchema = z.object({
   from: z.enum(['person', 'admin']),
   body: z.string(),
   created_at: z.string().nullable(),
+  attachments: z.array(z.object({ id: z.string(), file_name: z.string(), size_bytes: z.number() })),
 })
 const chatSchema = z.object({ data: z.object({ started: z.boolean(), messages: z.array(supportMessageSchema) }) })
 
@@ -14,7 +15,7 @@ export type SupportMessage = z.infer<typeof supportMessageSchema>
 
 export const helpKey = ['help'] as const
 
-/** The caller's own help chat. Reading marks the answers read. */
+/** A visitor's own help chat (signed-in people have tickets: lib/support). Reading marks the answers read. */
 export async function getHelpChat() {
   try {
     return chatSchema.parse((await api.get('/help')).data).data

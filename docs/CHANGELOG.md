@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - Customer support: tickets with replies both ways (WP-9.18)
+
+- **Owner request:** a support center for customers and suppliers, and a support module for admins. Run `php artisan migrate` (back up the database first) and `npm run build`.
+- **One system, not two.** The help chat of WP-9.15 already had an inbox, so its tables became tickets. Existing chats of accounts get a number and appear under Support. Visitors without an account keep the chat in Help; admins answer both in one list.
+- **Customers and suppliers:** Account, **Support**: open a ticket with a topic, subject, description and up to 3 files, follow its status, read answers and reply. A resolved ticket opens again with a message. A closed one takes no more messages.
+- **Admins:** **Customer support** has the numbers, search, filters and sorting. A ticket page has the conversation, reply, internal notes, status, priority, who has it, the person's account and businesses, and the history. Resolving is refused when a message came in that the admin has not seen.
+- **Statuses:** new, open, in progress, waiting for customer, waiting for admin, resolved, closed. Opening a new ticket makes it open; an answer makes it wait for the customer; the customer's reply makes it wait for an admin.
+- **Private:** internal notes never leave the admin side: not in the API, pages, notices, export or file downloads. Files are kept outside the public folder under random names, checked by content, and downloaded only by the ticket's owner or an admin. Customers do not see which admin answered, the priority or the history.
+- **New permission `support.manage`** for admin and super admin, given by the migration. The inbox no longer uses `users.manage`.
+- Notices use the existing bell, which admins now have too. One unread notice per ticket and kind. Email goes to the log until a mail provider is chosen (OD-16).
+- Erasing an account and the 12-month cleanup delete tickets with their files. The data export lists them under `support_tickets`.
+
 ## 2026-12-27 - Plainer words and fewer repeats for first-time users (WP-9.12, WP-1.10)
 
 - **Owner request:** an audit of every role as a first-time user, with fixes. No migration, no new endpoint. Run `npm run build`.

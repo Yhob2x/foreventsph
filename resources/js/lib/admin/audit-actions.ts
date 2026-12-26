@@ -189,6 +189,12 @@ export const AUDIT_ACTION_LABEL: Partial<Record<string, string>> = {
   'user.searched': 'Users searched by admin',
   'user.suspended': 'Account suspended',
   'user.viewed': 'Account opened by admin',
+  'support.assigned': 'Support ticket assigned',
   'support.closed': 'Help chat closed',
-  'support.replied': 'Help question answered',
+  'support.file_downloaded': 'File of a support ticket downloaded',
+  'support.note_added': 'Internal note added to a support ticket',
+  'support.opened': 'Support ticket sent',
+  'support.priority_changed': 'Priority of a support ticket changed',
+  'support.replied': 'Support ticket answered',
+  'support.status_changed': 'Status of a support ticket changed',
 }

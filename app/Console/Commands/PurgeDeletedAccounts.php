@@ -20,6 +20,7 @@ use App\Models\SupplierProposal;
 use App\Models\SupplierQuotation;
 use App\Models\SupportThread;
 use App\Models\User;
+use App\Services\EventPlans\EventPlanDocumentService;
 use App\Services\Moderation\ContentReportService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Console\Command;
@@ -88,7 +89,10 @@ class PurgeDeletedAccounts extends Command
                         // Decisions about the account go with it; a review the user asked for a business stays, without who asked.
                         ModerationAction::query()->where('user_id', $user->id)->delete();
                         ModerationAction::query()->where('appealed_by_user_id', $user->id)->update(['appealed_by_user_id' => null]);
-                        SupportThread::query()->where('user_id', $user->id)->delete();
+                        SupportThread::query()->where('user_id', $user->id)->get()->each(function (SupportThread $thread): void {
+                            EventPlanDocumentService::erase($thread->folder());
+                            $thread->delete();
+                        });
                         $user->notifications()->delete();
                         $user->syncRoles([]);
                         $user->forceFill([

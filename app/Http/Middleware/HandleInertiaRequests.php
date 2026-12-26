@@ -27,7 +27,7 @@ class HandleInertiaRequests extends Middleware
             'hasEventPlans' => fn () => rescue(fn () => EventPlanTemplate::query()->listed()->exists(), false),
             // A visitor has no bell, so the Help link says it (WP-9.15). Asks the database only for a browser with a chat.
             'helpAnswered' => fn () => $request->hasCookie(SupportService::COOKIE) && $request->user() === null
-                && rescue(fn () => SupportService::threadOf($request)?->messages()->where('from_admin', true)->whereNull('read_at')->exists() ?? false, false),
+                && rescue(fn () => SupportService::visitorThread($request)?->unreadAnswers()->exists() ?? false, false),
         ];
     }
 }

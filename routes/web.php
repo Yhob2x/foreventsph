@@ -85,6 +85,11 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::inertia('/account/saved', 'account-saved')->name('account.saved');
     Route::inertia('/account/inquiries', 'account-inquiries')->name('account.inquiries');
     Route::inertia('/account/notifications', 'account-notifications')->name('account.notifications');
+    // Support tickets (WP-9.18). The API checks ownership.
+    Route::inertia('/account/support', 'account-support')->name('account.support');
+    Route::inertia('/account/support/new', 'account-support-new')->name('account.support.new');
+    Route::get('/account/support/{ulid}', fn (string $ulid) => inertia('account-support-ticket', ['id' => $ulid]))
+        ->where('ulid', '[0-9A-Za-z]{26}')->name('account.support.ticket');
     // Both pages show the consent wording an accept or "Share my contact" is stored with (WP-3.4, BR-171).
     Route::get('/account/event-requests', fn () => inertia('account-event-requests', [
         'contactConsent' => ConsentText::current(ContactShareService::CONSENT_KEY)->value('body'),
@@ -156,6 +161,8 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/event-plan-analytics', 'admin/event-plan-analytics')->name('admin.event-plan-analytics');
     Route::inertia('/users', 'admin/users')->name('admin.users');
     Route::inertia('/support', 'admin/support')->name('admin.support');
+    Route::get('/support/{ulid}', fn (string $ulid) => inertia('admin/support-ticket', ['id' => $ulid]))
+        ->where('ulid', '[0-9A-Za-z]{26}')->name('admin.support.ticket');
     Route::inertia('/audit-logs', 'admin/audit-logs')->name('admin.audit-logs');
     Route::inertia('/guides', 'admin/guides')->name('admin.guides');
     Route::inertia('/market', 'admin/market')->name('admin.market');

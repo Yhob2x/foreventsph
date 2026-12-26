@@ -51,6 +51,7 @@ use App\Http\Controllers\Api\MyEventRequestController;
 use App\Http\Controllers\Api\MyInquiryController;
 use App\Http\Controllers\Api\MyNotificationController;
 use App\Http\Controllers\Api\MyProposalController;
+use App\Http\Controllers\Api\MySupportTicketController;
 use App\Http\Controllers\Api\PortfolioAppreciationController;
 use App\Http\Controllers\Api\Public\ContentReportController;
 use App\Http\Controllers\Api\Public\EventPlanTemplateController;
@@ -147,7 +148,7 @@ Route::prefix('v1')
             ->middleware('throttle:inquiries')->name('suppliers.inquiries.store');
         // Content reports (WP-2.11): guests or signed-in users, publicly visible targets only.
         Route::post('/reports', [ContentReportController::class, 'store'])->middleware('throttle:reports')->name('reports.store');
-        // Help chat (WP-9.15): the caller's own, by account or by this browser's cookie.
+        // Help chat (WP-9.15): a visitor's own, by this browser's cookie.
         Route::get('/help', [HelpController::class, 'show'])->name('help.show');
         Route::post('/help/messages', [HelpController::class, 'store'])->middleware('throttle:help-messages')->name('help.messages.store');
 
@@ -175,6 +176,12 @@ Route::prefix('v1')
             Route::get('/me/notifications/unread-count', [MyNotificationController::class, 'unreadCount'])->name('me.notifications.unread-count');
             Route::post('/me/notifications/read-all', [MyNotificationController::class, 'readAll'])->name('me.notifications.read-all');
             Route::post('/me/notifications/{id}/read', [MyNotificationController::class, 'read'])->name('me.notifications.read');
+            // Support tickets (WP-9.18): the person's own; SupportThreadPolicy.
+            Route::get('/me/support-tickets', [MySupportTicketController::class, 'index'])->name('me.support-tickets.index');
+            Route::post('/me/support-tickets', [MySupportTicketController::class, 'store'])->middleware('throttle:support-tickets')->name('me.support-tickets.store');
+            Route::get('/me/support-tickets/{ticket:ulid}', [MySupportTicketController::class, 'show'])->name('me.support-tickets.show');
+            Route::post('/me/support-tickets/{ticket:ulid}/messages', [MySupportTicketController::class, 'reply'])->middleware('throttle:help-messages')->name('me.support-tickets.messages.store');
+            Route::get('/me/support-tickets/{ticket:ulid}/attachments/{attachment}', [MySupportTicketController::class, 'download'])->name('me.support-tickets.attachments.show');
             Route::delete('/me', [AccountController::class, 'destroy'])->name('me.destroy');
             Route::put('/me/interests', InterestController::class)->name('me.interests');
             Route::get('/me/favorites', [FavoriteController::class, 'index'])->name('me.favorites.index');
@@ -604,11 +611,19 @@ Route::prefix('v1')
                 Route::get('/users/{user:ulid}', [AdminUserController::class, 'show'])->name('users.show');
                 Route::post('/users/{user:ulid}/suspend', [AdminUserController::class, 'suspend'])->name('users.suspend');
                 Route::post('/users/{user:ulid}/reinstate', [AdminUserController::class, 'reinstate'])->name('users.reinstate');
-                // Help chat (WP-9.15).
-                Route::get('/support', [AdminSupportController::class, 'index'])->name('support.index');
-                Route::get('/support/{thread:ulid}/messages', [AdminSupportController::class, 'messages'])->name('support.messages');
-                Route::post('/support/{thread:ulid}/messages', [AdminSupportController::class, 'reply'])->name('support.reply');
-                Route::post('/support/{thread:ulid}/close', [AdminSupportController::class, 'close'])->name('support.close');
+            });
+
+        // Support tickets and visitors' help chats (WP-9.15, WP-9.18).
+        Route::prefix('admin/support')->name('admin.support.')
+            ->middleware(['auth:sanctum', 'active', 'can:support.manage'])
+            ->group(function () {
+                Route::get('/', [AdminSupportController::class, 'index'])->name('index');
+                Route::get('/stats', [AdminSupportController::class, 'stats'])->name('stats');
+                Route::get('/{thread:ulid}', [AdminSupportController::class, 'show'])->name('show');
+                Route::patch('/{thread:ulid}', [AdminSupportController::class, 'update'])->name('update');
+                Route::post('/{thread:ulid}/messages', [AdminSupportController::class, 'reply'])->name('reply');
+                Route::post('/{thread:ulid}/notes', [AdminSupportController::class, 'note'])->name('note');
+                Route::get('/{thread:ulid}/attachments/{attachment}', [AdminSupportController::class, 'download'])->name('attachments.show');
             });
 
         // KPI report (WP-3.5, §20): aggregates only.

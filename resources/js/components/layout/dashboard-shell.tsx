@@ -4,6 +4,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { MeStatus } from '@/components/auth/me-status'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
+import { NotificationBell } from '@/components/layout/site-header'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogOverlay, DialogPortal, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
@@ -113,11 +114,12 @@ export function DashboardShell({ area, homeTo, signInPath, nav, counts, children
             </Dialog>
             <Link href={homeTo} aria-label={`foreventsPh ${area.toLowerCase()} home`} className="flex min-h-11 min-w-0 items-center gap-2 rounded-md sm:gap-3">
               <BrandWordmark />
-              <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">{area}</span>
+              <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground max-sm:sr-only">{area}</span>
             </Link>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4">
             <Link href="/" className="hidden min-h-11 items-center text-sm font-medium hover:text-brand-strong md:inline-flex">View site</Link>
+            {me && <NotificationBell />}
             {me && <span className="hidden max-w-48 truncate text-sm text-muted-foreground md:inline">{me.name}</span>}
             <Button variant="outline" className="h-11 px-4 md:h-10" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
               {signOut.isPending ? 'Signing out…' : 'Sign out'}

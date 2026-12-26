@@ -20,6 +20,7 @@ use App\Models\ModerationAction;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\SupplierProposal;
+use App\Models\SupportAttachment;
 use App\Models\SupportMessage;
 use App\Models\SupportThread;
 use App\Models\User;
@@ -219,9 +220,16 @@ class AccountController extends Controller
                     'status' => $report->status->value,
                     'reported_at' => $report->created_at?->toIso8601String(),
                 ])->values()->all(),
-            // The help chat (WP-9.15), both sides; never which admin answered.
-            'help_messages' => SupportThread::query()->where('user_id', $user->id)->first()?->messages()->orderBy('id')->get()
-                ->map(fn (SupportMessage $message) => ['from' => $message->from_admin ? 'foreventsPh' : 'you', 'body' => $message->body, 'sent_at' => $message->created_at?->toIso8601String()])->all() ?? [],
+            // Support tickets (WP-9.18), both sides; never which admin answered, and never the admins' internal notes.
+            'support_tickets' => SupportThread::query()->where('user_id', $user->id)->with(['publicMessages' => fn ($q) => $q->orderBy('id'), 'publicMessages.attachments'])->orderBy('id')->get()
+                ->map(fn (SupportThread $thread) => [
+                    'number' => $thread->ticket_number, 'category' => $thread->category->value, 'subject' => $thread->subject,
+                    'status' => $thread->status->value, 'opened_at' => $thread->created_at?->toIso8601String(),
+                    'messages' => $thread->publicMessages->map(fn (SupportMessage $message) => [
+                        'from' => $message->from_admin ? 'foreventsPh' : 'you', 'body' => $message->body, 'sent_at' => $message->created_at?->toIso8601String(),
+                        'files' => $message->attachments->map(fn (SupportAttachment $file) => $file->fileName())->all(),
+                    ])->all(),
+                ])->all(),
             // Decisions about the account, and the reviews this user asked for (BR-316, BR-317).
             // A person who left the business keeps only their own message.
             'decisions' => ModerationAction::query()->with(['portfolioItem', 'supplier' => fn ($q) => $q->withTrashed()])

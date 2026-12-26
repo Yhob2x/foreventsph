@@ -18,7 +18,7 @@ const NAV: DashboardNavGroup[] = [
       { to: '/admin/event-requests', label: 'Event requests', icon: CalendarHeartIcon },
       { to: '/admin/event-plans', label: 'Event plans', icon: ClipboardListIcon },
       { to: '/admin/payments', label: 'Payments', icon: CreditCardIcon },
-      { to: '/admin/support', label: 'Support', icon: HelpIcon },
+      { to: '/admin/support', label: 'Customer support', icon: HelpIcon },
     ],
   },
   {

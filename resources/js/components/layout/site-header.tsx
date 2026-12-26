@@ -203,7 +203,7 @@ function NotificationPanel() {
 }
 
 /** Header bell with the unread count as text (WP-2.7). In-app only: no email, push or sockets. */
-function NotificationBell() {
+export function NotificationBell() {
   const unread = useUnreadCount(true).data ?? 0
   return (
     <HeaderMenu
@@ -257,6 +257,7 @@ function SupplierAccount() {
         <Link href="/account/inquiries" className={menuItem}>My inquiries</Link>
         {me?.roles.includes('customer') && <Link href="/account/event-requests" className={menuItem}>Event requests</Link>}
         <Link href="/account/notifications" className={menuItem}>Notifications</Link>
+        <Link href="/account/support" className={menuItem}>Support tickets</Link>
         <Link href="/account#settings" className={menuItem}>Account settings</Link>
         <HelpButton className={menuItem} />
         <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
@@ -281,6 +282,7 @@ function CustomerAccount({ name }: { name: string }) {
       <Link href="/account/inquiries" className={menuItem}>Inquiries</Link>
       <Link href="/account/event-requests" className={menuItem}>Event requests</Link>
       <Link href="/account/notifications" className={menuItem}>Notifications</Link>
+      <Link href="/account/support" className={menuItem}>Support tickets</Link>
       <Link href="/account#settings" className={menuItem}>Account settings</Link>
       <HelpButton className={menuItem} />
       <Link href="/about" className={`${menuItem} lg:hidden`}>About foreventsPh</Link>

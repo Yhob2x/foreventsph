@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react'
-import { BellIcon, BookmarkIcon, GridIcon, ClipboardListIcon, MailOpenIcon, MessagesIcon, type DafynIcon } from 'dafyn'
+import { BellIcon, BookmarkIcon, GridIcon, ClipboardListIcon, LifebuoyIcon, MailOpenIcon, MessagesIcon, type DafynIcon } from 'dafyn'
 import type { ReactNode } from 'react'
 import { ProfileNav } from '@/components/profile/profile-layout'
 import { sectionLinkClass, sectionNavClass } from '@/components/public/section-nav'
@@ -13,6 +13,7 @@ const LINKS: { href: string; label: string; icon: DafynIcon; customerOnly?: bool
   { href: '/account/inquiries', label: 'Inquiries', icon: MessagesIcon },
   { href: '/account/saved', label: 'Saved', icon: BookmarkIcon },
   { href: '/account/notifications', label: 'Notifications', icon: BellIcon },
+  { href: '/account/support', label: 'Support', icon: LifebuoyIcon },
 ]
 
 /** The signed-in person's own pages (UI_UX_GUIDELINES §10): one menu for all of them, tabs on phones and a side list from `lg`. */

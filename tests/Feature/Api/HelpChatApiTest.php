@@ -5,18 +5,17 @@ namespace Tests\Feature\Api;
 use App\Models\SupportMessage;
 use App\Models\SupportThread;
 use App\Models\User;
-use App\Notifications\InAppNotice;
-use App\Notifications\NoticeMail;
 use App\Notifications\SupportReplyMail;
 use App\Services\Support\SupportService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
-/** WP-9.15: the help chat. Each person reaches only their own chat, and admins answer. */
+/** WP-9.15: the help chat of visitors. Each browser reaches only its own chat, and admins answer. Accounts: SupportTicketsApiTest. */
 class HelpChatApiTest extends TestCase
 {
     use RefreshDatabase;
@@ -55,31 +54,11 @@ class HelpChatApiTest extends TestCase
         return $this->guest()->actingAs($user->fresh());
     }
 
-    public function test_a_signed_in_person_asks_and_reads_the_answer_on_the_site(): void
+    public function test_a_signed_in_person_is_sent_to_support_tickets(): void
     {
-        Notification::fake();
         $this->as($this->customer)->getJson(self::HELP)->assertOk()->assertExactJson(['data' => ['started' => false, 'messages' => []]]);
-        $this->postJson(self::HELP.'/messages', ['body' => 'How do I post a request?', 'email' => 'other@example.test'])->assertCreated();
-        $thread = SupportThread::query()->sole();
-        $this->assertSame([$this->customer->id, null, null], [$thread->user_id, $thread->visitor_email, $thread->visitor_token_hash]);
-
-        $this->as($this->admin)->getJson(self::ADMIN)->assertOk()->assertJsonPath('meta.total', 1)
-            ->assertJsonPath('data.0.name', 'Bea Customer')->assertJsonPath('data.0.last_message.body', 'How do I post a request?');
-        $this->postJson(self::ADMIN."/{$thread->ulid}/messages", ['body' => 'Open Ask for offers.'])->assertCreated();
-        $this->postJson(self::ADMIN."/{$thread->ulid}/messages", ['body' => 'Tell me if it works.'])->assertCreated();
-        $this->getJson(self::ADMIN)->assertJsonPath('meta.total', 0);
-        $this->getJson(self::ADMIN.'?status=answered&q=bea')->assertJsonPath('meta.total', 1);
-
-        // One notice for both answers, without the text.
-        Notification::assertSentToTimes($this->customer, InAppNotice::class, 1);
-        Notification::assertSentTo($this->customer, InAppNotice::class, fn (InAppNotice $notice): bool => $notice->type === 'support.reply' && $notice->link === '/contact' && ! str_contains($notice->body, 'offers'));
-        Notification::assertSentToTimes($this->customer, NoticeMail::class, 1);
-        Notification::assertSentOnDemandTimes(SupportReplyMail::class, 0);
-
-        $answer = $this->as($this->customer)->getJson(self::HELP)->assertOk()->assertJsonPath('data.messages.1.from', 'admin');
-        $this->assertStringNotContainsString('Ana Admin', $answer->getContent());
-        $this->assertSame(0, SupportMessage::query()->where('from_admin', true)->whereNull('read_at')->count());
-        $this->getJson('/api/v1/me/export')->assertOk()->assertJsonCount(3, 'data.help_messages')->assertDontSee('Ana Admin');
+        $this->postJson(self::HELP.'/messages', ['body' => 'How do I post a request?'])->assertConflict()->assertJsonPath('error.code', 'SUPPORT_USE_TICKET');
+        $this->assertSame(0, SupportThread::query()->count());
     }
 
     public function test_a_visitor_leaves_an_email_and_keeps_the_chat_in_this_browser_only(): void
@@ -113,40 +92,36 @@ class HelpChatApiTest extends TestCase
         $this->as($this->customer)->getJson(self::HELP)->assertJsonPath('data.started', false);
     }
 
-    public function test_closing_needs_the_newest_message_and_a_new_question_opens_the_chat_again(): void
+    public function test_a_new_question_opens_a_finished_chat_again(): void
     {
-        $first = $this->as($this->customer)->postJson(self::HELP.'/messages', ['body' => 'One'])->json('data.id');
-        $second = $this->postJson(self::HELP.'/messages', ['body' => 'Two'])->json('data.id');
+        $token = $this->postJson(self::HELP.'/messages', ['body' => 'One', 'email' => 'v@example.test'])->assertCreated()->getCookie(SupportService::COOKIE)->getValue();
         $thread = SupportThread::query()->sole();
-        $this->as($this->admin)->postJson(self::ADMIN."/{$thread->ulid}/close", ['seen' => $first])->assertConflict()->assertJsonPath('error.code', 'SUPPORT_NEW_MESSAGE');
-        $this->postJson(self::ADMIN."/{$thread->ulid}/close", ['seen' => $second])->assertNoContent();
-        $this->assertSame('closed', $thread->fresh()->status->value);
-        $this->as($this->customer)->postJson(self::HELP.'/messages', ['body' => 'Three'])->assertCreated();
-        $this->assertSame('waiting', $thread->fresh()->status->value);
-    }
-
-    public function test_only_admins_reach_the_support_page_and_its_data(): void
-    {
-        $this->as($this->customer)->postJson(self::HELP.'/messages', ['body' => 'SECRET'])->assertCreated();
-        $id = SupportThread::query()->sole()->ulid;
-        foreach ([['GET', ''], ['GET', "/{$id}/messages"], ['POST', "/{$id}/messages"], ['POST', "/{$id}/close"]] as [$method, $path]) {
-            $this->as($this->customer)->json($method, self::ADMIN.$path, ['body' => 'x', 'seen' => 'x'])->assertForbidden();
-            $this->guest()->json($method, self::ADMIN.$path, ['body' => 'x', 'seen' => 'x'])->assertUnauthorized();
-        }
-        $this->as($this->customer)->get('/admin/support')->assertRedirect();
+        $this->as($this->admin)->getJson(self::ADMIN)->assertJsonPath('data.0.user_type', 'visitor')->assertJsonPath('data.0.name', 'v@example.test');
+        $seen = $this->getJson(self::ADMIN."/{$thread->ulid}")->assertOk()->json('data.messages.0.id');
+        // The answer goes out by email, which holds no files.
+        $this->post(self::ADMIN."/{$thread->ulid}/messages", ['body' => 'x', 'files' => [UploadedFile::fake()->image('a.png')]], ['Accept' => 'application/json'])->assertUnprocessable();
+        $this->patchJson(self::ADMIN."/{$thread->ulid}", ['status' => 'resolved', 'seen' => $seen])->assertNoContent();
+        $this->patchJson(self::ADMIN."/{$thread->ulid}", ['status' => 'closed', 'seen' => $seen])->assertNoContent();
+        $this->guest()->withCookie(SupportService::COOKIE, $token)->postJson(self::HELP.'/messages', ['body' => 'Two'])->assertCreated();
+        $this->assertSame('waiting_for_admin', $thread->fresh()->status->value);
+        // A note for the admins never reaches the visitor.
+        $this->as($this->admin)->postJson(self::ADMIN."/{$thread->ulid}/notes", ['body' => 'HIDDEN-NOTE'])->assertCreated();
+        $this->guest()->withCookie(SupportService::COOKIE, $token)->getJson(self::HELP)->assertJsonCount(2, 'data.messages')->assertDontSee('HIDDEN-NOTE');
+        $this->get('/contact')->assertInertia(fn (AssertableInertia $page) => $page->where('helpAnswered', false));
     }
 
     public function test_the_number_of_messages_per_hour_is_limited(): void
     {
-        foreach (range(1, 30) as $n) {
-            $this->as($this->customer)->postJson(self::HELP.'/messages', ['body' => "Message {$n}"])->assertCreated();
+        $token = $this->postJson(self::HELP.'/messages', ['body' => 'First', 'email' => 'v@example.test'])->assertCreated()->getCookie(SupportService::COOKIE)->getValue();
+        foreach (range(2, 30) as $n) {
+            $this->guest()->withCookie(SupportService::COOKIE, $token)->postJson(self::HELP.'/messages', ['body' => "Message {$n}"])->assertCreated();
         }
         $this->postJson(self::HELP.'/messages', ['body' => 'One more'])->assertTooManyRequests();
     }
 
     public function test_old_chats_and_chats_of_erased_accounts_are_deleted(): void
     {
-        $this->as($this->customer)->postJson(self::HELP.'/messages', ['body' => 'Mine'])->assertCreated();
+        $this->as($this->customer)->postJson('/api/v1/me/support-tickets', ['category' => 'other', 'subject' => 'Mine', 'body' => 'Mine'])->assertCreated();
         $this->guest()->postJson(self::HELP.'/messages', ['body' => 'Visitor', 'email' => 'v@example.test'])->assertCreated();
         $this->customer->forceFill(['status' => 'deactivated', 'deletion_requested_at' => now()->subDays(31)])->save();
         $this->artisan('account:purge-deleted')->assertSuccessful();

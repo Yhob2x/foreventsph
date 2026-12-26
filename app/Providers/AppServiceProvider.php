@@ -11,6 +11,7 @@ use App\Services\Entitlements\EntitlementService;
 use App\Services\EventRequests\EventRequestService;
 use App\Services\EventRequests\OpenJobService;
 use App\Services\Inquiries\InquiryMessageService;
+use App\Services\Support\SupportService;
 use App\Support\Auth\KnownAdminDevice;
 use App\Support\VisitorAddress;
 use Illuminate\Auth\Events\Login;
@@ -219,6 +220,10 @@ class AppServiceProvider extends ServiceProvider
         // Help chat (WP-9.15). Every try counts, so many at the same moment cannot all pass. Phones on mobile data share addresses.
         RateLimiter::for('help-messages', fn (Request $request) => Limit::perHour(30)
             ->by('help-messages:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: VisitorAddress::of($request)))));
+
+        // New support tickets (WP-9.18): each one can carry files and tells every admin. Every try counts, as above.
+        RateLimiter::for('support-tickets', fn (Request $request) => Limit::perHour(SupportService::HOURLY_TICKETS)
+            ->by('support-tickets:'.self::limiterKey((string) $request->user()?->id)));
 
         RateLimiter::for('verification-resend', fn (Request $request) => Limit::perHour(6)
             ->by('verification:'.($request->user()?->id ?: self::limiterKey(VisitorAddress::of($request)))));
