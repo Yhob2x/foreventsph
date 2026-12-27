@@ -40,6 +40,7 @@ import {
   type SupplierService,
 } from '@/lib/supplier/api'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
+import { UnavailableDates } from '@/components/supplier/unavailable-dates'
 import { confirmDiscard } from '@/lib/unsaved'
 
 type ServiceForm = {
@@ -88,7 +89,7 @@ export function SupplierServicesPackagesPage() {
   const [serviceOpen, setServiceOpen] = useState(false)
   const [editingService, setEditingService] = useState<SupplierService | null>(null)
   /** The package form: closed, for a new package, or for this one. */
-  const [packageForm, setPackageForm] = useState<SupplierPackage | 'new' | null>(null)
+  const [packageForm, setPackageForm] = useState<SupplierPackage | 'new' | { copyOf: SupplierPackage } | null>(null)
   const [serviceForm, setServiceForm] = useState<ServiceForm>(emptyService)
   const [serviceStart, setServiceStart] = useState<ServiceForm>(emptyService)
 
@@ -143,11 +144,11 @@ export function SupplierServicesPackagesPage() {
   const closedCategory = (item: { category?: { slug: string; name: string } | null } | null) =>
     item?.category && !categories.some((category) => category.slug === item.category!.slug) ? <option value={item.category.slug}>{item.category.name} (closed)</option> : null
   // The form as it was opened, to notice unsaved changes. An old error never returns in a new form.
-  const startService = (item: SupplierService | null, form: ServiceForm) => {
+  const startService = (item: SupplierService | null, form: ServiceForm, start = form) => {
     serviceSave.reset()
     setEditingService(item)
     setServiceForm(form)
-    setServiceStart(form)
+    setServiceStart(start)
     setServiceOpen(true)
   }
   const serviceDirty = serviceOpen && JSON.stringify(serviceForm) !== JSON.stringify(serviceStart)
@@ -158,16 +159,20 @@ export function SupplierServicesPackagesPage() {
     if (!serviceDirty || confirmDiscard()) setServiceOpen(false)
   }
   const openNewService = () => startService(null, { ...emptyService, category: categories[0]?.slug ?? '' })
-  const openEditService = (item: SupplierService) => {
-    startService(item, {
-      category: item.category?.slug ?? '',
-      name: item.name,
-      description: item.description ?? '',
-      price_from: savedAmount(item.price_from),
-      price_to: savedAmount(item.price_to),
-      price_unit: item.price_unit ?? '',
-      specs: item.specs ?? {},
-    })
+  const formOf = (item: SupplierService): ServiceForm => ({
+    category: item.category?.slug ?? '',
+    name: item.name,
+    description: item.description ?? '',
+    price_from: savedAmount(item.price_from),
+    price_to: savedAmount(item.price_to),
+    price_unit: item.price_unit ?? '',
+    specs: item.specs ?? {},
+  })
+  const openEditService = (item: SupplierService) => startService(item, formOf(item))
+  /** A new service that starts from this one (WP-9.20). Compared with an empty form, so closing it unsaved asks first. */
+  const openCopyService = (item: SupplierService) => {
+    const category = categories.some((one) => one.slug === item.category?.slug) ? item.category!.slug : ''
+    startService(null, { ...formOf(item), category, name: `${item.name} (copy)`.slice(0, 150) }, emptyService)
   }
   const submitService = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -228,6 +233,7 @@ export function SupplierServicesPackagesPage() {
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1">
                     <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => openEditService(item)}>Edit</Button>
+                    <Button type="button" variant="ghost" className={action} aria-label={`Copy ${item.name}`} disabled={active.status === 'suspended'} onClick={() => openCopyService(item)}>Copy</Button>
                     <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Hide' : 'Show'} ${item.name}`} disabled={serviceToggle.isPending} onClick={() => serviceToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Hide' : 'Show'}</Button>
                     <Button type="button" variant="ghost" className={`${action} text-destructive hover:bg-destructive/10 hover:text-destructive`} aria-label={`Delete ${item.name}`} onClick={() => setDeleting({ name: item.name, run: () => serviceDelete.mutate(item.id) })}>Delete</Button>
                   </div>
@@ -273,6 +279,7 @@ export function SupplierServicesPackagesPage() {
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1">
                     <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => setPackageForm(item)}>Edit</Button>
+                    <Button type="button" variant="ghost" className={action} aria-label={`Copy ${item.name}`} disabled={active.status === 'suspended'} onClick={() => setPackageForm({ copyOf: item })}>Copy</Button>
                     {active.status !== 'suspended' && <MakeQuotation business={active} from={{ package: item.id }} about={item.name} />}
                     <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Hide' : 'Show'} ${item.name}`} disabled={packageToggle.isPending} onClick={() => packageToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Hide' : 'Show'}</Button>
                     <Button type="button" variant="ghost" className={`${action} text-destructive hover:bg-destructive/10 hover:text-destructive`} aria-label={`Delete ${item.name}`} onClick={() => setDeleting({ name: item.name, run: () => packageDelete.mutate(item.id) })}>Delete</Button>
@@ -284,6 +291,8 @@ export function SupplierServicesPackagesPage() {
           {packageDelete.isError && <div className="mt-4"><FormAlert error={withFieldMessage(packageDelete.error)} /></div>}
           {packageToggle.isError && <div className="mt-4"><FormAlert error={withFieldMessage(packageToggle.error)} /></div>}
         </SectionCard>
+
+        <UnavailableDates business={business.data} />
 
         <QuotationList business={active} />
       </div>
@@ -347,7 +356,7 @@ export function SupplierServicesPackagesPage() {
         </DialogContent>
       </Dialog>
 
-      {packageForm && <PackageForm business={business.data} services={serviceItems} item={packageForm === 'new' ? null : packageForm} onSaved={packageSaved} onClose={() => setPackageForm(null)} />}
+      {packageForm && <PackageForm business={business.data} services={serviceItems} item={packageForm === 'new' || 'copyOf' in packageForm ? null : packageForm} copyOf={packageForm !== 'new' && 'copyOf' in packageForm ? packageForm.copyOf : undefined} onSaved={packageSaved} onClose={() => setPackageForm(null)} />}
     </div>
   )
 }

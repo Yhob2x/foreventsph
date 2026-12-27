@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach,describe,expect,it,vi } from 'vitest'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import type { PublicSupplier } from '@/lib/public/discovery'
-import { submitPublicInquiry } from '@/lib/public/discovery'
+import { isUnavailable,submitPublicInquiry } from '@/lib/public/discovery'
 import { ApiError } from '@/lib/api'
 import { fetchMe } from '@/lib/auth/api'
 import { myInquiriesKey } from '@/lib/public/my-inquiries'
@@ -18,7 +18,7 @@ vi.mock('@/lib/auth/api',async importOriginal=>{
 
 vi.mock('@/lib/public/discovery',async importOriginal=>{
  const actual=await importOriginal<typeof import('@/lib/public/discovery')>()
- return {...actual,submitPublicInquiry:vi.fn()}
+ return {...actual,submitPublicInquiry:vi.fn(),isUnavailable:vi.fn(async()=>false)}
 })
 
 vi.mock('@/lib/taxonomy/public',async importOriginal=>{
@@ -111,6 +111,16 @@ describe('public supplier inquiry handoff',()=>{
   await user.click(screen.getByRole('checkbox'))
   await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
   await waitFor(()=>expect(submitPublicInquiry).toHaveBeenCalledTimes(2))
+ })
+
+ it('says before sending that the supplier cannot take the date, and still lets the customer send',async()=>{
+  vi.mocked(isUnavailable).mockResolvedValue(true)
+  render(<SupplierInquiryDialog supplier={supplier} onClose={vi.fn()}/>)
+  const date=`${new Date().getFullYear()+1}-06-12`
+  fireEvent.change(screen.getByLabelText(/^Event date/),{target:{value:date}})
+  expect(await screen.findByText(/marked this date as not available/)).toBeInTheDocument()
+  expect(isUnavailable).toHaveBeenCalledWith('sample-supplier',date)
+  expect(screen.getByRole('button',{name:'Send and open Messenger'})).toBeEnabled()
  })
 
  it('saves an inquiry without a message, records the service and pre-fills Messenger',async()=>{

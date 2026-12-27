@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -64,7 +64,7 @@ const category = (over: Record<string, unknown> = {}) => discovery.categorySchem
   ...over,
 })
 
-const empty: SidebarValues = { category: '', location: '', event: '', max_price: '', verified: '', packages: '', guests: '', attr: '' }
+const empty: SidebarValues = { category: '', location: '', event: '', date: '', max_price: '', verified: '', packages: '', guests: '', attr: '' }
 
 describe('Details editor (WP-2.12)', () => {
   const details: CategoryDetails[] = [{
@@ -141,6 +141,19 @@ describe('Filter panel details (WP-2.12)', () => {
 
     await user.type(screen.getByLabelText('Number of guests'), '150{Enter}')
     expect(onChange).toHaveBeenLastCalledWith({ guests: '150' })
+  })
+
+  it('sends an event date when the field is left, and refuses a past one', async () => {
+    const onChange = vi.fn()
+    withClient(<FilterSidebar values={empty} onChange={onChange} onClose={() => {}} />)
+    const field = await screen.findByLabelText('Event date')
+    const date = `${new Date().getFullYear() + 1}-06-12`
+    fireEvent.change(field, { target: { value: '2020-01-01' } })
+    fireEvent.blur(field)
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.change(field, { target: { value: date } })
+    fireEvent.blur(field)
+    expect(onChange).toHaveBeenCalledWith({ date })
   })
 
   it('hides guests for a gallery category', async () => {

@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { CategoryChip } from '@/components/public/category-chip'
 import { ScrollRow } from '@/components/public/scroll-row'
-import { BestOfRow, DiscoveryLayout, EmptyPanel, SupplierSection, WorkGrid } from '@/components/public/discovery'
+import { BestOfRow, DiscoveryLayout, EmptyPanel, NewSuppliersRow, SupplierSection, WorkGrid } from '@/components/public/discovery'
 import { Loading, SkeletonButton } from '@/components/skeletons'
 import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
 import { Button } from '@/components/ui/button'
@@ -22,9 +22,9 @@ function useServiceAreaName() {
 
 /** Home: Behance-style grid of real portfolio work with endless scroll (ADR-0005, UI_UX_GUIDELINES §9, WP-2.2c). */
 /** Last month's published "Best of the month", sent by the server (PageController::home). */
-type HomeProps = { bestOfMonth?: { month: string; title: string } | null; /** Whether this browser has a session, so guests never wait for `me`. */ signedIn?: boolean; /** Whether "Best of foreventsPh" has picks: its place is held while they load, and never without any. */ hasPicks?: boolean; /** Whether any ranking has a supplier on it. */ hasRankings?: boolean }
+type HomeProps = { bestOfMonth?: { month: string; title: string } | null; /** Whether this browser has a session, so guests never wait for `me`. */ signedIn?: boolean; /** Whether "Best of foreventsPh" has picks: its place is held while they load, and never without any. */ hasPicks?: boolean; /** Whether any ranking has a supplier on it. */ hasRankings?: boolean; /** Whether enough suppliers are new for the "New on foreventsPh" row (WP-9.20). */ hasNew?: boolean }
 
-export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRankings = false }: HomeProps) {
+export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRankings = false, hasNew = false }: HomeProps) {
   const area = useServiceAreaName()
   usePublicSeo('', `Discover local event suppliers, explore their portfolios, and compare services for your celebration in ${area}.`)
   const state = useDiscoveryState()
@@ -60,7 +60,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
           ) : withWork.length > 0 && (
             <ScrollRow as="nav" label="Filter by category" className="-mr-4 flex gap-2 py-1 pr-4 pl-1 sm:mr-0 sm:pr-0">
               {interests.length > 0 && view === 'work' && (
-                <Link href={href({ category: '', feed: '', q: '', location: '', event: '', max_price: '', verified: '', packages: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
+                <Link href={href({ category: '', feed: '', q: '', location: '', event: '', date: '', max_price: '', verified: '', packages: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
               )}
               <Link
                 href={href({ category: '', feed: interests.length > 0 && view === 'work' ? 'all' : '' })}
@@ -89,6 +89,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
               </p>
             )}
             {!category && !q && activeFilters === 0 && !workSort && hasPicks && <BestOfRow />}
+            {plain && !workSort && hasNew && <NewSuppliersRow />}
             <section aria-labelledby="feed-heading" className="pb-16">
               <div className="flex min-h-11 items-center justify-between gap-3 pb-4">
                 <h2 id="feed-heading" className="font-bold">{forYou ? 'For you' : workSort === 'appreciated' ? 'Most appreciated' : workSort === 'viewed' ? 'Most viewed' : q || activeFilters > 0 ? 'Matching work' : 'Latest work'}</h2>

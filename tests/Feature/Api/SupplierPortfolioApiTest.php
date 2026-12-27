@@ -289,7 +289,7 @@ class SupplierPortfolioApiTest extends TestCase
     {
         // The Free cap (12) is above the rate limit (10 a minute), so all ten are accepted.
         for ($i = 0; $i < 10; $i++) {
-            $this->actingAs($this->owner)->postJson($this->url(), $this->uploadPayload())->assertCreated();
+            $this->actingAs($this->owner)->postJson($this->url(), $this->uploadPayload(UploadedFile::fake()->image('wedding.jpg', 1200 + $i, 800)))->assertCreated();
         }
 
         $this->postJson($this->url(), $this->uploadPayload())->assertTooManyRequests();

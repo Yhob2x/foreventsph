@@ -16,7 +16,7 @@ import { applyServerErrors } from '@/lib/auth/form-errors'
 import { updateBusiness, type Business } from '@/lib/supplier/api'
 import { recheckHint } from '@/lib/supplier/status'
 import type { PublicLocation } from '@/lib/taxonomy/public'
-import { useReportUnsaved } from '@/lib/unsaved'
+import { useReportUnsaved } from '@/hooks/use-leave-warning'
 
 const schema = z.object({ base_location: z.string(), facebook_url: facebookPageUrl.refine((value) => value !== '', 'Add your Facebook link, so customers can message you.') })
 /** The Facebook link is the owner's (BR-030): an editor only sees it. */

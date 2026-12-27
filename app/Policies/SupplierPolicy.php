@@ -61,6 +61,12 @@ class SupplierPolicy
         return $this->ownerOnly($user, $supplier, 'Only the owner of this business can delete it.');
     }
 
+    /** Taking the profile offline for a while, and back (WP-9.20). */
+    public function pause(User $user, Supplier $supplier): Response
+    {
+        return $this->ownerOnly($user, $supplier, 'Only the owner of this business can pause its profile.');
+    }
+
     /** Paying for and cancelling a plan (WP-4.2): the owner only; other members can see the plan. */
     public function billing(User $user, Supplier $supplier): Response
     {

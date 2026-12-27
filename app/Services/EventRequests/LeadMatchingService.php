@@ -203,8 +203,8 @@ class LeadMatchingService
 
     /**
      * §8.3 filters, in order, over every supplier offering the category: serves the location (the town, or its
-     * whole province, §7.3); no availability data exists yet (`supplier_unavailable_dates` is not built), so
-     * everyone is "unknown"; budget-compatible when both sides have prices; guests mirror discovery (a supplier
+     * whole province, §7.3); did not mark the event date as taken (BR-097; no mark means "unknown");
+     * budget-compatible when both sides have prices; guests mirror discovery (a supplier
      * whose packages state guest numbers must fit; one without guest data stays in, ranked lower); published
      * and not suspended; somebody can sign in to answer; verified (setting); `leads.matching` entitlement. Each excluded supplier keeps the
      * first criterion it failed (BR-156).
@@ -226,6 +226,7 @@ class LeadMatchingService
             ->when($request->customer_user_id, fn (Builder $q, $userId) => $q->whereDoesntHave('members', fn (Builder $m) => $m->whereKey($userId)));
         $steps = [
             LeadMatchReason::Location->value => fn (Builder $q) => $q->whereHas('serviceAreas', fn (Builder $a) => $a->whereIn('locations.id', $areas)->where('locations.is_active', true)),
+            LeadMatchReason::Unavailable->value => fn (Builder $q) => $q->notMarkedUnavailable($request->event_date->toDateString()),
             LeadMatchReason::Budget->value => fn (Builder $q) => $q->when($maxPrice !== null, fn (Builder $b) => $b->withinBudget($maxPrice, $guests, $category->id)),
             LeadMatchReason::Guests->value => fn (Builder $q) => $q->whereRaw('('.Supplier::guestsMatchSql($category->id).' OR NOT '.Supplier::guestsDataSql($category->id).')', [$guests, $guests]),
             LeadMatchReason::NotPublished->value => fn (Builder $q) => $q->publiclyEligible(),

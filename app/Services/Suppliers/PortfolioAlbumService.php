@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 final class PortfolioAlbumService
 {
     /** Far above any real portfolio. A technical limit against endless rows, not a plan limit. */
-    private const MAX_ALBUMS = 500;
+    public const MAX_ALBUMS = 500;
 
     public function __construct(
         private readonly AuditLogger $audit,
@@ -103,6 +103,10 @@ final class PortfolioAlbumService
     {
         $this->locked($supplier, function (Supplier $locked) use ($album, $user) {
             $album = $locked->portfolioAlbums()->whereKey($album->getKey())->lockForUpdate()->firstOrFail();
+            // Without its album a whole-event package would show before the suppliers in it agreed (BR-380).
+            if ($package = $locked->packages()->where('portfolio_album_id', $album->id)->value('name')) {
+                throw ValidationException::withMessages(['album' => "The package “{$package}” shows this album. Choose another album in that package, or delete the package, then delete the album."]);
+            }
             $album->items()->update(['portfolio_album_id' => null]);
             $album->forceFill(['cover_portfolio_item_id' => null])->save();
             $album->delete();

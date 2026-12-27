@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label'
 import { useBusinessSaved } from '@/hooks/use-business'
 import { toApiError } from '@/lib/api'
 import { replaceSelection, type SelectionKind } from '@/lib/supplier/api'
-import { useReportUnsaved } from '@/lib/unsaved'
+import { useReportUnsaved } from '@/hooks/use-leave-warning'
 
 export type SelectionOption = { slug: string; label: string; hint?: string }
 

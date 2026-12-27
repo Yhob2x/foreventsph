@@ -14,6 +14,7 @@ use App\Enums\VerificationStatus;
 use App\Exceptions\ApiException;
 use App\Models\ContentReport;
 use App\Models\MediaAsset;
+use App\Models\PlatformSetting;
 use App\Models\Supplier;
 use App\Models\SupplierVerification;
 use App\Models\SupplierVerificationEvidence;
@@ -33,6 +34,9 @@ final class SupplierVerificationService
 {
     /** BR-292. */
     public const EVIDENCE_RETENTION_DAYS = 90;
+
+    /** Off until the owner of foreventsPh turns it on (WP-9.20): then an admin sees only submissions that need a person. */
+    public const AUTO_PUBLISH_KEY = 'publication_automatic';
 
     public function __construct(
         private readonly AuditLogger $audit,
@@ -155,7 +159,8 @@ final class SupplierVerificationService
             return;
         }
         if ($supplier->verification_status !== VerificationStatus::Verified) {
-            if ($supplier->status === SupplierStatus::Published) {
+            // A paused business can come back by itself, so a change made meanwhile must be seen as well.
+            if ($supplier->status === SupplierStatus::Published || $supplier->paused_at !== null) {
                 $this->reportIdentityChange($supplier, $verifiedAs, $changed);
             }
 
@@ -204,7 +209,7 @@ final class SupplierVerificationService
 
     /**
      * Other businesses with the same Facebook link or public phone (O-01), or the same or a similar name: a hint for the
-     * admin, never a block, because one owner may run several brands.
+     * admin, never a block, because one owner may run several brands. The same photo file counts too (WP-9.20).
      *
      * @return list<array{id: string, name: string, status: string, same: list<string>, same_owner: bool}>
      */
@@ -220,9 +225,12 @@ final class SupplierVerificationService
             ->filter(fn (string $name) => self::similarName($name, $supplier->name))->keys();
         $isOwner = fn ($members) => $members->where('supplier_users.role', SupplierMemberRole::Owner->value);
         $owners = $isOwner($supplier->members())->pluck('users.id');
+        $photoTwins = MediaAsset::query()->where('collection', MediaCollection::Portfolio)->where('supplier_id', '!=', $supplier->id)
+            ->whereIn('checksum_sha256', MediaAsset::query()->where('supplier_id', $supplier->id)->where('collection', MediaCollection::Portfolio)->select('checksum_sha256'))
+            ->distinct()->pluck('supplier_id');
 
         return $others()
-            ->where(fn ($query) => $query->whereIn('id', $lookalikes)
+            ->where(fn ($query) => $query->whereIn('id', $lookalikes->merge($photoTwins))
                 ->orWhere(fn ($q) => $q->where('status', SupplierStatus::Suspended)->whereHas('members', fn ($members) => $isOwner($members)->whereIn('users.id', $owners)))
                 ->when($page !== '', fn ($q) => $q->orWhereRaw("REPLACE(LOWER(facebook_url), '.', '') LIKE ?", ["%{$page}%"]))
                 ->when($phone !== '', fn ($q) => $q->orWhere('public_phone', $phone)))
@@ -237,6 +245,7 @@ final class SupplierVerificationService
                     'name' => $lookalikes->contains($other->id),
                     'Facebook link' => $page !== '' && self::pageUsername($other->facebook_url) === $page,
                     'phone' => $phone !== '' && $other->public_phone === $phone,
+                    'photo' => $photoTwins->contains($other->id),
                     // An owner may run several businesses; one of them suspended is what the admin must know.
                     'owner' => $other->same_owner && $other->status === SupplierStatus::Suspended,
                 ])),
@@ -404,18 +413,83 @@ final class SupplierVerificationService
             ])->save();
             $this->decisions->lift(ModerationActionType::BUSINESS_STATUS, ['supplier_id' => $locked->id]);
 
+            $held = $this->heldForReview($locked, $before);
             $this->audit->record('supplier.publication.submitted', $user, $locked, changes: [
                 'status' => ['before' => $before, 'after' => SupplierStatus::PendingReview->value],
+                'held_for' => $held,
             ]);
+
+            return $held === [] ? $this->publicationDecision($locked, null, 'publish') : $locked;
+        });
+    }
+
+    /**
+     * Why a submission waits for an admin; empty when it may go online by itself (WP-9.20). Everything a machine can check
+     * was checked before. A business that was refused, or looks like another one, always gets a person.
+     *
+     * @return list<string>
+     */
+    private function heldForReview(Supplier $supplier, string $before): array
+    {
+        if (! PlatformSetting::valueOf(self::AUTO_PUBLISH_KEY, false)) {
+            return ['automatic publishing is off'];
+        }
+
+        return array_values(array_filter([
+            $before === SupplierStatus::Rejected->value ? 'an admin asked for changes before' : null,
+            $supplier->verification_status === VerificationStatus::Revoked ? 'its verification was revoked' : null,
+            $this->sharedContacts($supplier) !== [] ? 'it looks like another business' : null,
+        ]));
+    }
+
+    /** The owner takes the profile offline for a while and brings it back, without an admin (WP-9.20). Nothing else changes. */
+    public function setPaused(Supplier $supplier, User $owner, bool $pause): Supplier
+    {
+        return DB::transaction(function () use ($supplier, $owner, $pause) {
+            $locked = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
+            if ($locked->status === SupplierStatus::Suspended) {
+                throw ApiException::supplierSuspended();
+            }
+            // An unpublished business without `paused_at` was taken offline by an admin, and only an admin brings it back.
+            if ($pause ? $locked->status !== SupplierStatus::Published : ($locked->status !== SupplierStatus::Unpublished || $locked->paused_at === null)) {
+                throw ValidationException::withMessages(['status' => $pause ? 'Only a published profile can be paused.' : 'This profile is not paused.']);
+            }
+            if (! $pause) {
+                $this->assertPublishable($locked);
+            }
+            $before = $locked->status->value;
+            $locked->forceFill(['status' => $pause ? SupplierStatus::Unpublished : SupplierStatus::Published, 'paused_at' => $pause ? now() : null])->save();
+            $this->audit->record($pause ? 'supplier.paused' : 'supplier.resumed', $owner, $locked, changes: ['status' => ['before' => $before, 'after' => $locked->status->value]]);
+            [$title, $body] = $pause
+                ? ['Your profile is paused', "{$owner->name} took {$locked->name} offline. Customers cannot find it until the owner puts it back."]
+                : ['Your profile is back online', "Customers can find {$locked->name} again."];
+            InAppNotice::toSupplier($locked, $pause ? 'supplier.paused' : 'supplier.resumed', $title, $body, '');
 
             return $locked;
         });
     }
 
-    /** @param  ?string  $shownReason  what the supplier reads, when $reason is a note for admins only (content reports) */
-    public function publicationDecision(Supplier $supplier, User $admin, string $action, ?string $reason = null, ?string $shownReason = null): Supplier
+    /** The same conditions as Supplier::scopePubliclyEligible, or "published" would still be invisible. */
+    private function assertPublishable(Supplier $supplier): void
     {
-        return DB::transaction(function () use ($supplier, $admin, $action, $reason, $shownReason) {
+        $missing = array_keys(array_filter([
+            'an active category' => ! $supplier->categories()->where('supplier_categories.is_active', true)->exists(),
+            'an active service area' => ! $supplier->serviceAreas()->where('locations.is_active', true)->exists(),
+            'a Facebook link' => FacebookMessengerUrl::fromFacebookUrl($supplier->facebook_url) === null,
+        ]));
+        if ($missing !== []) {
+            throw ValidationException::withMessages(['supplier' => 'Before publication the business still needs '.implode(', ', $missing).'.']);
+        }
+    }
+
+    /**
+     * @param  ?User  $admin  null when the system publishes after its own checks
+     * @param  ?string  $shownReason  what the supplier reads, when $reason is a note for admins only (content reports)
+     * @param  array{name: ?string, facebook_url: ?string}|null  $seen  what the admin's page showed; a change since then stops a publication
+     */
+    public function publicationDecision(Supplier $supplier, ?User $admin, string $action, ?string $reason = null, ?string $shownReason = null, ?array $seen = null): Supplier
+    {
+        return DB::transaction(function () use ($supplier, $admin, $action, $reason, $shownReason, $seen) {
             $locked = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
             $before = $locked->status->value;
 
@@ -430,7 +504,8 @@ final class SupplierVerificationService
 
             $allowed = match ($action) {
                 'publish' => [SupplierStatus::PendingReview, SupplierStatus::Unpublished],
-                'unpublish' => [SupplierStatus::Published],
+                // A paused one too, or its owner could put it back.
+                'unpublish' => $locked->paused_at === null ? [SupplierStatus::Published] : [SupplierStatus::Unpublished],
                 'reject' => [SupplierStatus::PendingReview],
                 'suspend' => [SupplierStatus::Published, SupplierStatus::Unpublished, SupplierStatus::PendingReview],
                 'reinstate' => [SupplierStatus::Suspended],
@@ -441,14 +516,16 @@ final class SupplierVerificationService
             }
 
             if ($action === 'publish') {
-                // The same conditions as Supplier::scopePubliclyEligible, or "published" would still be invisible.
-                $missing = array_keys(array_filter([
-                    'an active category' => ! $locked->categories()->where('supplier_categories.is_active', true)->exists(),
-                    'an active service area' => ! $locked->serviceAreas()->where('locations.is_active', true)->exists(),
-                    'a Facebook link' => FacebookMessengerUrl::fromFacebookUrl($locked->facebook_url) === null,
-                ]));
-                if ($missing !== []) {
-                    throw ValidationException::withMessages(['supplier' => 'Before publication the business still needs '.implode(', ', $missing).'.']);
+                if ($locked->paused_at !== null) {
+                    throw ValidationException::withMessages(['status' => 'The owner paused this profile. Only the owner can put it back online.']);
+                }
+                $this->assertPublishable($locked);
+                // The owner may have deleted photos while the profile waited.
+                if ($locked->status === SupplierStatus::PendingReview && ! $this->completeness->hasEnoughPhotos($locked)) {
+                    throw ValidationException::withMessages(['supplier' => 'Before publication the business still needs '.ProfileCompleteness::MIN_PHOTOS.' photos of its work.']);
+                }
+                if ($seen !== null && $seen !== $locked->only(['name', 'facebook_url'])) {
+                    throw ValidationException::withMessages(['status' => 'The business changed its name or Facebook link while you were reviewing. Check the new details, then decide again.']);
                 }
             }
 
@@ -458,6 +535,7 @@ final class SupplierVerificationService
                 // First publication only: a reinstated business must not jump to the top of "Newest" or pass as new.
                 'published_at' => $status === SupplierStatus::Published ? ($locked->published_at ?? now()) : $locked->published_at,
                 'suspended_at' => $status === SupplierStatus::Suspended ? now() : null,
+                'paused_at' => null, // an admin's decision replaces the owner's pause
             ])->save();
             // A suspended business's files leave the public disk, so photo links already shared stop working too.
             if ($action === 'suspend') {

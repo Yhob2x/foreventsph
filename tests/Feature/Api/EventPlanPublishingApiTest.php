@@ -337,7 +337,7 @@ class EventPlanPublishingApiTest extends TestCase
         $view($this->copier);
         $this->assertSame(1, $template->fresh()->views_count);
         $this->assertDatabaseHas('event_plan_template_daily_views', ['event_plan_template_id' => $template->id, 'views' => 1]);
-        $this->assertStringNotContainsString((string) $this->copier->id.'"', (string) json_encode(DB::table('event_plan_template_views')->pluck('visitor_hash')));
+        $this->assertStringNotContainsString('"'.$this->copier->id.'"', (string) json_encode(DB::table('event_plan_template_views')->pluck('visitor_hash')));
     }
 
     public function test_the_numbers_come_from_records_and_the_export_names_nobody(): void

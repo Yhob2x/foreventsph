@@ -92,6 +92,14 @@ class HelpChatApiTest extends TestCase
         $this->as($this->customer)->getJson(self::HELP)->assertJsonPath('data.started', false);
     }
 
+    public function test_many_visitor_questions_give_the_admins_one_notice(): void
+    {
+        foreach (['a@example.test', 'b@example.test'] as $email) {
+            $this->guest()->postJson(self::HELP.'/messages', ['body' => 'Is it free?', 'email' => $email])->assertCreated();
+        }
+        $this->assertSame([2, 1], [SupportThread::query()->count(), $this->admin->notifications()->count()]);
+    }
+
     public function test_a_new_question_opens_a_finished_chat_again(): void
     {
         $token = $this->postJson(self::HELP.'/messages', ['body' => 'One', 'email' => 'v@example.test'])->assertCreated()->getCookie(SupportService::COOKIE)->getValue();

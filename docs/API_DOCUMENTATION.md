@@ -1160,6 +1160,20 @@ Social media posts from recorded data. Permission `content-studio.manage`, else 
 - Audited: `content.*`, `content_template.*`, `supplier.promo_consent_given`, `supplier.promo_consent_withdrawn`.
 - Tests: `ContentStudioApiTest`, `ContentStudioMigrationTest`, `content-studio.test.tsx`, `content-studio.pw.ts`.
 
+### 5.30 Supplier self-service and system status — implemented (WP-9.20)
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| PUT | `/supplier/businesses/{supplier}/paused` | `paused` (boolean) | Owner only. `200 { data: { status, paused } }`; `422` when it is not published, not paused by the owner, or something required is missing; `409` when suspended |
+| GET | `/supplier/businesses/{supplier}/unavailable-dates` | — | `200 { data: ["YYYY-MM-DD"] }`, from today on |
+| PUT | `/supplier/businesses/{supplier}/unavailable-dates` | `from`, `to?` (today to 730 days ahead), `unavailable` (boolean) | `200` with the new list |
+| GET | `/suppliers/{slug}/availability?date=` | `date` | Public. `200 { data: { unavailable } }`; `false` means the supplier said nothing. `404` when not public |
+| GET | `/admin/system-status` | — | `admin.access`. `queue`, `scheduler` (`ok`, `late`, `never`), `failed_jobs`, `failed_tasks[]`, `refunds_asked` (null without `payments.manage`), `ranking_spikes`, `publication { automatic, published_by_system_7_days }` |
+| POST | `/admin/system-status/retry-jobs` | — | `settings.manage`. The same answer |
+| PUT | `/admin/publication-settings` | `automatic` (boolean) | `settings.manage`. The same answer |
+
+Changed: `GET /suppliers` and `GET /portfolio` accept `date` (`YYYY-MM-DD`, BR-097). `GET /featured` accepts every filter of `GET /suppliers`. The supplier's own business and the admin publication record have `paused`. `POST /admin/suppliers/{supplier}/publish` accepts `seen { name, facebook_url }` and refuses with `422` when they changed. `POST …/submit` may answer with `status: published` when automatic publishing is on. An album that a package shows cannot be deleted (`422`), and the same photo cannot be added twice (`422`). Support files are limited to 100 MB per person (`422`).
+
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
 All paths are relative to `/api/v1`. Each work package must confirm the final shape, add feature tests (auth, authorisation, validation, leakage) and update this table's status before merge.

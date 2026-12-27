@@ -160,12 +160,12 @@ class FeaturedPlacementService
      * @param  bool  $withWeeks  false outside the searches a week is sold for
      * @return Collection<int, FeaturedPlacement>
      */
-    public function live(?SupplierCategory $category, ?Location $location, array $words = [], bool $withWeeks = true): Collection
+    public function live(?SupplierCategory $category, ?Location $location, array $filters = [], bool $withWeeks = true): Collection
     {
         $weeks = $category === null || ! $withWeeks ? collect() : self::turns($this->liveWeeks($category, $location), LocalDate::now());
 
-        $matching = fn (Collection $placements) => empty($words['q']) ? $placements : $placements->whereIn('supplier_id',
-            Supplier::query()->whereKey($placements->pluck('supplier_id'))->matchingDiscovery($words)->pluck('id'));
+        $matching = fn (Collection $placements) => array_filter($filters, fn ($value) => $value !== null && $value !== [] && $value !== '') === [] ? $placements : $placements->whereIn('supplier_id',
+            Supplier::query()->whereKey($placements->pluck('supplier_id'))->matchingDiscovery($filters)->pluck('id'));
 
         return $matching($weeks->concat($this->liveGiven($category, $location))->unique('supplier_id')->values())->take(FeaturedPlacement::MAX)->values();
     }

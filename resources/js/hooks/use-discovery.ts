@@ -5,9 +5,12 @@ import { rememberSearch } from '@/lib/public/search-session'
 import { feedKey, getFeed, type FeedFilters, type WorkSort } from '@/lib/public/feed'
 
 // Filter panel keys (WP-2.2b); `sort` and `page` belong to the Suppliers tab only.
-const PANEL_KEYS = ['location', 'event', 'max_price', 'verified', 'packages', 'guests', 'attr'] as const
+const PANEL_KEYS = ['location', 'event', 'date', 'max_price', 'verified', 'packages', 'guests', 'attr'] as const
 // `attr=key:option,…` (WP-2.12): at most 6 pairs, the API's limit.
 const ATTR_PATTERN = /^[a-z0-9-]+:[a-z0-9-]+(,[a-z0-9-]+:[a-z0-9-]+){0,5}$/
+
+/** A real day as YYYY-MM-DD; the round trip refuses 31 February. */
+const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value)
 
 /** A filter the page fixes, e.g. the category on /categories/{slug} (WP-2.3a). */
 export type Locked = { category?: string; location?: string }
@@ -30,6 +33,7 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
   // Values the API would reject (422) are ignored, so a bad link or a typo never breaks the page.
   const valid = (key: (typeof PANEL_KEYS)[number], value: string) =>
     key === 'max_price' ? /^\d{1,10}(\.\d+)?$/.test(value)
+      : key === 'date' ? isDate(value)
       : key === 'verified' ? value === '1' || value === '0'
       : key === 'packages' ? value === '1'
       : key === 'guests' ? /^[1-9]\d{0,4}$/.test(value) && Number(value) <= 65535
@@ -88,6 +92,7 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
     category,
     location: locked.location ?? params.get('location') ?? '',
     event: params.get('event') ?? '',
+    date: params.get('date') ?? '',
     max_price: params.get('max_price') ?? '',
     verified: params.get('verified') ?? '',
     packages: params.get('packages') ?? '',
@@ -106,7 +111,7 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
     params, setParams, view, category, rawQ, q, filters, activeFilters, workSort, sortOptions, sortDefault, sortValue,
     sidebarValues, supplierFilters, withParams, href, categoryHref, locked,
     /** This page without search or filters. The chosen category goes last, once nothing else is left to clear, so an empty category is no dead end. */
-    clearHref: href({ ...(rawQ || activeFilters > 0 ? {} : { category: '' }), q: '', location: '', event: '', max_price: '', verified: '', packages: '', guests: '', attr: '', page: '' }),
+    clearHref: href({ ...(rawQ || activeFilters > 0 ? {} : { category: '' }), q: '', location: '', event: '', date: '', max_price: '', verified: '', packages: '', guests: '', attr: '', page: '' }),
     search: (text: string) => {
       rememberSearch(text)
       setParams(withParams({ q: text.trim() }))

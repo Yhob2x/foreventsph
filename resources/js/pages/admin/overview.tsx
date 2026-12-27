@@ -4,6 +4,7 @@ import { CheckCircleIcon, ChevronRightIcon } from 'dafyn'
 import { useEffect, useState } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
 import { StatTile } from '@/components/admin/stat-tile'
+import { SystemAttention } from '@/components/admin/system-attention'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonRows, SkeletonStats } from '@/components/skeletons'
 import { useAdminQueues } from '@/hooks/use-admin-queues'
@@ -89,6 +90,7 @@ export function AdminOverviewPage() {
 
   return (
     <AdminPage title="Overview" intro="What is waiting for a decision, and where to manage the rest.">
+      <SystemAttention />
       <section aria-labelledby="queues-heading" className="grid grid-cols-1 gap-3">
         <h2 id="queues-heading" className="text-lg font-semibold">Waiting for you</h2>
         {loading ? <SkeletonRows label="Loading the queues…" rows={QUEUES.length} /> : (

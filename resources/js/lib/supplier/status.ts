@@ -5,7 +5,7 @@ const STATUS_LABEL: Record<string, string> = {
   draft: 'Draft — not visible to customers',
   pending_review: 'Waiting for review — not visible yet',
   published: 'Published',
-  unpublished: 'Unpublished — not visible to customers',
+  unpublished: 'Offline — not visible to customers',
   rejected: 'Changes needed — not visible to customers',
   suspended: 'Suspended — not visible to customers',
 }
@@ -72,7 +72,7 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
     text: score < 100 ? `Next: ${missing[0].label}.` : 'Optional. Your profile is complete; details help customers compare.',
   })
 
-  if (business.status === 'pending_review') steps.push({ key: 'pending', title: 'Your profile is being reviewed', text: 'An admin checks it before it is published. You can keep editing.' })
+  if (business.status === 'pending_review') steps.push({ key: 'pending', title: 'Your profile is being reviewed', text: 'We check it before it is published. You can keep editing.' })
 
   // Only the owner can send evidence (SupplierVerificationService::submit), so an editor gets the news without a link.
   const owner = business.role === 'owner'

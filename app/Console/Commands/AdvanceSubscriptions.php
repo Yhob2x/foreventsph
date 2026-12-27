@@ -15,8 +15,8 @@ class AdvanceSubscriptions extends Command
     public function handle(SubscriptionService $billing, FeaturedWeekService $weeks): int
     {
         $this->info($billing->advance().' subscription(s) changed.');
-        $weeks->notices();
+        $failures = $weeks->notices();
 
-        return self::SUCCESS;
+        return $billing->failures + $failures === 0 ? self::SUCCESS : self::FAILURE;
     }
 }

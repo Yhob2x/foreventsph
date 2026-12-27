@@ -10,6 +10,7 @@ use App\Models\EventPlan;
 use App\Models\EventPlanMember;
 use App\Models\EventPlanTemplate;
 use App\Models\EventRequest;
+use App\Models\GeneratedContent;
 use App\Models\InquiryMessage;
 use App\Models\LeadDistribution;
 use App\Models\MediaAsset;
@@ -211,6 +212,7 @@ class PurgeOldPersonalData extends Command
         SupplierPackage::withTrashed()->where('supplier_id', $supplier->id)->forceDelete();
         SupplierService::withTrashed()->where('supplier_id', $supplier->id)->forceDelete();
         SupplierVerification::query()->where('supplier_id', $supplier->id)->where('is_disputed', false)->update(['supplier_note' => null]);
+        $this->erasePosts($supplier);
         PromoDesign::query()->where('supplier_id', $supplier->id)->delete();
         SavedReply::query()->where('supplier_id', $supplier->id)->delete();
         SupplierQuotation::query()->where('supplier_id', $supplier->id)->delete();
@@ -223,6 +225,19 @@ class PurgeOldPersonalData extends Command
         ])->saveQuietly();
 
         return true;
+    }
+
+    /**
+     * Content Studio posts that name the business and were never published (WP-9.20): they cannot be used any more, and hold
+     * its name, texts and photos. Published posts stay as the record of what was public; the owner decides about them.
+     */
+    private function erasePosts(Supplier $supplier): void
+    {
+        GeneratedContent::query()->whereJsonContains('supplier_ulids', $supplier->ulid)->whereDoesntHave('publications')
+            ->each(function (GeneratedContent $post): void {
+                Storage::disk('local')->deleteDirectory("content-studio/{$post->ulid}");
+                $post->delete();
+            });
     }
 
     /** @param array<string, int> $counts */

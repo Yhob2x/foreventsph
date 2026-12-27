@@ -20,7 +20,7 @@ const verificationDetailSchema = z.object({
   })),
 })
 const supplierItemSchema = z.object({
-  id: z.string(), name: z.string(), slug: z.string(), status: z.string(), status_reason: z.string().nullable(),
+  id: z.string(), name: z.string(), slug: z.string(), status: z.string(), paused: z.boolean().optional(), status_reason: z.string().nullable(),
   // Published but not public: what the profile still needs, in words.
   missing_for_visibility: z.array(z.string()).default([]),
   verification_status: z.string(), completeness_score: z.number(), base_location: z.string().nullable(),
@@ -90,8 +90,8 @@ export async function listSuppliers(status = 'pending_review', page = 1, q?: str
 export async function getSupplierReview(id: string) {
   return (await parse(api.get('/admin/suppliers/' + encodeURIComponent(id)), z.object({ data: supplierDetailSchema }))).data
 }
-export async function decideSupplier(id: string, action: 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate', reason?: string) {
-  return (await parse(api.post('/admin/suppliers/' + encodeURIComponent(id) + '/' + action, { reason }), z.object({ data: supplierItemSchema }))).data
+export async function decideSupplier(id: string, action: 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate', reason?: string, /** What the page showed: the server refuses to publish anything else. */ seen?: { name: string; facebook_url: string | null }) {
+  return (await parse(api.post('/admin/suppliers/' + encodeURIComponent(id) + '/' + action, { reason, ...(action === 'publish' && { seen }) }), z.object({ data: supplierItemSchema }))).data
 }
 /** Pick or unpick a photo for "Best of foreventsPh" (WP-2.4). Idempotent. */
 export async function setCurated(photoId: string, curated: boolean) {

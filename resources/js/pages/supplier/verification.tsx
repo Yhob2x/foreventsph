@@ -33,7 +33,7 @@ const acceptedFile = (file: File) => file.size <= MAX_FILE_BYTES
 const PUBLICATION_NOTE: Record<string, string> = {
   pending_review: 'An admin is checking your profile. You can keep editing it.',
   published: 'Customers can find your profile. Your edits appear right away.',
-  unpublished: 'foreventsPh took your profile offline. Only an admin can publish it again.',
+  unpublished: 'Your profile is offline. The note at the top of this page says why and how it comes back.',
   suspended: 'Your business is suspended, so it cannot be submitted.',
 }
 
@@ -118,7 +118,8 @@ export function SupplierVerificationPage() {
 
   const status = query.data?.status ?? 'not_submitted'
   const latest = query.data?.latest
-  const canSubmit = status !== 'pending' && status !== 'verified'
+  // The server refuses evidence of a suspended business; the banner on top says what to do.
+  const canSubmit = status !== 'pending' && status !== 'verified' && active.status !== 'suspended'
   const owner = active.role === 'owner'
 
   return (
@@ -128,7 +129,7 @@ export function SupplierVerificationPage() {
         <p className="mt-1 text-sm text-muted-foreground">Two separate checks: one puts your profile online, the other gives you the Verified badge.</p>
       </header>
 
-      <SectionCard id="publication-review" title="Go live" description="An admin checks your profile before customers can find it. You do not need the Verified badge for this.">
+      <SectionCard id="publication-review" title="Go live" description="Your profile is checked before customers can find it. You do not need the Verified badge for this.">
         <p className="mb-3 text-sm">Status: <strong>{businessStatusLabel(active.status)}</strong></p>
         {canSubmitForReview(active.status) ? (
           <Button asChild className="h-11"><Link href={`/supplier/${active.slug}`}>Continue the steps to go live</Link></Button>
@@ -147,6 +148,14 @@ export function SupplierVerificationPage() {
         {status === 'verified' && <p className="mt-2 text-sm text-muted-foreground">Your business is verified. If you change its name or Facebook link, the badge is hidden until an admin checks it again.</p>}
         {latest?.decision_reason && <p className="mt-2 text-sm text-muted-foreground">Admin feedback: {latest.decision_reason}</p>}
         {latest?.submitted_at && <p className="mt-1 text-xs text-muted-foreground">Submitted {manilaDate(latest.submitted_at)}</p>}
+        {latest && latest.evidence.length > 0 && (
+          <div className="mt-3 text-sm">
+            <h3 className="font-medium">What you sent</h3>
+            <ul className="mt-1 grid gap-0.5 break-words text-muted-foreground">
+              {latest.evidence.map((item) => <li key={item.id}>{item.file_name ?? item.url ?? 'File removed'}{item.note && `: ${item.note}`}</li>)}
+            </ul>
+          </div>
+        )}
         {canSubmit && !owner && <p className="mt-2 text-sm">Only the owner can send proof.</p>}
       </SectionCard>
 

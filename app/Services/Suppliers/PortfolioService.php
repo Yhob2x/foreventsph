@@ -44,6 +44,10 @@ final class PortfolioService
 
             $this->assertUnderPhotoCap($locked, 'image', 'Your plan allows {limit} photos.');
             $this->assertUnderStorageCap($locked, 'image');
+            // One whose processing failed may be sent again.
+            if ($locked->portfolioItems()->whereHas('mediaAsset', fn ($q) => $q->where('checksum_sha256', hash_file('sha256', $file->getRealPath()))->where('processing_status', '!=', MediaProcessingStatus::Failed))->exists()) {
+                throw ValidationException::withMessages(['image' => 'You already added this photo. Choose another one, or change the one in Manage photos.']);
+            }
 
             $asset = $this->storeOriginal($locked, $user, $file, MediaCollection::Portfolio);
 

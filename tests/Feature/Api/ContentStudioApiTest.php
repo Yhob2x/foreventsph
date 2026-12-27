@@ -345,6 +345,8 @@ class ContentStudioApiTest extends TestCase
         $this->as($this->admin);
 
         $this->get(self::API."/posts/{$ready['id']}/images/square/1?format=png")->assertStatus(409);
+        // The picture without a download format shows the same photo, so it stops too.
+        $this->get(self::API."/posts/{$ready['id']}/images/square/1")->assertStatus(409);
         $this->step($ready, 'publish', ['published_at' => '2027-01-20T12:00'])->assertStatus(409)->assertJsonPath('error.code', 'CONTENT_UNAVAILABLE');
         $this->step($waiting, 'approve')->assertStatus(409);
         $this->assertSame([], Storage::disk('local')->allFiles("content-studio/{$waiting['id']}"));

@@ -47,7 +47,7 @@ class PortfolioAlbumController extends Controller
     {
         Gate::authorize('update', $supplier);
         $data = $request->validate([
-            'albums' => ['required', 'array', 'min:1', 'max:100'],
+            'albums' => ['required', 'array', 'min:1', 'max:'.PortfolioAlbumService::MAX_ALBUMS],
             'albums.*' => ['required', 'string', 'size:26', 'distinct'],
         ]);
         $this->albums->reorder($supplier, $request->user(), $data['albums']);

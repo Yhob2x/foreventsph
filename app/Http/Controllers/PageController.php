@@ -63,16 +63,18 @@ class PageController extends Controller
         $plain = $request->query() === [];
         $market = Location::marketName();
 
-        return Inertia::render('home', ['bestOfMonth' => $ranking?->only(['month', 'title']), 'signedIn' => auth()->check(), 'hasPicks' => $hasPicks, 'hasRankings' => $rankings->hub()['lists'] !== []])->withViewData('meta', [
-            'title' => "foreventsPh | Event suppliers in {$market}",
-            'description' => "Discover event suppliers, portfolios, services and packages in {$market}.",
-            'url' => url('/'),
-        ])->withViewData('firstPhoto', $plain ? ImageSrcset::from($pick?->mediaAsset?->variants) : null)->withViewData('preload', ! $plain ? [] : array_values(array_filter([
-            $hasPicks ? '/api/v1/portfolio?curated=1&per_page=12' : null,
-            // A signed-in visitor's feed waits for their topics.
-            auth()->check() ? null : '/api/v1/portfolio?per_page=24',
-            '/api/v1/categories',
-        ])));
+        return Inertia::render('home', ['bestOfMonth' => $ranking?->only(['month', 'title']), 'signedIn' => auth()->check(), 'hasPicks' => $hasPicks, 'hasRankings' => $rankings->hub()['lists'] !== [],
+            // A row of one or two would look like an empty shop.
+            'hasNew' => Supplier::query()->publiclyEligible()->where('published_at', '>=', now()->subDays(60))->count() >= 4])->withViewData('meta', [
+                'title' => "foreventsPh | Event suppliers in {$market}",
+                'description' => "Discover event suppliers, portfolios, services and packages in {$market}.",
+                'url' => url('/'),
+            ])->withViewData('firstPhoto', $plain ? ImageSrcset::from($pick?->mediaAsset?->variants) : null)->withViewData('preload', ! $plain ? [] : array_values(array_filter([
+                $hasPicks ? '/api/v1/portfolio?curated=1&per_page=12' : null,
+                // A signed-in visitor's feed waits for their topics.
+                auth()->check() ? null : '/api/v1/portfolio?per_page=24',
+                '/api/v1/categories',
+            ])));
     }
 
     public function about(): Response

@@ -140,17 +140,20 @@ const GUEST_CATEGORIES = ['event-coordinators', 'event-styling-florists']
 const selectClass = `h-11 ${inputClass}`
 
 /** One form for every supplier category (WP-9.17). The category changes only what is suggested (lib/supplier/package-templates.ts). */
-export function PackageForm({ business, services, item, onSaved, onClose }: {
+export function PackageForm({ business, services, item, copyOf, onSaved, onClose }: {
   business: Business
   services: SupplierService[]
   item: SupplierPackage | null
+  /** A new package that starts from this one (WP-9.20). */
+  copyOf?: SupplierPackage
   onSaved: (saved: SupplierPackage) => void
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
   const categories = business.categories.filter((category) => category.is_active)
   const [start] = useState(() => draftOf(item, categories[0]?.slug ?? ''))
-  const [draft, setDraft] = useState(start)
+  // Compared with an empty form, so closing an unsaved copy asks first.
+  const [draft, setDraft] = useState(() => copyOf ? { ...draftOf(copyOf, ''), category: categories.some((one) => one.slug === copyOf.category?.slug) ? copyOf.category!.slug : '', name: `${copyOf.name} (copy)`.slice(0, 150) } : start)
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({})
   const set = (change: Partial<Draft>) => {
     setDraft((old) => ({ ...old, ...change }))
@@ -159,7 +162,7 @@ export function PackageForm({ business, services, item, onSaved, onClose }: {
   }
   const [previewing, setPreviewing] = useState(false)
   const [managing, setManaging] = useState<PortfolioAlbum | null>(null)
-  const [moreOpen, setMoreOpen] = useState(() => [...TEXT_DETAILS.map((key) => start[key]), start.service, ...start.exclusions].some(Boolean) || Object.keys(start.specs).length > 0)
+  const [moreOpen, setMoreOpen] = useState(() => [...TEXT_DETAILS.map((key) => draft[key]), draft.service, ...draft.exclusions].some(Boolean) || Object.keys(draft.specs).length > 0)
 
   // Category details are sent only once their definitions load, so a failed load never clears them.
   const details = useQuery({ queryKey: attributesKey(business.id), queryFn: () => getAttributes(business.id) })

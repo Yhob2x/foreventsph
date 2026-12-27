@@ -22,9 +22,11 @@ use App\Services\Promo\PromoStudioService;
 use App\Services\Suppliers\PortfolioService;
 use App\Support\Audit\AuditLogger;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Subscriptions with manual payment confirmation (WP-4.2, MASTER_BLUEPRINT §10.4, plan 2026-12-23-phase-4).
@@ -592,10 +594,27 @@ class SubscriptionService
         ]);
     }
 
+    /** How many rows the last advance() could not finish; they are tried again in the next hour. */
+    public int $failures = 0;
+
+    /** One broken row must not keep the others waiting. */
+    private function each(Closure $row): int
+    {
+        try {
+            return (int) $row();
+        } catch (Throwable $e) {
+            report($e);
+            $this->failures++;
+
+            return 0;
+        }
+    }
+
     /** Hourly (§10.4): period end → past_due with grace, or cancelled/expired; grace end → expired. */
     public function advance(?CarbonInterface $now = null): int
     {
         $now ??= now();
+        $this->failures = 0;
         $this->remindTrials($now);
         $changed = 0;
         $due = SupplierSubscription::query()
@@ -603,7 +622,7 @@ class SubscriptionService
             ->orWhere(fn ($q) => $q->where('status', SubscriptionStatus::PastDue)->where('grace_ends_at', '<=', $now))
             ->pluck('id');
         foreach ($due as $id) {
-            $changed += DB::transaction(function () use ($id, $now) {
+            $changed += $this->each(fn () => DB::transaction(function () use ($id, $now) {
                 $subscription = SupplierSubscription::query()->findOrFail($id);
                 $locked = $this->lock($subscription->supplier);
                 $subscription = SupplierSubscription::query()->whereKey($id)->lockForUpdate()->firstOrFail();
@@ -646,7 +665,7 @@ class SubscriptionService
                 InAppNotice::toSupplier($locked, 'subscription_ended', $subscription->isTrial() ? 'Your free trial ended' : 'Your plan ended', self::BACK_ON_FREE, 'plan');
 
                 return 1;
-            });
+            }));
         }
 
         return $changed;
@@ -658,7 +677,7 @@ class SubscriptionService
         $soon = SupplierSubscription::query()->where('status', SubscriptionStatus::Active)->whereNotNull('trial_user_id')
             ->where('trial_reminders', '<', 2)->where('current_period_end', '>', $now)->where('current_period_end', '<=', $now->copy()->addDays(3));
         foreach ($soon->clone()->pluck('id') as $id) {
-            DB::transaction(function () use ($soon, $id, $now) {
+            $this->each(fn () => DB::transaction(function () use ($soon, $id, $now) {
                 $trial = $soon->clone()->whereKey($id)->lockForUpdate()->with(['plan', 'supplier'])->first();
                 // A late run skips the first notice instead of sending both at once.
                 $stage = $trial?->current_period_end <= $now->copy()->addDay() ? 2 : 1;
@@ -669,7 +688,7 @@ class SubscriptionService
                 $end = $trial->current_period_end->timezone('Asia/Manila');
                 InAppNotice::toSupplier($trial->supplier, 'trial_ending', "Your free trial of {$trial->plan->name} ends ".($stage === 2 ? 'soon' : 'in 3 days'),
                     "It ends on {$end->format('F j, Y')} at {$end->format('g:i A')}. Then your business is on the Free plan. Nothing is deleted, and you lose no days if you pay before then.", 'plan');
-            });
+            }));
         }
     }
 

@@ -5,13 +5,13 @@ namespace App\Enums;
 /**
  * Why a considered candidate was or was not selected (`lead_matches.exclusion_reason`, BR-156). Names follow
  * DATABASE_DESIGN where it has one; `guests` and `entitlement` cover WP-3.1 filters the design predates.
- * `unavailable` is not used until `supplier_unavailable_dates` exists.
  */
 enum LeadMatchReason: string
 {
     case NotPublished = 'not_published';
     case NobodyToAnswer = 'nobody_to_answer'; // every member's account is suspended or closed
     case Location = 'location';
+    case Unavailable = 'unavailable'; // marked the event date as taken (BR-097)
     case NotVerified = 'not_verified';
     case Budget = 'budget';
     case Guests = 'guests';

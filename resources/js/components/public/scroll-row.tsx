@@ -47,9 +47,10 @@ export function ScrollRow({ as: Tag = 'div', label, className, children }: {
       </button>
     </div>
   )
+  // The row is `relative`, so screen-reader-only text in its items scrolls with it instead of widening the page.
   return (
     <div className="relative min-w-0 flex-1">
-      <Tag ref={(el: HTMLElement | null) => { scroller.current = el }} aria-label={label} className={cn('overflow-x-auto', className)}>
+      <Tag ref={(el: HTMLElement | null) => { scroller.current = el }} aria-label={label} className={cn('relative overflow-x-auto', className)}>
         {children}
       </Tag>
       {edges.start && edge('start')}

@@ -180,9 +180,14 @@ class SupplierReviewController extends Controller
     {
         $data = $request->validate([
             'reason' => [$requiresReason ? 'required' : 'nullable', 'string', 'min:5', 'max:2000'],
+            // The name and Facebook link the admin was looking at.
+            'seen' => ['sometimes', 'array:name,facebook_url'],
+            'seen.name' => ['required_with:seen', 'string'],
+            'seen.facebook_url' => ['nullable', 'string'],
         ]);
         $record = Supplier::where('ulid', $ulid)->firstOrFail();
-        $updated = $this->reviews->publicationDecision($record, $request->user(), $action, $data['reason'] ?? null);
+        $seen = isset($data['seen']) ? ['name' => $data['seen']['name'], 'facebook_url' => $data['seen']['facebook_url'] ?? null] : null;
+        $updated = $this->reviews->publicationDecision($record, $request->user(), $action, $data['reason'] ?? null, seen: $seen);
 
         return response()->json(['data' => $this->summary($updated)]);
     }
@@ -201,6 +206,7 @@ class SupplierReviewController extends Controller
             'name' => $supplier->name,
             'slug' => $supplier->slug,
             'status' => $supplier->status->value,
+            'paused' => $supplier->paused_at !== null,
             'status_reason' => $supplier->status_reason,
             // Published but not public: what it still needs, in words.
             'missing_for_visibility' => $supplier->missingForVisibility(),

@@ -24,6 +24,8 @@ const businessSchema = z.object({
   logo: imageSchema,
   cover: imageSchema,
   status: z.string(),
+  /** The owner took it offline and can put it back (WP-9.20); an unpublished business without it was taken offline by an admin. */
+  paused: z.boolean().optional(),
   verification_status: z.string(),
   role: z.string().nullable(),
   categories: z.array(z.object({ slug: z.string(), name: z.string(), is_primary: z.boolean(), is_active: z.boolean(), presentation: z.string().default('gallery') })),
@@ -325,6 +327,14 @@ export async function deleteBusiness(id: string, confirmName: string) {
     throw toApiError(error)
   }
 }
+
+/** Offline for a while and back, by the owner (WP-9.20). */
+export const setBusinessPaused = (id: string, paused: boolean) => call(() => api.put(`${base(id)}/paused`, { paused }), z.object({ status: z.string(), paused: z.boolean() }))
+
+/** Dates the business cannot take (BR-097), from today on. */
+export const unavailableDatesKey = (id: string) => ['supplier', 'business', id, 'unavailable-dates'] as const
+export const getUnavailableDates = (id: string) => call(() => api.get(`${base(id)}/unavailable-dates`), z.array(z.string()))
+export const setUnavailableDates = (id: string, input: { from: string; to: string; unavailable: boolean }) => call(() => api.put(`${base(id)}/unavailable-dates`, input), z.array(z.string()))
 
 /** Replaces a whole selection; for categories the first slug becomes the primary category. */
 export function replaceSelection(id: string, kind: SelectionKind, slugs: string[]) {

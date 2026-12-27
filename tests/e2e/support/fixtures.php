@@ -196,6 +196,11 @@ foreach (['desktop', 'phone'] as $project) {
         'starts_at' => $monday->copy()->utc(), 'ends_at' => $monday->copy()->addWeek()->utc(), 'label' => FeaturedLabel::Featured,
         'subscription_payment_id' => $weekPayment->id, 'booked_at' => now(), 'created_by_user_id' => $users["featurer-{$project}"]->id,
     ]);
+    // E2E-31: a business that marks dates and pauses its profile, in a category no other test looks at.
+    $breaks = $supplier(['slug' => "breaks-{$project}", 'name' => "Sample Breaks {$project}", 'facebook_url' => "https://www.facebook.com/example.breaks.{$project}"], true);
+    $breaks->categories()->sync([SupplierCategory::where('slug', 'hair-makeup')->value('id') => ['is_primary' => true, 'sort_order' => 0]]);
+    $users["pauser-{$project}"] = $user("pauser-{$project}@example.test", "Test Pauser {$project}", 'supplier');
+    $breaks->members()->attach($users["pauser-{$project}"]->id, ['role' => SupplierMemberRole::Owner->value, 'accepted_at' => now()]);
     // E2E-19: one person plans and publishes, one helps, one copies the published plan.
     foreach (['planner' => 'Test Planner', 'helper' => 'Test Helper', 'copier' => 'Test Copier'] as $role => $name) {
         $users["{$role}-{$project}"] = $user("{$role}-{$project}@example.test", $name, 'customer');

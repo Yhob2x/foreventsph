@@ -8,14 +8,13 @@ import { PAUSED_TEXT, PhotoDrop, RightsCheckbox, UploadTile } from '@/components
 import { SectionCard } from '@/components/supplier/section-card'
 import { StepNav, type FormStep } from '@/components/supplier/step-nav'
 import { useEntitlements } from '@/hooks/use-business'
-import { useLeaveWarning } from '@/hooks/use-leave-warning'
+import { useReportUnsaved } from '@/hooks/use-leave-warning'
 import { usePhotoUploads } from '@/hooks/use-photo-uploads'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import type { Business } from '@/lib/supplier/api'
 import { MIN_PHOTOS, stepPhotos } from '@/lib/supplier/go-live'
 import { deletePortfolioItem, itemName, type PortfolioItem } from '@/lib/supplier/portfolio-api'
 import { toast } from '@/lib/toast'
-import { useReportUnsaved } from '@/lib/unsaved'
 
 /** Photos are uploaded here, as soon as they are chosen: the supplier never leaves the form for them. */
 export function PhotosStep({ business, items, step }: { business: Business; items: PortfolioItem[]; step: FormStep }) {
@@ -31,7 +30,6 @@ export function PhotosStep({ business, items, step }: { business: Business; item
   })
   // Leaving the step would stop the upload.
   useReportUnsaved(uploading || waiting.length > 0)
-  useLeaveWarning(uploading || waiting.length > 0)
   const shown = items.filter((item) => item.type === 'image' && item.moderation_status !== 'removed')
   const count = stepPhotos(items).length
   const missing = MIN_PHOTOS - count

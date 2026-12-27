@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\Admin\SupplierMessageController as AdminSupplierMes
 use App\Http\Controllers\Api\Admin\SupplierRankingController as AdminSupplierRankingController;
 use App\Http\Controllers\Api\Admin\SupplierReviewController as AdminSupplierReviewController;
 use App\Http\Controllers\Api\Admin\SupportController as AdminSupportController;
+use App\Http\Controllers\Api\Admin\SystemStatusController as AdminSystemStatusController;
 use App\Http\Controllers\Api\Admin\TwoFactorController as AdminTwoFactorController;
 use App\Http\Controllers\Api\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Api\Admin\VerificationController as AdminVerificationController;
@@ -96,6 +97,7 @@ use App\Http\Controllers\Api\Supplier\StatsController;
 use App\Http\Controllers\Api\Supplier\SupplierRankingController;
 use App\Http\Controllers\Api\Supplier\SupplierVerificationController;
 use App\Http\Controllers\Api\Supplier\TeamController;
+use App\Http\Controllers\Api\Supplier\UnavailableDateController;
 use App\Http\Controllers\Api\SupplierInviteController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
 use App\Http\Controllers\Api\Taxonomy\EventTypeController;
@@ -143,6 +145,7 @@ Route::prefix('v1')
         Route::get('/categories/{category:slug}/suppliers', [SupplierDiscoveryController::class, 'byCategory'])->name('categories.suppliers');
         Route::get('/locations/{location:slug}/suppliers', [SupplierDiscoveryController::class, 'byLocation'])->name('locations.suppliers');
         Route::get('/suppliers/{supplier:slug}', [SupplierDiscoveryController::class, 'show'])->name('suppliers.show');
+        Route::get('/suppliers/{supplier:slug}/availability', [SupplierDiscoveryController::class, 'availability'])->name('suppliers.availability');
         Route::post('/suppliers/{supplier:slug}/views', [SupplierActivityController::class, 'view'])->middleware('throttle:views')->name('suppliers.views.store');
         Route::post('/suppliers/{supplier:slug}/contact-clicks', [SupplierActivityController::class, 'contact'])->middleware('throttle:contact-clicks')->name('suppliers.contact-clicks.store');
         // Visits through a shared link (?ref=share-…); private count, same de-duplication as profile views.
@@ -414,6 +417,10 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}/verification', [SupplierVerificationController::class, 'show'])->name('verification.show');
                 Route::post('/{supplier:ulid}/verification', [SupplierVerificationController::class, 'store'])->middleware('throttle:uploads')->name('verification.store');
                 Route::post('/{supplier:ulid}/submit-for-review', [SupplierVerificationController::class, 'submitForReview'])->name('publication.submit');
+                // The owner's own controls (WP-9.20): offline for a while, and dates the business cannot take.
+                Route::put('/{supplier:ulid}/paused', [SupplierVerificationController::class, 'pause'])->middleware('throttle:10,1')->name('publication.pause');
+                Route::get('/{supplier:ulid}/unavailable-dates', [UnavailableDateController::class, 'index'])->name('unavailable-dates.index');
+                Route::put('/{supplier:ulid}/unavailable-dates', [UnavailableDateController::class, 'update'])->name('unavailable-dates.update');
             });
 
         // The second sign-in step of super admins (BR-313).
@@ -561,6 +568,13 @@ Route::prefix('v1')
                 // Matching (WP-3.1).
                 Route::post('/event-requests/{eventRequest:ulid}/match', [AdminEventRequestController::class, 'match'])->name('event-requests.match');
             });
+
+        // Background work and signals for the overview (WP-9.20).
+        Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:admin.access'])->group(function () {
+            Route::get('/system-status', [AdminSystemStatusController::class, 'show'])->name('system-status.show');
+            Route::post('/system-status/retry-jobs', [AdminSystemStatusController::class, 'retry'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('system-status.retry');
+            Route::put('/publication-settings', [AdminSystemStatusController::class, 'publication'])->middleware('can:settings.manage')->name('publication-settings.update');
+        });
 
         // OD-15 matching limits (WP-3.1).
         Route::prefix('admin')->name('admin.')

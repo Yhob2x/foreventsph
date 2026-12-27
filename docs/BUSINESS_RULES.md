@@ -24,7 +24,7 @@
 | ID | Rule | Source | Enforcement | Phase |
 |---|---|---|---|---|
 | BR-001 | A supplier is **publicly eligible** only when `status = published`, it is not soft-deleted, it has no active suspension, it has at least one active category and at least one active service location, and it has a Facebook link (`facebook_url`, a business Page or a personal profile, owner decision 2026-12-26; Messenger is the inquiry channel, owner decision 2026-12-20). Submission for review is refused without a convertible Facebook link or with fewer than 3 photos customers can see (owner decision 2026-12-26), and a submitted or published business cannot clear it. Only eligible suppliers appear in search, category and location pages, rankings, sitemaps, featured slots and matching. (§7.2) | [R] | Service (shared query scope), Policy | 1 |
-| BR-002 | Supplier status changes follow `draft` → `pending_review` → `published` ⇄ `unpublished`, plus `suspended` and `rejected`. Any other transition is refused. (§4.4) | [R] | Service (state machine), Validation | 1 |
+| BR-002 | Supplier status changes follow `draft` → `pending_review` → `published` ⇄ `unpublished`, plus `suspended` and `rejected`. Any other transition is refused. An admin's `unpublished` is lifted only by an admin. The owner may pause a published profile and put it back; that is `unpublished` with `paused_at`, and any admin decision ends the pause. A first submission is published by the system only when the setting `publication_automatic` is on (default off) and nothing speaks against it: no possible duplicate (BR-031), no earlier refusal, no revoked verification. (§4.4; WP-9.20) | [R] | Service (state machine), Validation | 1 |
 | BR-003 | Only users linked to the supplier through `supplier_users` may edit it, its services, packages and portfolio; admins have oversight. (§3.2, §13, §15) | [C]/[R] | Policy | 1 |
 | BR-004 | No placeholder or sample suppliers on public pages. A category or location page with no eligible supplier is not promoted, not linked from navigation and not indexed. (§19; ADR-0002 carried-forward SEO rules) | [R] | Service (sitemap, listings), UI | 1 |
 | BR-005 | Submitting for review requires a verified email, at least one category and at least one service area (so that BR-001 can be met on approval). Any further minimum (e.g. number of portfolio photos) is [TBD, new]. | [R]† — derived from §4.2 order and BR-001 | Validation, Service | 1 |
@@ -47,7 +47,7 @@
 | BR-028 | Verification evidence files are stored on a private disk, never at a public URL. Submitting supplier members can view their own submission metadata, external links and admin feedback; file contents are downloadable only by authorized admins through a protected endpoint. Admin review and file access are audited. | [R] (§11.3, §15) | Policy, Service | 1 |
 | BR-029 | When an owner (BR-030) changes the **name or Facebook Page** of a verified business, the edit goes live (BR-008) but the business returns to `pending` review and the Verified badge is hidden until an admin approves. Letter case, spaces and another address of the same Page do not count as a change. All team members are told who changed it. | [C] owner decision O-01, 2026-12-24 | Service (same transaction), UI | 1 |
 | BR-030 | Only an **owner** changes the business name, profile link (slug), public email, public phone, website and social pages (Facebook, Instagram, TikTok). Editors see them and keep editing the rest of the profile, the address included. | [C] owner decision O-01, 2026-12-24 | Policy, Service, UI | 1 |
-| BR-031 | When another business has the same Facebook Page, the same public phone, or the same or a similar name, admins see a "possible duplicate" warning in Verification review and Publication review, with a note when both have the same owner. It never blocks anything: one owner may run several brands. Suppliers do not see it. When a published business **without** the Verified badge changes its name or Facebook Page, admins get an automatic content report; the business stays online meanwhile (BR-008), and one open report per business is enough. | [C] owner decision O-01, 2026-12-24; name match and report: audit fix M-02, 2026-12-25 | Service, UI | 1 |
+| BR-031 | When another business has the same Facebook Page, the same public phone, the same portfolio photo, or the same or a similar name, admins see a "possible duplicate" warning in Verification review and Publication review, with a note when both have the same owner. It never blocks anything: one owner may run several brands. Suppliers do not see it. When a published business **without** the Verified badge changes its name or Facebook Page, admins get an automatic content report; the business stays online meanwhile (BR-008), and one open report per business is enough. | [C] owner decision O-01, 2026-12-24; name match and report: audit fix M-02, 2026-12-25 | Service, UI | 1 |
 | BR-032 | When a business has more people than its plan's team size (`team.max_members`), nobody is removed: owners and the editors who joined first keep working, and the other editors can **only view** until the plan or the team makes room. | [C] owner decision O-04, 2026-12-24 | Policy, UI | 4 |
 
 ## 3. Categories, event types, locations and service areas
@@ -64,7 +64,7 @@
 | BR-047 | A business holds at most **5 categories**; the first one is its primary category. (WP-1.4 proposal) | [R] | Validation (`SupplierProfileService`) | 1 |
 | BR-048 | One account manages at most **5 businesses**; adding a business needs a verified email. (WP-1.4 proposal) | [R] | Service | 1 |
 | BR-049 | A suspended business cannot be edited by its members until an admin lifts the suspension (`409 SUPPLIER_SUSPENDED`). (WP-1.4 proposal) | [R] | Service | 1 |
-| BR-050 | Profile completeness (Phase 1 weights, total 100): tagline 8, description ≥ 80 characters 16, base location 8, ≥ 1 active category 16, ≥ 1 active service area 16, a public contact channel 8, ≥ 1 active event type 8, ≥ 1 active service 10, and ≥ 1 active package 10. Portfolio completeness weighting is deferred for a separate review; WP-1.6 does not alter the existing 100-point score. (WP-1.5) | [R] | Service (ProfileCompleteness) | 1 |
+| BR-050 | Profile completeness (Phase 1 weights, total 100): tagline 4, description ≥ 80 characters 16, base location 8, ≥ 1 active category 16, ≥ 1 active service area 16, Facebook link 4, ≥ 1 active event type 4, ≥ 3 photos 16, logo 6, and ≥ 1 service or package 10. (WP-1.5) | [R] | Service (ProfileCompleteness) | 1 |
 
 ## 4. Portfolio
 
@@ -90,7 +90,7 @@
 | BR-081 | A package uses one explicit price type: `fixed` (required `price_from`, no `price_to`), `starting_at` (required `price_from`, no `price_to`), `range` (both prices required and `price_to ≥ price_from`), or `on_request` (both numeric prices are null). Display copy never presents a starting price as a quote or final price. | [R]† — honest-copy principle (§9.1) applied to prices | Validation, Service, UI | 1 |
 | BR-082 | A package with `price_type = on_request` displays "Price on request". Unpriced suppliers stay in results but sort after priced matches when a budget filter is set. (§7.3) | [R] | Service, UI | 1 |
 | BR-083 | A supplier passes the budget filter when at least one active package has `price_from` ≤ the customer's maximum. (§7.3) | [R] | Service | 1 |
-| BR-084 | "Price low→high" sorts by the supplier's lowest active `price_from`; suppliers without prices come last. | [R]† — needed to make the §7.4 sort testable | Service | 1 |
+| BR-084 | "Price low→high" and "high→low" sort by the supplier's lowest active `price_from`. A price per person is multiplied by the guest number; without one, suppliers who only have such prices come after the others. Suppliers without prices come last. (WP-9.20) | [R]† — needed to make the §7.4 sort testable | Service | 1 |
 | BR-085 | foreventsPh never collects payment for packages or events. (§2.2) | [R] | Process, UI | All |
 
 ## 6. Search ranking fairness
@@ -104,7 +104,7 @@
 | BR-094 | Response rate affects ranking only after a minimum sample (value [TBD, new]). | [R] (§7.4) | Service | 3 |
 | BR-095 | The profile-completeness contribution is capped so that volume of content cannot dominate relevance. (§7.4) | [R] | Service | 1 |
 | BR-096 | "Most viewed" sorts by profile views (BR-270) in the trailing 30 days. | [R] (§7.4) | Service | 1 |
-| BR-097 | Availability: an explicit `supplier_unavailable_dates` entry excludes the supplier for that date; no data means "unknown", never "available". (§7.3) | [R] | Service | 1 (filter) / owner module [TBD, new] |
+| BR-097 | Availability: an explicit `supplier_unavailable_dates` entry excludes the supplier for that date; no data means "unknown", never "available". Suppliers mark dates under Services, up to 730 days ahead. The dates count in search, matching and open jobs. Customers never see the list; they get an answer for their own date and may still ask. (§7.3; WP-9.20) | [R] | Service, UI | 9 |
 | BR-098 | Suppliers equal on every ranking factor take turns: their order moves on each Manila day and stays the same within the day, ending in a fixed key, so pagination is stable. (WP-9.8) | [R]† — prevents suppliers appearing on two pages or none | Service | 1 |
 | BR-099 | Search uses MySQL only (`LIKE`, the taxonomy tables and the admin's search words, no FULLTEXT since 2026-12-23); spelling is compared in the app against our own words. No external search or AI service. | [C] (§7.3) | Service | 1 |
 | BR-100 | Suppliers take turns in the photo feed, in every order a visitor can choose: one photo per supplier per turn. Newest: each supplier's newest photo first. Most appreciated and Most viewed: each supplier's photo with the highest count first, highest count at the top; photos with a count of 0 come last. Admin picks (Best of foreventsPh) keep their own order. (Owner decision 2026-12-23; O-10, 2026-12-25) | [C] | Service, tests | 2 |
@@ -349,6 +349,7 @@
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.10.0 | 2026-12-27 | BR-002 pause and automatic publishing, BR-031 same photo, BR-084 prices per person, BR-097 dates; BR-050 text follows the code (WP-9.20) |
 | 0.9.0 | 2026-12-27 | BR-380 whole-event packages wait for every supplier's answer (WP-9.17) |
 | 0.8.0 | 2026-12-25 | BR-377 to BR-379 town pages, guides and opening towns (WP-5.2, WP-5.5) |
 | 0.7.0 | 2026-12-25 | BR-376 featured weeks; BR-252, BR-255 and BR-256 changed (OD-07, WP-4.9) |

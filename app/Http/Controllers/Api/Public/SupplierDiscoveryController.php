@@ -12,6 +12,7 @@ use App\Models\SupplierCategory;
 use App\Services\Discovery\SearchGuide;
 use App\Support\Discovery\AttributeFilter;
 use App\Support\Discovery\SearchQuery;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -30,6 +31,8 @@ class SupplierDiscoveryController extends Controller
             'category' => ['sometimes', 'string', 'max:160'],
             'location' => ['sometimes', 'string', 'max:160'],
             'event' => ['sometimes', 'string', 'max:160'],
+            // Leaves out suppliers who marked this date as taken (BR-097).
+            'date' => ['bail', 'sometimes', 'date_format:Y-m-d'],
             'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
             'verified' => ['sometimes', 'boolean'],
             'packages' => ['sometimes', 'boolean'],
@@ -101,6 +104,15 @@ class SupplierDiscoveryController extends Controller
         return new PublicSupplierResource($supplier);
     }
 
+    /** Whether the business marked this date as taken (BR-097). "No" means it said nothing, not that it is free. */
+    public function availability(Request $request, Supplier $supplier): JsonResponse
+    {
+        abort_unless(Supplier::query()->whereKey($supplier->getKey())->publiclyEligible()->exists(), 404);
+        $date = $request->validate(['date' => ['required', 'date_format:Y-m-d']])['date'];
+
+        return response()->json(['data' => ['unavailable' => $supplier->unavailableDates()->whereDate('date', $date)->exists()]]);
+    }
+
     private function results(array $filters, bool $logged = false)
     {
         $started = hrtime(true);
@@ -121,11 +133,9 @@ class SupplierDiscoveryController extends Controller
         } elseif ($sort === 'most_viewed') {
             $query->orderByDesc('views_30d')->orderBy('id');
         } elseif ($sort === 'price_low') {
-            $query->orderByRaw('CASE WHEN min_package_price IS NULL THEN 1 ELSE 0 END')
-                ->orderBy('min_package_price')->orderBy('name');
+            $query->orderByPackagePrice(isset($filters['guests']) ? (int) $filters['guests'] : null, cheapestFirst: true);
         } elseif ($sort === 'price_high') {
-            $query->orderByRaw('CASE WHEN min_package_price IS NULL THEN 1 ELSE 0 END')
-                ->orderByDesc('min_package_price')->orderBy('name');
+            $query->orderByPackagePrice(isset($filters['guests']) ? (int) $filters['guests'] : null, cheapestFirst: false);
         } else {
             // Guests (§6): suppliers whose packages fit come before those without guest data.
             if (isset($filters['guests'])) {

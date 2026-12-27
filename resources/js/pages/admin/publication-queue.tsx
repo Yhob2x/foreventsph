@@ -8,6 +8,7 @@ import { EmptyState, Pagination } from '@/components/admin/list-states'
 import { SkeletonPanel, SkeletonTable, Updating } from '@/components/skeletons'
 import { ReasonDialog } from '@/components/admin/reason-dialog'
 import { SharedContacts } from '@/components/admin/shared-contacts'
+import { AutomaticPublication } from '@/components/admin/system-attention'
 import { StatusPill } from '@/components/admin/status-badge'
 import { StatusChips } from '@/components/admin/status-chips'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -130,6 +131,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
         <SharedContacts items={data.shared_contacts} />
         {data.tagline && <p className="mt-3 font-medium">{data.tagline}</p>}
         <p className="mt-3 max-w-prose text-sm break-words whitespace-pre-line">{data.description || 'No business description provided.'}</p>
+        {data.paused && <p className="mt-3 text-sm font-medium">The owner paused this profile and can put it back online. Unpublish it to stop that.</p>}
         {data.status_reason && <p className="mt-3 text-sm break-words"><span className="font-medium">Previous decision:</span> {data.status_reason}</p>}
       </div>
 
@@ -229,8 +231,8 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
           <Button size="lg" variant="destructive" disabled={busy} onClick={() => onAct('reject')}>Reject submission</Button>
         </>}
         {/* An unpublished or reinstated business cannot resubmit itself; only an admin brings it back (BR-002). */}
-        {data.status === 'unpublished' && <Button size="lg" disabled={busy} onClick={() => onAct('publish')}>Publish supplier</Button>}
-        {data.status === 'published' && <Button size="lg" variant="outline" disabled={busy} onClick={() => onAct('unpublish')}>Unpublish</Button>}
+        {data.status === 'unpublished' && !data.paused && <Button size="lg" disabled={busy} onClick={() => onAct('publish')}>Publish supplier</Button>}
+        {(data.status === 'published' || data.paused) && <Button size="lg" variant="outline" disabled={busy} onClick={() => onAct('unpublish')}>Unpublish</Button>}
         {['published', 'unpublished', 'pending_review'].includes(data.status) && <Button size="lg" variant="destructive" disabled={busy} onClick={() => onAct('suspend')}>Suspend</Button>}
         {data.status === 'suspended' && <Button size="lg" variant="outline" disabled={busy} onClick={() => onAct('reinstate')}>Reinstate</Button>}
       </div>
@@ -285,9 +287,9 @@ export function AdminPublicationQueuePage() {
   const detail = useQuery({ queryKey: [...adminSuppliersKey, 'detail', selected], queryFn: () => getSupplierReview(selected!), enabled: !!selected })
 
   // The decision opens a dialog; the API requires a reason for everything but publish.
-  const [pending, setPending] = useState<{ id: string; name: string; action: Action } | null>(null)
+  const [pending, setPending] = useState<{ id: string; name: string; action: Action; seen: { name: string; facebook_url: string | null } } | null>(null)
   const decision = useMutation({
-    mutationFn: ({ id, action, reason }: { id: string; name: string; action: Action; reason?: string }) => decideSupplier(id, action, reason),
+    mutationFn: ({ id, action, reason, seen }: { id: string; name: string; action: Action; reason?: string; seen: { name: string; facebook_url: string | null } }) => decideSupplier(id, action, reason, seen),
     onSuccess: (_, { id, name, action }) => {
       setPending(null)
       // Working through the queue: go on with the next business. Elsewhere stay on the record and its new status.
@@ -304,7 +306,7 @@ export function AdminPublicationQueuePage() {
   const act = (action: Action) => {
     if (!detail.data) return
     decision.reset()
-    setPending({ id: detail.data.id, name: detail.data.name, action })
+    setPending({ id: detail.data.id, name: detail.data.name, action, seen: { name: detail.data.name, facebook_url: detail.data.facebook_url } })
   }
 
   return (
@@ -321,6 +323,7 @@ export function AdminPublicationQueuePage() {
         </>
       ) : (
         <>
+          <AutomaticPublication />
           <StatusChips label="Publication status" value={status} options={STATUSES} onChange={(value) => filter({ status: value })} />
           <FilterBar>
             <FilterField label="Search by business name">

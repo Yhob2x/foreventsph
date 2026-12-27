@@ -8,7 +8,7 @@ import { discoveryKeys, getCategory } from '@/lib/public/discovery'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { cn } from '@/lib/utils'
 
-export type SidebarValues = { category: string; location: string; event: string; max_price: string; verified: string; packages: string; guests: string; attr: string }
+export type SidebarValues = { category: string; location: string; event: string; date: string; max_price: string; verified: string; packages: string; guests: string; attr: string }
 /** All discovery filters, Suppliers sort included. */
 export type FilterValues = SidebarValues & { q: string; sort: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed' }
 
@@ -59,6 +59,7 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
     if (ok && amount !== values.max_price) onChange({ max_price: amount })
   }
 
+  const [today] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))
   const [guestsError, setGuestsError] = useState(false)
   const applyGuests = (value: string) => {
     const guests = value.replace(/[,\s]/g, '')
@@ -85,7 +86,7 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
       {active && (
         <button
           type="button"
-          onClick={() => onChange({ category: '', location: '', event: '', max_price: '', verified: '', packages: '', guests: '', attr: '' })}
+          onClick={() => onChange({ category: '', location: '', event: '', date: '', max_price: '', verified: '', packages: '', guests: '', attr: '' })}
           className="mb-1 min-h-11 text-sm font-semibold text-brand-strong underline-offset-4 hover:underline"
         >
           Clear filters
@@ -112,6 +113,11 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
           <option value="">{events.isPending ? 'Loading…' : 'Any event'}</option>
           {events.data?.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
         </select>
+      </Section>
+      <Section title="Event date">
+        <label htmlFor="filter-date" className="sr-only">Event date</label>
+        <input id="filter-date" type="date" key={values.date} defaultValue={values.date} min={today} aria-describedby="filter-date-hint" onBlur={(e) => { if (e.target.value !== values.date && e.target.validity.valid) onChange({ date: e.target.value }) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} className={field} />
+        <p id="filter-date-hint" className="mt-1 text-sm text-muted-foreground">Leaves out suppliers who said they cannot take this date. Ask the others whether they are free.</p>
       </Section>
       <Section title="Budget">
         <label htmlFor="filter-budget" className="sr-only">Price up to (₱)</label>

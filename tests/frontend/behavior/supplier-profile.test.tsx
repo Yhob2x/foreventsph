@@ -8,6 +8,7 @@ import * as portfolioApi from '@/lib/supplier/portfolio-api'
 import * as publicApi from '@/lib/taxonomy/public'
 import { createBusiness, createEntitlements } from '../fixtures/business'
 import { createMe } from '../fixtures/me'
+import { router } from '../support/inertia'
 import { renderRoute } from '../support/render-with-providers'
 
 vi.mock('@/lib/auth/api', async (importOriginal) => {
@@ -156,6 +157,21 @@ describe('supplier business profile', () => {
     await user.keyboard('{Escape}')
     expect(confirm).toHaveBeenCalledOnce()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    confirm.mockRestore()
+  })
+
+  it('asks once before a reload, or another page, would lose text in two sections', async () => {
+    const user = userEvent.setup()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await openEditor(user)
+    await user.type(await screen.findByLabelText('Tagline (optional)'), 'Weddings')
+    await user.type(screen.getByLabelText(/^Website/), 'studio.example')
+    const reload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(reload)
+    expect(reload.defaultPrevented).toBe(true)
+    router.visit('/about')
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(router.state.location.pathname).toBe('/supplier/test-supplier')
     confirm.mockRestore()
   })
 

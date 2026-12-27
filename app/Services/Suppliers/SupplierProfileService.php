@@ -237,8 +237,11 @@ class SupplierProfileService
                 $this->fail('service_areas', "Your current plan allows up to {$max} service areas.");
             }
 
-            return $this->replace($supplier, $user, 'service_areas', function () use ($supplier, $ids, $max) {
-                $changed = array_filter($supplier->allServiceAreas()->sync($ids->all())) !== [];
+            // A town an admin closed is not offered in the form, so leaving it out is not a removal (BR-042).
+            $closed = $supplier->allServiceAreas()->where('locations.is_active', false)->pluck('locations.id');
+
+            return $this->replace($supplier, $user, 'service_areas', function () use ($supplier, $ids, $closed, $max) {
+                $changed = array_filter($supplier->allServiceAreas()->sync($ids->merge($closed)->all())) !== [];
                 $supplier->applyServiceAreaCap($max); // removing one can bring a hidden one back
 
                 return $changed;
@@ -262,7 +265,10 @@ class SupplierProfileService
             $this->fail('event_types', 'Choose event types from the list.');
         }
 
-        return $this->replace($supplier, $user, 'event_types', fn () => array_filter($supplier->eventTypes()->sync($ids->all())) !== [], $slugs);
+        // Kept for the same reason as closed categories and towns (BR-042).
+        $closed = $supplier->eventTypes()->where('event_types.is_active', false)->pluck('event_types.id');
+
+        return $this->replace($supplier, $user, 'event_types', fn () => array_filter($supplier->eventTypes()->sync($ids->merge($closed)->all())) !== [], $slugs);
     }
 
     public function delete(Supplier $supplier, User $user): void

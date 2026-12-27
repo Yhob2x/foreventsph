@@ -65,6 +65,23 @@ class Supplier extends Model
             ->orWhereExists(fn ($p) => $priced($p)->whereRaw("bp.price_from * (CASE WHEN COALESCE(bp.price_unit, bs.price_unit) = 'per_head' THEN CAST(? AS DECIMAL(10,0)) ELSE 1 END) <= CAST(? AS DECIMAL(14,2))", [$guests ?? 1, $max])));
     }
 
+    /**
+     * Price sorts (BR-084). A price per person is not comparable with one for the whole event: with a guest number it is
+     * multiplied, without one those suppliers come after the others. Suppliers without prices are last.
+     *
+     * @param  Builder<Supplier>  $query
+     */
+    public function scopeOrderByPackagePrice(Builder $query, ?int $guests, bool $cheapestFirst): void
+    {
+        $perHead = "COALESCE(op.price_unit, os.price_unit) = 'per_head'";
+        $price = $guests === null ? "CASE WHEN {$perHead} THEN NULL ELSE op.price_from END" : "op.price_from * (CASE WHEN {$perHead} THEN {$guests} ELSE 1 END)";
+        $lowest = "(SELECT MIN({$price}) FROM supplier_packages op LEFT JOIN supplier_services os ON os.id = op.supplier_service_id"
+            ." WHERE op.supplier_id = suppliers.id AND op.is_active = 1 AND op.deleted_at IS NULL AND op.price_type != 'on_request' AND op.price_from IS NOT NULL)";
+        $direction = $cheapestFirst ? 'ASC' : 'DESC';
+        $query->orderByRaw("CASE WHEN min_package_price IS NULL THEN 2 WHEN {$lowest} IS NULL THEN 1 ELSE 0 END")
+            ->orderByRaw("COALESCE({$lowest}, min_package_price) {$direction}")->orderBy('name')->orderBy('suppliers.id');
+    }
+
     /** The largest guest number among active packages of the main category (profile highlight). */
     public static function mainCategoryPackages(Builder $query): void
     {
@@ -87,6 +104,7 @@ class Supplier extends Model
             'published_at' => 'datetime',
             'revoked_badges' => 'array',
             'suspended_at' => 'datetime',
+            'paused_at' => 'datetime',
             'purged_at' => 'datetime',
             'verified_at' => 'datetime',
             'min_package_price' => 'decimal:2',
@@ -182,6 +200,10 @@ class Supplier extends Model
             } else {
                 $query->where('verification_status', '!=', 'verified');
             }
+        }
+
+        if (isset($filters['date'])) {
+            $query->notMarkedUnavailable($filters['date']);
         }
 
         if (isset($filters['max_price'])) {
@@ -331,6 +353,18 @@ class Supplier extends Model
     public function packages(): HasMany
     {
         return $this->hasMany(SupplierPackage::class);
+    }
+
+    /** Dates the business said it cannot take (BR-097). No row says nothing about a date. @return HasMany<SupplierUnavailableDate, $this> */
+    public function unavailableDates(): HasMany
+    {
+        return $this->hasMany(SupplierUnavailableDate::class);
+    }
+
+    /** Leaves out businesses that marked this date as taken. */
+    public function scopeNotMarkedUnavailable(Builder $query, string $date): void
+    {
+        $query->whereDoesntHave('unavailableDates', fn (Builder $q) => $q->whereDate('date', $date));
     }
 
     /** @return HasMany<PortfolioAlbum, $this> */

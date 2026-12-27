@@ -15,7 +15,7 @@ import type { ApiError } from '@/lib/api'
 import { applyServerErrors } from '@/lib/auth/form-errors'
 import { updateBusiness, type Business } from '@/lib/supplier/api'
 import { recheckHint } from '@/lib/supplier/status'
-import { useReportUnsaved } from '@/lib/unsaved'
+import { useReportUnsaved } from '@/hooks/use-leave-warning'
 
 const DESCRIPTION_MIN = 80
 const DESCRIPTION_MAX = 5000

@@ -13,6 +13,7 @@ import { PublishCard } from '@/components/supplier/publish-card'
 import { FadeImage } from '@/components/public/fade-image'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { AttributesSection } from '@/components/supplier/attributes-section'
+import { AddAnotherSection, PauseSection } from '@/components/supplier/business-controls'
 import { BusinessSwitcher } from '@/components/supplier/business-switcher'
 import { CategoriesSection, ServiceAreasSection } from '@/components/supplier/category-area-sections'
 import { ContactSection } from '@/components/supplier/contact-section'
@@ -371,7 +372,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           <DialogHeader className="sticky -top-4 z-10 -mx-4 -mt-4 flex-row items-start gap-2 border-b border-border bg-popover px-4 pt-4 pb-3">
             <div className="grid min-w-0 flex-1 gap-2">
               <DialogTitle>Edit profile info</DialogTitle>
-              <DialogDescription>Changes save per section. {data.status === 'published' ? 'Customers see them right away.' : 'Customers see your profile after it is reviewed and published.'}</DialogDescription>
+              <DialogDescription>Changes save per section. {data.status === 'published' ? 'Customers see them right away.' : data.paused ? 'Customers see them when you put your profile back online.' : 'Customers see your profile after it is reviewed and published.'}</DialogDescription>
             </div>
             <DialogClose asChild>
               <Button variant="ghost" size="icon" className="-mt-3 -mr-3 size-11 shrink-0" aria-label="Close"><CloseIcon aria-hidden="true" /></Button>
@@ -393,6 +394,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
               max={null}
               emptyText="No event types are available yet."
             />
+            <PauseSection business={data} />
+            <AddAnotherSection />
             <DeleteBusinessSection business={data} />
           </div>
           </UnsavedContext>

@@ -146,12 +146,14 @@ final class SearchQuery
      */
     public static function orderByFairness(Builder $query): void
     {
+        $day = intdiv(Carbon::parse(LocalDate::today())->getTimestamp(), 86400);
         $query->orderByRaw('CASE WHEN completeness_score >= ? THEN ? ELSE completeness_score END DESC', [LeadMatchingService::GOOD_PROFILE, LeadMatchingService::GOOD_PROFILE])
             ->orderByRaw("CASE WHEN verification_status = 'verified' THEN 0 ELSE 1 END")
             // Null until its sample reaches the minimum (BR-275): "no data" ranks as a neutral 0.5 (WP-3.6), so a measured low rate never outranks a new supplier.
             ->orderByRaw('COALESCE(response_rate, 0.5) DESC')
             ->orderByRaw('CASE WHEN last_activity_at >= ? THEN 0 ELSE 1 END', [now()->subDays(30)])
-            ->orderByRaw('(suppliers.id * 379 + ?) % 1009', [intdiv(Carbon::parse(LocalDate::today())->getTimestamp(), 86400) * 271 % 1009])
+            // The step changes with the day as well: a fixed step only turned the same circle, so its neighbours always had the same order.
+            ->orderByRaw('(suppliers.id * ? + ?) % 1009', [1 + $day * 271 % 1008, $day * 271 % 1009])
             ->orderBy('suppliers.id');
     }
 

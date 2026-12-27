@@ -6,6 +6,7 @@ use App\Models\CategoryAttributeOption;
 use App\Models\SearchLog;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
+use App\Support\Discovery\AttributeFilter;
 use App\Support\Discovery\SearchIntent;
 use App\Support\Discovery\SearchQuery;
 use App\Support\Discovery\SearchText;
@@ -121,6 +122,7 @@ class SearchGuide
      */
     public function alternatives(array $filters): array
     {
+        $details = AttributeFilter::parse($filters['attr'] ?? null, $filters['category'] ?? null);
         $search = isset($filters['q']) ? SearchQuery::resolve($filters['q'], (bool) ($filters['exact'] ?? false)) : null;
         $anywhere = $search?->withoutPlaces();
         $q = $anywhere ?? $search?->used;
@@ -128,7 +130,7 @@ class SearchGuide
         if (isset($filters['location']) || $anywhere !== null) {
             $steps['location'] = array_filter([...Arr::except($filters, ['location', 'exact']), 'q' => $q], fn ($v) => $v !== null);
         }
-        if (array_intersect_key($filters, array_flip(['event', 'max_price', 'verified', 'guests', 'packages'])) !== []) {
+        if (array_intersect_key($filters, array_flip(['event', 'date', 'max_price', 'verified', 'guests', 'packages', 'attr'])) !== []) {
             $steps['filters'] = array_filter(['q' => $q, 'category' => $filters['category'] ?? null], fn ($v) => $v !== null);
         }
         $matched = $search === null ? [] : $this->matched($search);
@@ -140,7 +142,7 @@ class SearchGuide
             if ($wider === []) {
                 continue;
             }
-            $found = Supplier::query()->publiclyEligible()->matchingDiscovery($wider);
+            $found = Supplier::query()->publiclyEligible()->matchingDiscovery($wider + (isset($wider['attr']) ? ['attributes' => $details['supplier'], 'album_attributes' => $details['album']] : []));
             if ($total = (clone $found)->count()) {
                 $suppliers = $found->tap(SearchQuery::orderByFairness(...))->limit(4)->withPublicCard()->get();
 

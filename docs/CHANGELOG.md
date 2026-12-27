@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - Suppliers help themselves, admins see only exceptions (WP-9.20)
+
+- **Owner request:** audit the whole system against Behance's patterns and reduce admin work. Run `php artisan migrate` (back up the database first) and `npm run build`. The nine audit documents are in `docs/audits/`; start with `FOREVENTSPH_BASELINE_AUDIT.md`.
+- **Suppliers** can pause their profile and put it back, mark dates they cannot take, copy a service or package, and add another business. They get one reminder when a draft or a requested proof waits for 3 days. The page asks before typed text is lost. The same photo cannot be added twice.
+- **Customers** can filter by event date, and are told when a supplier marked their date as taken. Home has a "New on foreventsPh" row from 4 new suppliers on.
+- **Admins:** the overview starts with "Needs attention": refunds asked, ranking jumps, stopped worker or scheduler, failed tasks and jobs. **Automatic publishing** of complete first profiles is a switch for the super admin and is **off**. Publishing is refused when the profile changed after the page was opened.
+- **Fairer order:** equal suppliers share first places evenly, prices per person are no longer sorted against prices per event, and featured places follow the search filters.
+- **Fixed:** one failing subscription no longer stops the others; deleting an album no longer shows a hidden whole-event package; areas and event types an admin closed are kept when the supplier saves; support files have a limit per person; unpublished posts of an erased business are deleted.
+
 ## 2026-12-27 - Content Studio: social media posts from recorded data (WP-9.19)
 
 - **Owner request:** an admin area that makes posts for the foreventsPh Facebook page. Run `php artisan migrate` (back up the database first) and `npm run build`. Design notes: `docs/superpowers/specs/2026-12-27-content-studio-design.md`.

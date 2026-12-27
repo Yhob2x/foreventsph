@@ -6,6 +6,7 @@ use App\Enums\SupportPriority;
 use App\Enums\SupportThreadStatus;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
+use App\Models\SupportAttachment;
 use App\Models\SupportMessage;
 use App\Models\SupportThread;
 use App\Models\User;
@@ -42,6 +43,9 @@ class SupportService
     public const HOURLY_TICKETS = 20;
 
     public const MAX_FILES = 3;
+
+    /** All stored files of one person's tickets together, as for the documents of a plan. */
+    public const MAX_BYTES = 100 * 1024 * 1024;
 
     /** Messages per page of a conversation, newest page first. */
     public const PAGE = 50;
@@ -166,6 +170,9 @@ class SupportService
     public function openedByAdmin(SupportThread $thread, User $admin): void
     {
         self::readNotices($admin, self::adminLink($thread));
+        if ($thread->user_id === null) {
+            self::readNotices($admin, '/admin/support'); // the one notice for all new visitors
+        }
         if ($thread->status !== SupportThreadStatus::New && ! $thread->unreadQuestions()->exists()) {
             return;
         }
@@ -258,7 +265,10 @@ class SupportService
         $staff = self::staff()->when($user, fn (Builder $q) => $q->whereKeyNot($user->id))->get();
         $assigned = $staff->where('id', $thread->assigned_admin_id);
         foreach ($assigned->isNotEmpty() ? $assigned : $staff as $admin) {
-            $this->tellOnce($admin, $type, $title, "Ticket {$thread->ticket_number} is waiting in Support.", self::adminLink($thread));
+            // Every new visitor is a new ticket, so without an account one unread notice covers all of them.
+            $user === null && $isNew
+                ? $this->tellOnce($admin, $type, 'New questions from visitors', 'Visitors wrote in the help chat. Their tickets are waiting in Support.', '/admin/support')
+                : $this->tellOnce($admin, $type, $title, "Ticket {$thread->ticket_number} is waiting in Support.", self::adminLink($thread));
         }
 
         return $message;
@@ -272,6 +282,9 @@ class SupportService
     {
         // Before anything is written: one wrong file refuses the message.
         $extensions = array_map(fn (UploadedFile $file) => EventPlanDocumentService::typeOf($file, 'files'), $files);
+        if ($files !== [] && ! $data['from_admin']) {
+            $this->assertRoom((int) $data['sender_user_id'], $files);
+        }
         $message = $thread->messages()->create($data);
         foreach ($files as $i => $file) {
             $path = $file->storeAs($thread->folder(), Str::random(40).".{$extensions[$i]}", EventPlanDocumentService::DISK)
@@ -285,6 +298,16 @@ class SupportService
         }
 
         return $message;
+    }
+
+    /** @param list<UploadedFile> $files  One account cannot fill the disk that evidence and photos also need. */
+    private function assertRoom(int $userId, array $files): void
+    {
+        User::query()->whereKey($userId)->lockForUpdate()->value('id'); // parallel messages are counted one after the other
+        $stored = (int) SupportAttachment::query()->where('uploaded_by_user_id', $userId)->sum('size_bytes');
+        if ($stored + array_sum(array_map(fn (UploadedFile $file) => $file->getSize(), $files)) > self::MAX_BYTES) {
+            throw ValidationException::withMessages(['files' => 'Your support files together can be up to '.(self::MAX_BYTES / 1024 / 1024).' MB. Send the message without files, or share a link.']);
+        }
     }
 
     /** The only place that writes a status after the ticket was made. */

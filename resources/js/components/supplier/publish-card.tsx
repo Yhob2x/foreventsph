@@ -128,8 +128,8 @@ function ReviewStep({ business, steps, back, onStep }: { business: Business; ste
   const client = useQueryClient()
   const publish = useMutation({
     mutationFn: () => submitBusinessForReview(business.id),
-    onSuccess: () => {
-      toast('Sent for review. We tell you when an admin has decided.')
+    onSuccess: (result) => {
+      toast(result.status === 'published' ? 'Your profile is online.' : 'Sent for review. We tell you when an admin has decided.')
       void client.invalidateQueries({ queryKey: ['auth', 'me'] })
       // Also refreshes everything under the business (verification, counts).
       void client.invalidateQueries({ queryKey: businessKey(business.id) })
@@ -146,7 +146,7 @@ function ReviewStep({ business, steps, back, onStep }: { business: Business; ste
   const owner = business.role === 'owner'
 
   return (
-    <SectionCard plain id="go-live-review" title={missing.length === 0 ? 'Ready to submit' : 'Almost there'} description={missing.length === 0 ? 'Check your details, then send them to an admin.' : todo.length > 0 ? `${todo.length} ${todo.length === 1 ? 'step' : 'steps'} left.` : undefined}>
+    <SectionCard plain id="go-live-review" title={missing.length === 0 ? 'Ready to submit' : 'Almost there'} description={missing.length === 0 ? 'Check your details, then send them in.' : todo.length > 0 ? `${todo.length} ${todo.length === 1 ? 'step' : 'steps'} left.` : undefined}>
       <div className="grid gap-5 text-sm">
         <ul aria-label="Your details" className="divide-y divide-border border-t border-border">
           {steps.map((step) => (
@@ -188,7 +188,7 @@ export function PublishCard({ business, level = 2 }: { business: Business; level
       <Heading id="publish-card" className="font-semibold">Go live</Heading>
       <p className="mt-1 mb-4 text-sm text-muted-foreground">
         {business.status === 'rejected' ? 'The last review asked for changes. Update your profile, then submit it again. ' : ''}
-        A few short steps, saved each time you press Next. An admin then checks your profile, and after that customers can find you.
+        A few short steps, saved each time you press Next. We then check your profile, and after that customers can find you.
       </p>
       <PublishSteps business={business} />
     </section>

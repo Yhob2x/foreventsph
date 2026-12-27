@@ -93,6 +93,19 @@ class PageRoutesTest extends TestCase
         $home(false);
     }
 
+    public function test_home_shows_new_suppliers_only_when_there_are_enough(): void
+    {
+        $home = fn (bool $expected) => $this->get('/')->assertInertia(fn (Assert $page) => $page->where('hasNew', $expected));
+        foreach (range(1, 3) as $i) {
+            $this->publicSupplier()->forceFill(['published_at' => now()])->save();
+        }
+        $old = $this->publicSupplier();
+        $old->forceFill(['published_at' => now()->subDays(61)])->save();
+        $home(false);
+        $old->forceFill(['published_at' => now()->subDays(59)])->save();
+        $home(true);
+    }
+
     public function test_public_pages_name_their_first_api_requests_so_the_browser_asks_at_once(): void
     {
         $preloads = function (string $url): array {

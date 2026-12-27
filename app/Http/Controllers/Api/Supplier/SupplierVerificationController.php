@@ -39,6 +39,16 @@ class SupplierVerificationController extends Controller
         ]]);
     }
 
+    /** The owner's own switch: offline for a while and back, without an admin (WP-9.20). */
+    public function pause(Request $request, Supplier $supplier): JsonResponse
+    {
+        Gate::authorize('pause', $supplier);
+        $data = $request->validate(['paused' => ['required', 'boolean']]);
+        $updated = $this->verifications->setPaused($supplier, $request->user(), $data['paused']);
+
+        return response()->json(['data' => ['id' => $updated->ulid, 'status' => $updated->status->value, 'paused' => $updated->paused_at !== null]]);
+    }
+
     public function store(Request $request, Supplier $supplier): JsonResponse
     {
         // Ownership before validation: anyone but the owner gets 404 (as submit() answers), not validation detail.

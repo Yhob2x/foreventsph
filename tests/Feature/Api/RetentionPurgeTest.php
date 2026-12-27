@@ -5,6 +5,8 @@ namespace Tests\Feature\Api;
 use App\Enums\EventRequestStatus;
 use App\Models\AuditLog;
 use App\Models\ContentReport;
+use App\Models\ContentTemplate;
+use App\Models\GeneratedContent;
 use App\Models\InquiryMessage;
 use App\Models\LeadDistribution;
 use App\Models\MediaAsset;
@@ -180,6 +182,14 @@ class RetentionPurgeTest extends TestCase
         $check = SupplierVerification::forceCreate(['supplier_id' => $this->studio->id, 'status' => 'verified', 'submitted_at' => now(), 'supplier_note' => 'Call 0917']);
         $logo = "suppliers/{$this->studio->ulid}/logo/1/original.png";
         Storage::disk('local')->put($logo, 'png');
+        // Posts of the Content Studio: a published one stays as the record of what was public.
+        $template = ContentTemplate::query()->firstOrFail();
+        $post = fn (string $ulid) => GeneratedContent::forceCreate([
+            'title' => 'Spotlight', 'category' => 'supplier', 'type' => 'supplier_spotlight', 'status' => 'draft', 'content_template_id' => $template->id, 'ratio' => 'square',
+            'filters' => [], 'design' => [], 'caption' => 'Text', 'caption_style' => 'professional', 'hashtags' => [], 'supplier_ulids' => [$ulid],
+        ]);
+        [$draft, $shown, $other] = [$post($this->studio->ulid), $post($this->studio->ulid), $post($live->ulid)];
+        $shown->publications()->forceCreate(['generated_content_id' => $shown->id, 'published_at' => now()]);
         app(SupplierProfileService::class)->delete($this->studio, $this->owner);
 
         $this->travel(29)->days();
@@ -197,6 +207,7 @@ class RetentionPurgeTest extends TestCase
         foreach (['public_email', 'public_phone', 'address_line', 'facebook_url', 'description', 'tagline', 'website_url'] as $field) {
             $this->assertNull($row->{$field}, $field);
         }
+        $this->assertEqualsCanonicalizing([$shown->id, $other->id], GeneratedContent::query()->pluck('id')->all());
         $this->assertNull($photo->fresh()->caption);
         $this->assertSame(['Removed', null], [$album->fresh()->title, $album->fresh()->description]);
         $this->assertNull($check->fresh()->supplier_note);

@@ -16,7 +16,7 @@ import { updateBusiness, type Business } from '@/lib/supplier/api'
 import { facebookLinkProblem, messengerUrl, pageLink } from '@/lib/supplier/messenger-url'
 import { recheckHint } from '@/lib/supplier/status'
 import type { PublicLocation } from '@/lib/taxonomy/public'
-import { useReportUnsaved } from '@/lib/unsaved'
+import { useReportUnsaved } from '@/hooks/use-leave-warning'
 
 /** People paste "facebook.com/mypage" as often as the full link; only the https:// is missing. */
 const withHttps = (value: string) => (value === '' || /^https:/i.test(value) ? value : `https://${value.replace(/^http:\/\//i, '')}`)

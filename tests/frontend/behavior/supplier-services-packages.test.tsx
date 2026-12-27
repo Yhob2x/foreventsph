@@ -28,6 +28,8 @@ vi.mock('@/lib/supplier/api', async (importOriginal) => {
     createPackage: vi.fn(),
     updatePackage: vi.fn(),
     deletePackage: vi.fn(),
+    getUnavailableDates: vi.fn(async () => []),
+    setUnavailableDates: vi.fn(),
   }
 })
 
@@ -121,6 +123,42 @@ describe('supplier services and packages', () => {
     supplier.getBusiness.mockResolvedValue(createBusiness({ status: 'suspended' }))
     renderRoute('/supplier/test-supplier/services')
     expect(await screen.findByRole('button', { name: 'Add service' })).toBeDisabled()
+  })
+
+  it('copies a service as a new one and keeps the original', async () => {
+    const user = userEvent.setup()
+    supplier.getServices.mockResolvedValue([{ id: 's1', name: 'Drone', description: 'From above', category: { slug: 'photography', name: 'Photography' }, price_from: '5000.00', price_to: null, price_unit: 'per_event', specs: null, is_active: true } as unknown as supplierApi.SupplierService])
+    renderRoute('/supplier/test-supplier/services')
+    await user.click(await screen.findByRole('button', { name: 'Copy Drone' }))
+    expect(screen.getByLabelText('Service name')).toHaveValue('Drone (copy)')
+    await user.click(screen.getByRole('button', { name: 'Save service' }))
+    await waitFor(() => expect(supplier.createService).toHaveBeenCalledWith(businessId, expect.objectContaining({ name: 'Drone (copy)', description: 'From above', price_from: '5000' })))
+    expect(supplier.updateService).not.toHaveBeenCalled()
+  })
+
+  it('copies a package as a new one', async () => {
+    const user = userEvent.setup()
+    supplier.getPackages.mockResolvedValue([createPackageFixture({ name: 'Gold', price_type: 'fixed', price_from: '50000.00', inclusions: ['Coverage'] })])
+    renderRoute('/supplier/test-supplier/services')
+    await user.click(await screen.findByRole('button', { name: 'Copy Gold' }))
+    expect(await screen.findByDisplayValue('Gold (copy)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save package' }))
+    await waitFor(() => expect(supplier.createPackage).toHaveBeenCalledWith(businessId, expect.objectContaining({ name: 'Gold (copy)', price_from: '50000', inclusions: ['Coverage'] })))
+    expect(supplier.updatePackage).not.toHaveBeenCalled()
+  })
+
+  it('marks dates it cannot take, shows days in a row as one line and opens them again', async () => {
+    const user = userEvent.setup()
+    const year = new Date().getFullYear() + 1
+    supplier.getUnavailableDates.mockResolvedValue([`${year}-06-10`, `${year}-06-11`, `${year}-06-30`])
+    supplier.setUnavailableDates.mockResolvedValue([`${year}-06-30`])
+    renderRoute('/supplier/test-supplier/services')
+    await user.click(await screen.findByRole('button', { name: `Open June 10, ${year} to June 11, ${year} again` }))
+    expect(supplier.setUnavailableDates).toHaveBeenCalledWith(businessId, { from: `${year}-06-10`, to: `${year}-06-11`, unavailable: false })
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Open June 10/ })).not.toBeInTheDocument())
+    await user.type(screen.getByLabelText('From'), `${year}-07-01`)
+    await user.click(screen.getByRole('button', { name: 'Mark as not available' }))
+    expect(supplier.setUnavailableDates).toHaveBeenLastCalledWith(businessId, { from: `${year}-07-01`, to: `${year}-07-01`, unavailable: true })
   })
 
   it('creates a service with the assigned category and optional price', async () => {

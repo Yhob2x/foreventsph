@@ -128,10 +128,11 @@ class GeneratedContentController extends Controller
         $format = $request->validate(['format' => ['nullable', Rule::in(['png', 'jpg'])]])['format'] ?? null;
         $shape = PromoRatio::tryFrom($ratio) ?? abort(404);
         $slide = (int) $slide;
+        // The picture on the screen can be saved as well, so it stops with the consent too.
+        $this->studio->assertAvailable($content);
         if ($format === null) {
             return $this->picture($this->studio->asset($content, $shape, $slide), 'image/png');
         }
-        $this->studio->assertAvailable($content);
         $bytes = $this->studio->asset($content, $shape, $slide);
         $audit->record('content.downloaded', $request->user(), $content, changes: ['ratio' => $ratio, 'slide' => $slide, 'format' => $format]);
         $name = Str::slug(Str::limit($content->title, 60, '')) ?: 'post';

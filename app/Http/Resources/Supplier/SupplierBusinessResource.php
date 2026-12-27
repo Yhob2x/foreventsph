@@ -54,6 +54,7 @@ class SupplierBusinessResource extends JsonResource
             'logo' => $this->image($this->logo),
             'cover' => $this->image($this->cover),
             'status' => $this->status->value,
+            'paused' => $this->paused_at !== null,
             'verification_status' => $this->verification_status->value,
             'role' => $this->memberRole,
             'categories' => $this->categories

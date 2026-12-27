@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react'
 import { WarningIcon } from 'dafyn'
+import { ResumeButton } from '@/components/supplier/business-controls'
 import type { Business } from '@/lib/supplier/api'
 
 const TEXT: Record<string, { title: string; text: string }> = {
@@ -7,8 +8,22 @@ const TEXT: Record<string, { title: string; text: string }> = {
   unpublished: { title: 'Your profile is offline', text: 'Customers cannot see it. You can keep editing, but only an admin can publish it again.' },
 }
 
+/** The owner's own pause: news, not a warning. */
+function PausedBanner({ business }: { business: Business }) {
+  return (
+    <section aria-labelledby="offline-heading" className="border-b border-border bg-muted px-4 py-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1536px] text-sm">
+        <h2 id="offline-heading" className="text-base font-semibold">Your profile is paused</h2>
+        <p className="mt-1">Customers cannot find it. {business.role === 'owner' ? 'You can keep editing, and put it back at any time.' : 'You can keep editing. Only the owner can put it back online.'}</p>
+        {business.role === 'owner' && <ResumeButton business={business} />}
+      </div>
+    </section>
+  )
+}
+
 /** Says at the top of every tab that foreventsPh took the business offline, why, and what the supplier can do. */
 export function OfflineBanner({ business, onDashboard }: { business: Business; onDashboard: boolean }) {
+  if (business.paused) return <PausedBanner business={business} />
   const message = TEXT[business.status]
   const decision = business.decisions.find((item) => item.type === `business_${business.status}`)
   // The dashboard already starts with the decision, its reason and "Ask for a review".

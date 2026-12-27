@@ -223,6 +223,11 @@ class SupplierTeamService
             $supplier->members()->updateExistingPivot($owner->id, ['role' => SupplierMemberRole::Editor->value]);
             // The new owner decides who joins; links of the former owner stop working.
             SupplierInvite::query()->where('supplier_id', $supplier->id)->pending()->update(['revoked_at' => now()]);
+            // The former owner's yes to our social media posts is not the new owner's (WP-9.19).
+            if ($supplier->promo_consent_at !== null) {
+                $supplier->forceFill(['promo_consent_at' => null, 'promo_consent_text_id' => null, 'promo_consent_by_user_id' => null])->save();
+                $this->audit->record('supplier.promo_consent_withdrawn', $owner, $supplier, reason: 'The business has a new owner.');
+            }
 
             $this->audit->record('supplier.team.ownership_transferred', $owner, $supplier, changes: [
                 'from' => $owner->ulid, 'to' => $target->ulid,

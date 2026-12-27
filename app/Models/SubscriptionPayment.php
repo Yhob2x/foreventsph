@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Concerns\HasPublicUlid;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -50,6 +51,13 @@ class SubscriptionPayment extends Model
             'period_end' => 'date',
             'confirmed_at' => 'datetime',
         ];
+    }
+
+    /** Featured weeks whose supplier asked its money back and that did not start. @param Builder<SubscriptionPayment> $query */
+    public function scopeRefundAsked(Builder $query): void
+    {
+        $query->whereIn('status', [PaymentStatus::Confirmed, PaymentStatus::PartiallyRefunded])
+            ->whereHas('placement', fn ($q) => $q->whereNotNull('refund_requested_at')->where(fn ($q) => $q->whereNull('booked_at')->orWhere('starts_at', '>', now())));
     }
 
     /** @return BelongsTo<SupplierSubscription, $this> */

@@ -77,9 +77,10 @@ export function SupplierPortfolioPage() {
       updatePortfolioItem(active!.id, item.id, changes),
     onSettled: refresh,
   })
+  const deletingWhat = deleting?.type === 'video_link' ? 'video' : 'photo'
   const remove = useMutation({
     mutationFn: (itemId: string) => deletePortfolioItem(active!.id, itemId),
-    onSuccess: () => { setDeleting(null); toast('Photo deleted.') },
+    onSuccess: () => { toast(`${deletingWhat === 'video' ? 'Video' : 'Photo'} deleted.`); setDeleting(null) },
     onSettled: refresh,
   })
   // The new order shows at once; a refused one goes back to how it was.
@@ -295,14 +296,14 @@ export function SupplierPortfolioPage() {
       <Dialog open={!!deleting} onOpenChange={(open) => { if (!open) setDeleting(null) }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete this photo?</DialogTitle>
-            <DialogDescription>{deleting?.caption || deleting?.alt_text || 'This photo'} is removed from your portfolio. This cannot be undone.{deleting?.moderation_status === 'removed' && ' foreventsPh can no longer review or restore it.'}</DialogDescription>
+            <DialogTitle>Delete this {deletingWhat}?</DialogTitle>
+            <DialogDescription>{deleting?.caption || deleting?.alt_text || `This ${deletingWhat}`} is removed from your portfolio. This cannot be undone.{deleting?.moderation_status === 'removed' && ' foreventsPh can no longer review or restore it.'}</DialogDescription>
           </DialogHeader>
           {remove.isError && <FormAlert error={toApiError(remove.error)} />}
           <DialogFooter>
             <Button type="button" variant="outline" size="lg" onClick={() => setDeleting(null)}>Cancel</Button>
             <Button type="button" variant="destructive" size="lg" disabled={remove.isPending} onClick={() => deleting && remove.mutate(deleting.id)}>
-              {remove.isPending ? 'Deleting…' : 'Delete photo'}
+              {remove.isPending ? 'Deleting…' : `Delete ${deletingWhat}`}
             </Button>
           </DialogFooter>
         </DialogContent>

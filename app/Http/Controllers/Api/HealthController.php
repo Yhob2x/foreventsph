@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\SystemStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,7 @@ class HealthController extends Controller
                 'database' => $database,
                 'storage' => $storage,
                 // Informational: a stopped worker leaves photos on "Processing" while the site still works.
-                'queue' => $database === 'ok' ? $this->queueStatus() : 'unknown',
+                'queue' => $database === 'ok' ? SystemStatus::queue() : 'unknown',
             ],
         ], $healthy ? 200 : 503);
     }
@@ -52,21 +53,6 @@ class HealthController extends Controller
 
             return 'unavailable';
         }
-    }
-
-    /** "delayed" when a database-queue job has waited more than 10 minutes, so the worker is likely stopped. */
-    private function queueStatus(): string
-    {
-        if (config('queue.default') !== 'database') {
-            return 'unknown';
-        }
-        try {
-            $oldest = DB::table(config('queue.connections.database.table', 'jobs'))->whereNull('reserved_at')->min('available_at');
-        } catch (Throwable) {
-            return 'unknown';
-        }
-
-        return $oldest !== null && (int) $oldest < now()->subMinutes(10)->getTimestamp() ? 'delayed' : 'ok';
     }
 
     private function databaseStatus(): string

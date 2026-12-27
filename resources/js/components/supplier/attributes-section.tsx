@@ -10,7 +10,7 @@ import { attributesKey, getAttributes, replaceAttributes, type AttributeDefiniti
 import { businessKey, type Business } from '@/lib/supplier/api'
 import { chipClass as chip } from '@/components/ui/chip'
 import { cn } from '@/lib/utils'
-import { useReportUnsaved } from '@/lib/unsaved'
+import { useReportUnsaved } from '@/hooks/use-leave-warning'
 
 
 /** One detail, rendered from its definition: chips for single/multi, a number with its unit, a switch for yes, a short text box. */

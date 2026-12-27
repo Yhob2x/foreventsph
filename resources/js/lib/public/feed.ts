@@ -35,7 +35,7 @@ export const feedItems = (pages: FeedPage[] = []): FeedItem[] =>
   [...new Map(pages.flatMap((page) => page.data).map((item) => [item.id, item])).values()]
 
 /** Home search and Filter panel (WP-2.2b): a photo matches when its supplier matches. */
-export type FeedFilters = { q?: string; exact?: string; packages?: string; location?: string; event?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: WorkSort }
+export type FeedFilters = { q?: string; exact?: string; packages?: string; location?: string; event?: string; date?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: WorkSort }
 
 /** Work tab order a visitor may choose; newest first when unset (owner decision 2026-12-21). */
 export type WorkSort = 'appreciated' | 'viewed'
@@ -66,6 +66,7 @@ export async function getFeed(
       packages: filters.packages || undefined,
       location: filters.location || undefined,
       event: filters.event || undefined,
+      date: filters.date || undefined,
       max_price: filters.max_price || undefined,
       verified: filters.verified || undefined,
       // Category details (WP-2.12): the API accepts `attr` only with one category.

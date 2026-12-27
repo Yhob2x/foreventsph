@@ -7,6 +7,7 @@ import * as requestsApi from '@/lib/admin/event-requests-api'
 import * as reportsApi from '@/lib/admin/reports-api'
 import * as eventPlansApi from '@/lib/admin/event-plans-api'
 import * as kpisApi from '@/lib/admin/kpis-api'
+import * as systemApi from '@/lib/admin/system-api'
 import * as reviewApi from '@/lib/admin/review-api'
 import * as reviewRequestsApi from '@/lib/admin/review-requests-api'
 import * as supportApi from '@/lib/admin/support-api'
@@ -21,6 +22,7 @@ vi.mock('@/lib/admin/reports-api', async (importOriginal) => ({ ...(await import
 vi.mock('@/lib/admin/event-plans-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/event-plans-api')>()), listAdminEventPlans: vi.fn() }))
 vi.mock('@/lib/admin/review-requests-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/review-requests-api')>()), listReviewRequests: vi.fn() }))
 vi.mock('@/lib/admin/support-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/support-api')>()), listSupport: vi.fn() }))
+vi.mock('@/lib/admin/system-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/system-api')>()), getSystemStatus: vi.fn(), retryFailedJobs: vi.fn(), setAutomaticPublication: vi.fn() }))
 vi.mock('@/lib/admin/kpis-api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/admin/kpis-api')>()), getKpis: vi.fn() }))
 vi.mock('@/lib/admin/review-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/review-api')>()),
@@ -29,6 +31,8 @@ vi.mock('@/lib/admin/review-api', async (importOriginal) => ({
 }))
 
 const review = vi.mocked(reviewApi)
+const system = vi.mocked(systemApi)
+const healthy: systemApi.SystemStatus = { queue: 'ok', scheduler: 'ok', failed_jobs: 0, failed_tasks: [], refunds_asked: 0, ranking_spikes: 0, publication: { automatic: false, published_by_system_7_days: 0 } }
 const detail = {
   description: null, tagline: null, address_line: null, public_email: null, public_phone: null, website_url: null,
   facebook_url: null, instagram_url: null, tiktok_url: null, event_types: [], services: [], packages: [], portfolio: [], badges: [], shared_contacts: [], service_areas: [], members: [],
@@ -44,6 +48,7 @@ beforeEach(() => {
   dismissToast()
   vi.clearAllMocks()
   vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['admin'], suppliers: [] }))
+  system.getSystemStatus.mockResolvedValue(healthy)
   review.listVerifications.mockResolvedValue(page(3))
   review.listSuppliers.mockResolvedValue(page(0))
   vi.mocked(reportsApi.listReports).mockResolvedValue(page(2))
@@ -76,6 +81,41 @@ describe('admin navigation and queue counts', () => {
       // The phone overview reaches every page of the menu.
       if (to !== '/admin') expect(main.querySelector(`a[href="${to}"]`), to ?? '').not.toBeNull()
     }
+  })
+
+  it('shows what needs a person, and lets a super admin run failed jobs again', async () => {
+    const user = userEvent.setup()
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['super_admin'], permissions: ['settings.manage'], suppliers: [] }))
+    system.getSystemStatus.mockResolvedValue({ ...healthy, scheduler: 'late', failed_jobs: 2, failed_tasks: ['subscriptions:advance'], refunds_asked: 1 })
+    system.retryFailedJobs.mockResolvedValue({ ...healthy, scheduler: 'late' })
+    renderRoute('/admin')
+    const attention = within((await screen.findByRole('heading', { name: 'Needs attention' })).closest('section')!)
+    expect(attention.getByRole('link', { name: 'Open: 1 refund asked' })).toHaveAttribute('href', '/admin/payments?status=refund_asked')
+    expect(attention.getByText(/subscriptions:advance/)).toBeInTheDocument()
+    await user.click(attention.getByRole('button', { name: 'Run them again' }))
+    await waitFor(() => expect(screen.queryByText('2 background jobs failed')).not.toBeInTheDocument())
+    expect(screen.getByText('Scheduled tasks stopped')).toBeInTheDocument()
+  })
+
+  it('shows no attention block while everything runs', async () => {
+    renderRoute('/admin')
+    await screen.findByRole('heading', { name: 'Waiting for you' })
+    await waitFor(() => expect(system.getSystemStatus).toHaveBeenCalled())
+    expect(screen.queryByRole('heading', { name: 'Needs attention' })).not.toBeInTheDocument()
+  })
+
+  it('says whether profiles go online by themselves, and only settings.manage changes it', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderRoute('/admin/publication-review')
+    expect(await screen.findByRole('heading', { name: 'Automatic publishing is off' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Turn it on' })).not.toBeInTheDocument()
+    unmount()
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['super_admin'], permissions: ['settings.manage'], suppliers: [] }))
+    system.setAutomaticPublication.mockResolvedValue({ ...healthy, publication: { automatic: true, published_by_system_7_days: 0 } })
+    renderRoute('/admin/publication-review')
+    await user.click(await screen.findByRole('button', { name: 'Turn it on' }))
+    expect(system.setAutomaticPublication.mock.calls[0][0]).toBe(true)
+    expect(await screen.findByRole('heading', { name: 'Automatic publishing is on' })).toBeInTheDocument()
   })
 
   it('shows recorded figures to an admin who may see them', async () => {
@@ -279,7 +319,7 @@ describe('admin decisions', () => {
     expect(confirm).toBeDisabled()
     await user.type(within(dialog).getByLabelText('Reason'), 'Add real photos')
     await user.click(confirm)
-    expect(review.decideSupplier).toHaveBeenCalledWith(supplier.id, 'reject', 'Add real photos')
+    expect(review.decideSupplier).toHaveBeenCalledWith(supplier.id, 'reject', 'Add real photos', { name: 'Bloom Studio', facebook_url: null })
     expect(await screen.findByText('Bloom Studio: Submission rejected. Nothing else is waiting.')).toBeInTheDocument()
     // It was the last one, so the queue shows again.
     expect(await screen.findByRole('button', { name: 'Pending review' })).toHaveAttribute('aria-pressed', 'true')
@@ -295,6 +335,8 @@ describe('admin decisions', () => {
     await user.click((await screen.findAllByRole('button', { name: 'Inspect profile' }))[0])
     await user.click(await screen.findByRole('button', { name: 'Publish supplier' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Publish supplier' }))
+    // What was on screen goes along, so a change made in the meantime is not published unseen.
+    expect(review.decideSupplier).toHaveBeenCalledWith(supplier.id, 'publish', undefined, { name: 'Bloom Studio', facebook_url: null })
     expect(await screen.findByText('Bloom Studio: Supplier published. Next: Lens Studio.')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 2, name: 'Lens Studio' })).toHaveFocus()
     expect(router.state.location.search).toBe(`?open=${next.id}`)

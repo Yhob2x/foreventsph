@@ -7,6 +7,7 @@ use App\Http\Middleware\RedirectUnlessRole;
 use App\Http\Middleware\RefuseMalformedInput;
 use App\Http\Middleware\SecurityHeaders;
 use App\Support\ApiErrorRenderer;
+use App\Support\SystemStatus;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -36,6 +37,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('event-plans:remind')->dailyAt('08:00')->timezone('Asia/Manila')->withoutOverlapping();
         // Asks suppliers, once per inquiry, whether they were hired after the event (WP-9.16).
         $schedule->command('inquiries:remind-outcomes')->dailyAt('08:00')->timezone('Asia/Manila')->withoutOverlapping();
+        // Owners whose next step is waiting, once per step (WP-9.20).
+        $schedule->command('suppliers:remind-next-step')->dailyAt('09:00')->timezone('Asia/Manila')->withoutOverlapping();
+        // The admin overview says so when this stops (WP-9.20).
+        $schedule->call(SystemStatus::schedulerRan(...))->everyMinute()->name('scheduler-heartbeat');
         $schedule->command('subscriptions:advance')->hourly()->withoutOverlapping();
         $schedule->command('share-cards:prune')->daily()->withoutOverlapping();
         // Failed jobs are kept 30 days for diagnosis, then removed.
@@ -45,6 +50,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // Private supplier points (owner decision 2026-12-24); idempotent.
         // Before midnight, so Sunday's actions still land in their own week (late awards move to the current week).
         $schedule->command('suppliers:award-points')->dailyAt('23:50')->timezone('Asia/Manila')->withoutOverlapping();
+
+        // A task that fails shows on the admin overview until it works again (WP-9.20).
+        foreach ($schedule->events() as $event) {
+            if ($event->command !== null) {
+                $task = trim((string) preg_replace('/^.*artisan[\'"]?\s+/', '', $event->command));
+                $event->onFailure(fn () => SystemStatus::taskFailed($task))->onSuccess(fn () => SystemStatus::taskFinished($task));
+            }
+        }
     })
     ->withMiddleware(function (Middleware $middleware): void {
         // Correlation id on every request (web + api).

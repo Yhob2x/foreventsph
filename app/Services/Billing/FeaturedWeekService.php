@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Featured weeks a supplier buys (WP-4.9): Monday to Sunday in Manila, one category in one town. The place is held while
@@ -240,8 +241,9 @@ class FeaturedWeekService
     }
 
     /** Hourly: a week that started before we checked its payment, and the number of views after a week that ran. Each once. */
-    public function notices(?CarbonInterface $now = null): void
+    public function notices(?CarbonInterface $now = null): int
     {
+        $failures = 0;
         $now ??= now();
         $open = [PaymentStatus::Pending, PaymentStatus::Confirmed, PaymentStatus::PartiallyRefunded];
         $missed = FeaturedPlacement::query()->whereNull('booked_at')->whereNull('missed_notified_at')->where('starts_at', '<=', $now)
@@ -249,19 +251,26 @@ class FeaturedWeekService
         $over = FeaturedPlacement::query()->whereNotNull('subscription_payment_id')->whereNotNull('booked_at')->whereNull('reported_at')->where('ends_at', '<=', $now);
         foreach ([[$missed, 'missed_notified_at'], [$over, 'reported_at']] as [$due, $column]) {
             foreach ($due->clone()->pluck('id') as $id) {
-                DB::transaction(function () use ($due, $id, $column, $now) {
-                    $placement = $due->clone()->whereKey($id)->lockForUpdate()->with(['supplier', 'category', 'location'])->first();
-                    $placement?->forceFill([$column => $now])->save();
-                    if ($placement === null || $placement->supplier->trashed()) {
-                        return;
-                    }
-                    $where = self::describe($placement);
-                    $column === 'reported_at'
-                        ? InAppNotice::toSupplier($placement->supplier, 'featured.report', 'Your featured week is over', "{$where}. ".self::views($placement), 'plan')
-                        : InAppNotice::toSupplier($placement->supplier, 'featured.missed', 'Your featured week could not start', "We have not confirmed your payment yet, so this week did not start: {$where}. Choose another week or ask for a refund.", 'plan');
-                });
+                try {
+                    DB::transaction(function () use ($due, $id, $column, $now) {
+                        $placement = $due->clone()->whereKey($id)->lockForUpdate()->with(['supplier', 'category', 'location'])->first();
+                        $placement?->forceFill([$column => $now])->save();
+                        if ($placement === null || $placement->supplier->trashed()) {
+                            return;
+                        }
+                        $where = self::describe($placement);
+                        $column === 'reported_at'
+                            ? InAppNotice::toSupplier($placement->supplier, 'featured.report', 'Your featured week is over', "{$where}. ".self::views($placement), 'plan')
+                            : InAppNotice::toSupplier($placement->supplier, 'featured.missed', 'Your featured week could not start', "We have not confirmed your payment yet, so this week did not start: {$where}. Choose another week or ask for a refund.", 'plan');
+                    });
+                } catch (Throwable $e) {
+                    report($e); // the others still get their notice; this one is tried again in an hour
+                    $failures++;
+                }
             }
         }
+
+        return $failures;
     }
 
     public static function views(FeaturedPlacement $placement): string

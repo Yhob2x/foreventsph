@@ -29,8 +29,7 @@ class PaymentController extends Controller
         $query = SubscriptionPayment::query()->with([...PaymentResource::WITH, 'supplier']);
         match ($status) {
             'all' => null,
-            'refund_asked' => $query->whereIn('status', [PaymentStatus::Confirmed, PaymentStatus::PartiallyRefunded])
-                ->whereHas('placement', fn ($q) => $q->whereNotNull('refund_requested_at')->where(fn ($q) => $q->whereNull('booked_at')->orWhere('starts_at', '>', now()))),
+            'refund_asked' => $query->refundAsked(),
             'refunded' => $query->whereIn('status', [PaymentStatus::Refunded, PaymentStatus::PartiallyRefunded]),
             default => $query->where('status', $status),
         };

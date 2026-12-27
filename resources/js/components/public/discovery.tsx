@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery, type InfiniteData, type UseInfiniteQueryResult } from '@tanstack/react-query'
 import { CloseIcon, SearchIcon, SortIcon } from 'dafyn'
+import { Link } from '@inertiajs/react'
 import { RadioGroup } from 'radix-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -186,7 +187,7 @@ function FeaturedStrip({ items }: { items: Awaited<ReturnType<typeof getFeatured
   return (
     <section aria-labelledby="featured-heading" className="mb-8 rounded-xl border border-border p-4 sm:p-5">
       <h3 id="featured-heading" className="font-bold">Featured suppliers</h3>
-      <p className="pb-4 text-sm text-muted-foreground">Paid placement. The results below keep their usual order.</p>
+      <p className="pb-4 text-sm text-muted-foreground">Places businesses pay for, or that foreventsPh gives. The results below keep their usual order.</p>
       <ul className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
         {items.map(({ label, place, supplier }) => (
           <li key={supplier.slug} className="grid gap-2">
@@ -231,8 +232,9 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
   const unfiltered = !state.q && state.activeFilters === 0
   // The strips above the list load beside it and show together with it, so they never push it down later.
   // A strip that fails or hangs holds a loaded list back for a moment only.
-  const { category, location, q, exact } = state.supplierFilters
-  const featured = useQuery({ queryKey: ['public-featured', category ?? '', location ?? '', q ?? '', exact ?? ''], queryFn: () => getFeatured({ category, location, q, exact }), placeholderData: keepPreviousData })
+  // Paid places follow the same filters as the results, but not their page or sort.
+  const { page: _page, sort: _sort, ...scope } = state.supplierFilters
+  const featured = useQuery({ queryKey: ['public-featured', scope], queryFn: () => getFeatured(scope), placeholderData: keepPreviousData })
   const spotlight = useQuery({ queryKey: ['public-spotlight'], queryFn: getSpotlight, enabled: unfiltered })
   const [waited, setWaited] = useState(false)
   const loaded = !!suppliers.data
@@ -322,6 +324,31 @@ export function BestOfRow() {
       )}
       {openPhoto >= 0 && (
         <PhotoViewer photos={items.map(toViewerPhoto)} index={openPhoto} onIndex={(index) => setOpenId(items[index].id)} onClose={() => setOpenId(null)} />
+      )}
+    </section>
+  )
+}
+
+/** Suppliers that came online lately (WP-9.20), newest first, so a new business is seen before it has counts. Nothing is paid or picked here. */
+export function NewSuppliersRow() {
+  const query = useQuery({ queryKey: discoveryKeys.list({ sort: 'newest' }), queryFn: () => listSuppliers({ sort: 'newest' }) })
+  const items = query.data?.data.slice(0, 8) ?? []
+  if (items.length === 0 && !query.isPending) return null
+  const tile = 'w-[80%] shrink-0 snap-start sm:w-[calc((100%-3rem)/3)] xl:w-[calc((100%-4.5rem)/4)]'
+  return (
+    <section aria-labelledby="new-suppliers-heading" className="pb-8">
+      <div className="flex min-h-11 items-center justify-between gap-3 pb-2">
+        <h2 id="new-suppliers-heading" className="font-bold">New on foreventsPh</h2>
+        <Link href="/?view=suppliers&sort=newest" aria-label="See all new suppliers" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-strong underline-offset-4 hover:underline">See all</Link>
+      </div>
+      {query.isPending ? (
+        <Loading label="Loading new suppliers…" className="flex gap-4 overflow-hidden pb-2 sm:gap-6">
+          {[0, 1, 2, 3].map((i) => <div key={i} className={tile}><SkeletonWork /></div>)}
+        </Loading>
+      ) : (
+        <ScrollRow className="-mr-4 flex snap-x gap-4 pr-4 pb-2 sm:mr-0 sm:gap-6 sm:pr-0">
+          {items.map((supplier) => <div key={supplier.slug} className={`grid ${tile}`}><SupplierCard supplier={supplier} level={3} /></div>)}
+        </ScrollRow>
       )}
     </section>
   )

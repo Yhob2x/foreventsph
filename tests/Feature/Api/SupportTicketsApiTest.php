@@ -326,6 +326,19 @@ class SupportTicketsApiTest extends TestCase
         $this->assertSame(1, AuditLog::query()->where('action', 'support.file_downloaded')->count());
     }
 
+    public function test_one_person_cannot_fill_the_disk_with_support_files(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->as($this->customer);
+        $send = fn () => $this->upload(self::MINE, ['category' => 'billing', 'subject' => 'Receipt', 'body' => 'See file', 'files' => [UploadedFile::fake()->image('a.png')]]);
+        $send()->assertCreated();
+        SupportAttachment::query()->update(['size_bytes' => SupportService::MAX_BYTES]);
+        $send()->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['files']]]);
+        $this->assertSame(1, SupportThread::query()->count());
+        // Without a file, and for another person, nothing changes.
+        $this->postJson(self::MINE, ['category' => 'billing', 'subject' => 'No file', 'body' => 'x'])->assertCreated();
+    }
+
     public function test_the_form_explains_what_is_missing(): void
     {
         $this->as($this->customer)->postJson(self::MINE, [])->assertUnprocessable()

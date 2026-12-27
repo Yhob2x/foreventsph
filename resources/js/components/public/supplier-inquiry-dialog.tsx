@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Plan } from '@/lib/event-plans'
 import type { PublicSupplier } from '@/lib/public/discovery'
-import { submitPublicInquiry } from '@/lib/public/discovery'
+import { isUnavailable, submitPublicInquiry } from '@/lib/public/discovery'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
 import { buildInquiryMessage } from '@/lib/public/inquiry-message'
@@ -119,6 +119,9 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
     ? `Please send me the full details: the final price, ${chosen?.full_event ? 'which suppliers will do my event, ' : ''}what you need from me, and how to reserve my date.`
     : ''
   const saved = messengerUrl !== '' && !spamBlocked
+  // A date the supplier cannot take is said before the message is sent, never refused: the customer may have another date in mind.
+  const [date, setDate] = useState(draft.event_date ?? (plan?.event_date && plan.event_date >= today ? plan.event_date : ''))
+  const taken = useQuery({ queryKey: ['public-supplier', supplier.slug, 'unavailable', date], queryFn: () => isUnavailable(supplier.slug, date), enabled: /^2\d{3}-\d{2}-\d{2}$/.test(date) && date >= today, staleTime: 60_000 })
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -304,7 +307,8 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
                 </select>
               </label>
               <label className={labelClass}>Event date
-                <input name="event_date" type="date" defaultValue={draft.event_date ?? (plan?.event_date && plan.event_date >= today ? plan.event_date : '')} min={today} className={fieldClass} />
+                <input name="event_date" type="date" value={date} onChange={(event) => setDate(event.target.value)} min={today} className={fieldClass} />
+                <span aria-live="polite" className="text-sm font-normal text-warning empty:hidden">{taken.data ? `${supplier.name} marked this date as not available. You can still ask, or choose another date.` : ''}</span>
               </label>
               <label className={labelClass}>Event location
                 <select name="location" defaultValue={draft.location || (plan?.location?.slug ?? onlyPlace)} className={fieldClass}>
