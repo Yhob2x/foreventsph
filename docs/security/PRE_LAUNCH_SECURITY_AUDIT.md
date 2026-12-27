@@ -81,7 +81,7 @@ Read by hand: all routes, middleware, providers, policies and sign-in code; bill
 
 **PLS-05. No CAPTCHA.** Limits and spam flags stop simple bots. Many addresses at once could still send unwanted inquiries.
 
-**PLS-06. Seven tests fail on MySQL because of how they are written.** Four compare the order of JSON keys, which MySQL does not keep. Two write test rows that a MySQL constraint rightly refuses. One renames a column that a constraint uses; it also leaves rows behind that break the tests after it. This hides real problems when the suite runs on MySQL, so fix them before MySQL is added to CI.
+**PLS-06. Seven tests failed on MySQL because of how they were written.** Four compared the order of JSON keys, which MySQL does not keep. Two wrote test rows that a MySQL constraint rightly refuses. One renamed a column that a constraint uses; it also left rows behind that broke the tests after it. This could hide real problems when the suite runs on MySQL.
 
 ## 5. Severity
 
@@ -92,7 +92,7 @@ Read by hand: all routes, middleware, providers, policies and sign-in code; bill
 | PLS-03 Readable contact details | Low | Open, owner decision |
 | PLS-04 Help chat address | Low | Open |
 | PLS-05 No CAPTCHA | Low | Open, owner decision |
-| PLS-06 Tests on MySQL | Informational | Open |
+| PLS-06 Tests on MySQL | Informational | FIXED |
 
 Critical: 0. High: 0.
 
@@ -118,6 +118,8 @@ Critical: 0. High: 0.
 
 Middle value of 9 requests each. "Before" is a slower server, simulated with bcrypt cost 13; "after" was measured with the same cost.
 
+**PLS-06:** only the tests changed. Stored JSON is compared without the order of its keys, the test rows have the consent text a real share has, and the database error comes from a column that does not exist. That test still fails when personal data could reach the log.
+
 No other application code was changed. There is no migration.
 
 ## 8. Tests executed
@@ -141,7 +143,7 @@ No other application code was changed. There is no migration.
 |---|---|
 | PHP suite before the fix | 1,464 passed |
 | PHP suite after the fix | 1,466 passed, 0 failed |
-| PHP suite on MySQL 8 | 1,459 of 1,466 passed. The other 7 fail because of how the tests are written (PLS-06). The first run had 79 failures: 70 followed from one test that renames a column, one ran over midnight, one was a too strict limit in the new test. Those 72 passed when run again |
+| PHP suite on MySQL 8 | 1,466 passed, 0 failed, after the fix of PLS-06. Before it, 7 tests failed because of how they were written |
 | New regression test | Failed on the old setting, passes on the new one |
 | Frontend tests | 987 passed |
 | Browser tests | 219 passed, 1 skipped (a touch gesture, skipped on desktop) |

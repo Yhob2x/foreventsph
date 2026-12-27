@@ -6,7 +6,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
 - **Owner request:** audit 20 security requirements before launch. Report and server checklist: `docs/security/PRE_LAUNCH_SECURITY_AUDIT.md`. No Critical, High or Medium weakness was found in the code. No migration.
 - **Fixed:** on a slow server, the answer time of the admin sign-in and the password reset showed which emails have an account. A refused sign-in and every reset request now take at least half a second (`auth.timebox_duration`).
-- **Tested for the first time:** parallel payments, refunds, trials and offers on real MySQL 8, and the rights of the production database user.
+- **Tested for the first time:** parallel payments, refunds, trials and offers on real MySQL 8, and the rights of the production database user. The whole PHP suite now also passes on MySQL 8.
 
 ## 2026-12-27 - Launch data (WP-9.22)
 
