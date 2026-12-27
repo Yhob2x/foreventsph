@@ -21,12 +21,12 @@ test('E2E-31 a supplier marks a date and pauses the profile; customers see both 
   // A search for that date leaves the business out; another date keeps it.
   await signIn(page, 'guest')
   const search = (date: string) => page.goto(`/?view=suppliers&category=hair-makeup&date=${date}`)
-  const card = page.getByRole('main').getByRole('heading', { name })
+  // Results only: once desktop and phone both marked the date nothing matches, and "Without your other filters" names them again.
+  const card = page.locator('main h3:not([aria-labelledby="alternatives-heading"] h3)').filter({ hasText: name })
   await search(`${year}-06-13`)
   await expect(card).toBeVisible()
   await search(`${year}-06-11`)
-  await expect(page.getByRole('main')).toBeVisible()
-  await expect(page.getByText(/^Loading/)).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: /^\d+ suppliers? found$/ })).toBeVisible()
   await expect(card).toHaveCount(0)
 
   // Asking about it is still possible, with the answer said first.
