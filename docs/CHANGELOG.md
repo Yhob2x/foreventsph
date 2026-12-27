@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-28 - Pre-launch security audit (WP-9.23)
+
+- **Owner request:** audit 20 security requirements before launch. Report and server checklist: `docs/security/PRE_LAUNCH_SECURITY_AUDIT.md`. No Critical, High or Medium weakness was found in the code. No migration.
+- **Fixed:** on a slow server, the answer time of the admin sign-in and the password reset showed which emails have an account. A refused sign-in and every reset request now take at least half a second (`auth.timebox_duration`).
+- **Tested for the first time:** parallel payments, refunds, trials and offers on real MySQL 8, and the rights of the production database user.
+
 ## 2026-12-27 - Launch data (WP-9.22)
 
 - **Owner decision:** a new database opens six towns: Kabankalan City, Candoni, Cauayan, Hinoba-an, Ilog and Sipalay City. They were already open in the owner's local admin. The list stands in `LocationSeeder`; the setting `locations.launch_active_slugs` is gone. Seeding again never opens or closes a town that exists. No migration.

@@ -203,6 +203,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.20 | Self-service: pause, unavailable dates with a date filter, copy, a further business, reminders, optional automatic publishing, admin "Needs attention", fairness and security fixes | Owner request 2026-12-27, `docs/audits/` | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z38 | Owner decisions in `docs/audits/FOREVENTSPH_BASELINE_AUDIT.md` |
 | WP-9.21 | Simpler screens: six supplier tabs, one inbox for inquiries, leads, jobs and quotations, shorter Recognition and Plan, small new-suppliers row, one admin entry for four reports | Owner request 2026-12-27 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z39 | WP-9.20 |
 | WP-9.22 | Launch data: six towns open on a new database, stricter `deploy:check`, texts name the nearby towns | Owner request 2026-12-27 | Done in code and tests | WP-9.21 |
+| WP-9.23 | Pre-launch security audit of 20 requirements, one timing fix, report and server checklist | Owner request 2026-12-27, `docs/security/PRE_LAUNCH_SECURITY_AUDIT.md` | Done in code and tests. HTTPS and server checks wait for hosting (OD-09) | WP-9.22 |
 
 ---
 

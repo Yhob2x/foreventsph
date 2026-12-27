@@ -123,4 +123,11 @@ return [
     */
     'check_breached_passwords' => (bool) env('AUTH_CHECK_BREACHED_PASSWORDS', false),
 
+    /*
+    | The shortest time, in microseconds, that a refused sign-in or a reset request takes. It must stay above the time
+    | of one password check on the server (Laravel's 200 ms is about one check), or a quick answer shows that an email
+    | has no account.
+    */
+    'timebox_duration' => 500_000,
+
 ];

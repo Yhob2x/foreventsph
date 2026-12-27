@@ -86,6 +86,24 @@ class SignInVariantsTest extends TestCase
         $this->assertSame(409, $this->ip('198.51.100.1')->postJson('/two-factor-challenge', ['code' => '000000'])->status(), json_encode($statuses));
     }
 
+    /** One password check takes 200 ms or more on a real server. The answer must take longer than that for every email, or its time shows which emails have an account. */
+    #[DataProvider('emailQuestions')]
+    public function test_an_unknown_email_gets_its_answer_as_late_as_a_known_one(string $url, int $status): void
+    {
+        $this->admin();
+        foreach ([self::EMAIL, 'nobody@example.test'] as $n => $email) {
+            $started = hrtime(true);
+            $this->ip("203.0.113.{$n}")->postJson($url, ['email' => $email, 'password' => 'wrong-password'])->assertStatus($status);
+            // The setting is 500 ms; a computer's timer can wake up a little early.
+            $this->assertGreaterThan(450, (hrtime(true) - $started) / 1e6, $email);
+        }
+    }
+
+    public static function emailQuestions(): array
+    {
+        return ['sign-in' => ['/login', 422], 'password reset' => ['/forgot-password', 202]];
+    }
+
     public function test_a_user_agent_that_is_not_utf_8_is_not_stored(): void
     {
         $this->admin();
