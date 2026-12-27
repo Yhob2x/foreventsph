@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-28 - Faster browsing (WP-9.24)
+
+- **Owner request:** make browsing faster. What pages show is unchanged. No migration; run `npm run build`.
+- **Opening a supplier:** pressing the link now asks for the page, its script and its data at the same time instead of one after the other. On a slow phone line (1.6 Mbps, 150 ms delay) 1.9 s became 1.4 s.
+- **After a release:** the libraries every page needs are in their own file, which returning visitors keep. They download about 46 kB of main script again instead of 226 kB (compressed). The first visit is not faster.
+- **Local development:** `composer dev` turns on opcache, so a request takes about 50 ms instead of 210 ms.
+
 ## 2026-12-28 - Pre-launch security audit (WP-9.23)
 
 - **Owner request:** audit 20 security requirements before launch. Report and server checklist: `docs/security/PRE_LAUNCH_SECURITY_AUDIT.md`. No Critical, High or Medium weakness was found in the code. No migration.

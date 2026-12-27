@@ -10,8 +10,12 @@ use Symfony\Component\Process\Process;
 
 chdir(__DIR__.'/..');
 
+// The server `php artisan serve` starts, with opcache on: without it PHP compiles the framework again for every request
+// (about 210 ms instead of 50 ms). PHP 8.5 has opcache built in; PHP 8.4 ships it as a file that php.ini may not load.
+$opcache = [...(extension_loaded('Zend OPcache') ? [] : ['-d', 'zend_extension=opcache']), '-d', 'opcache.enable_cli=1', '-d', 'opcache.revalidate_freq=0'];
+
 $processes = [
-    'server' => new Process([PHP_BINARY, 'artisan', 'serve', '--port=8000']),
+    'server' => new Process([PHP_BINARY, ...$opcache, '-S', '127.0.0.1:8000', '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php'], 'public'),
     'queue' => new Process([PHP_BINARY, 'artisan', 'queue:listen', '--tries=1']),
     'vite' => Process::fromShellCommandline('npm run dev'), // a shell finds npm.cmd on Windows
 ];

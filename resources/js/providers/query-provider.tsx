@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ApiError } from '@/lib/api'
 import { watchUser } from '@/lib/auth/session'
+import { loadSupplierEarly } from '@/lib/early-page'
 
 function createQueryClient() {
   const client = new QueryClient({
@@ -24,5 +25,6 @@ function createQueryClient() {
 /** Server-state cache for the whole app (TanStack Query). */
 export function QueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(createQueryClient)
+  useEffect(() => loadSupplierEarly(client), [client])
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }

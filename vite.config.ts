@@ -46,7 +46,7 @@ export default defineConfig({
         modifyURLPrefix: { '': '/build/' },
         // Only what every page needs. Precaching each page's own file made a visitor's phone download the
         // admin pages and the supplier workspace too; those come from the browser cache once visited.
-        globPatterns: ['assets/app-*.{js,css}', 'assets/*-latin-wght-*.woff2'],
+        globPatterns: ['assets/{app,vendor}-*.{js,css}', 'assets/*-latin-wght-*.woff2'],
         // A page opened without a connection shows public/offline.html (WP-9.3). Pages always come from the network.
         additionalManifestEntries: [{ url: '/offline.html', revision: createHash('md5').update(readFileSync('public/offline.html')).digest('hex') }],
         navigationPreload: true,
@@ -58,6 +58,16 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        // The libraries every page needs, in their own file: a release changes our code, not these, so visitors keep them.
+        codeSplitting: {
+          groups: [{ name: 'vendor', test: /[\\/]node_modules[\\/](react|react-dom|scheduler|@inertiajs|@tanstack|axios|zod|es-toolkit|laravel-precognition)[\\/]/ }],
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
