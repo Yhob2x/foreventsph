@@ -2,6 +2,12 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - Launch data (WP-9.22)
+
+- **Owner decision:** a new database opens six towns: Kabankalan City, Candoni, Cauayan, Hinoba-an, Ilog and Sipalay City. They were already open in the owner's local admin. The list stands in `LocationSeeder`; the setting `locations.launch_active_slugs` is gone. Seeding again never opens or closes a town that exists. No migration.
+- **`php artisan deploy:check`** also checks that event types, plans, roles and an open town are there. It warns, without failing, while the consent texts are drafts (OD-11) and while there is no super admin.
+- **Texts:** the About page and the common questions name the nearby towns.
+
 ## 2026-12-27 - Simpler screens (WP-9.21)
 
 - **Owner request:** remove what is not necessary and check the flow. 32 pages were looked at on desktop and phone. No migration; run `npm run build`. No data and no address was removed, so notices and bookmarks still open. "Full packages" stays in the main menu (owner decision).

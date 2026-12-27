@@ -116,7 +116,7 @@ Acceptance criteria use **Given / When / Then**. "Published supplier" always mea
 | Req | Requirement | Refs |
 |---|---|---|
 | REQ-M04-01 | A location page lists published suppliers whose **service area** includes that location, or its province when the supplier covers the whole province. | FR-03, §7.3, BR-041 |
-| REQ-M04-02 | Location pages exist only for **active** Negros locations with ≥ 1 published supplier; others are not indexed. At launch only Kabankalan City is active. | §1.3, OD-19, BR-004, BR-046 |
+| REQ-M04-02 | Location pages exist only for **active** Negros locations with ≥ 1 published supplier; others are not indexed. The six launch towns of BR-046 are active at launch. | §1.3, OD-19, BR-004, BR-046 |
 
 - **US-M04-01** *Given* a supplier serves all of Negros Occidental, *when* I open the Kabankalan City page, *then* that supplier is listed. *Given* a supplier is *based* in Kabankalan but its service areas exclude it, *then* it is not listed (base location and service area are separate, FR-03).
 
@@ -236,7 +236,7 @@ Acceptance criteria use **Given / When / Then**. "Published supplier" always mea
 | Req | Requirement | Refs |
 |---|---|---|
 | REQ-M13-01 | Admins create, rename, order and activate/deactivate categories, event types and locations (province → city/municipality). | §1.5, BR-040 |
-| REQ-M13-02 | Seeds: launch categories and event types from §1.5 [R]; Negros locations with **only Kabankalan City active** at launch [C]. Other Negros cities/municipalities may be seeded inactive [R] — justification: lets admins open areas per OD-19 without a release. No locations outside Negros Island. | §1.3, §1.5, OD-19, BR-046 |
+| REQ-M13-02 | Seeds: launch categories and event types from §1.5 [R]; Negros locations with **only the six launch towns of BR-046 active** [C]. Other Negros cities/municipalities may be seeded inactive [R] — justification: lets admins open areas per OD-19 without a release. No locations outside Negros Island. | §1.3, §1.5, OD-19, BR-046 |
 | REQ-M13-03 | Deactivating a term never deletes supplier data; it removes the term from public filters. Slugs are stable. | BR-042, BR-043 |
 | REQ-M13-04 | All changes audited. | §13 |
 

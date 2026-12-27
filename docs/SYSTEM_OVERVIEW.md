@@ -58,7 +58,7 @@ The full module list (M01–M33) and its phases are in blueprint §5 and in [`FU
 
 **Market boundary [C] (owner decision 2026-12-19):** foreventsPh is a **Negros** marketplace. Expansion beyond Negros (Western Visayas, Central Visayas or nationwide) is **out of scope**; changing that would need a new owner decision and ADR.
 
-Within Negros, a new city or municipality opens only with enough supplier coverage, demonstrated customer demand, moderation capacity and acceptable unit costs — not because of profile counts alone [R]. The order in which areas open after Kabankalan is open (**OD-19**); until decided, only Kabankalan City is active.
+Within Negros, a new city or municipality opens only with enough supplier coverage, demonstrated customer demand, moderation capacity and acceptable unit costs — not because of profile counts alone [R]. Kabankalan City, Candoni, Cauayan, Hinoba-an, Ilog and Sipalay City are open at launch (owner decision 2026-12-27); the order of the others is open (**OD-19**).
 
 ## 5. Technology summary (ADR-0002)
 

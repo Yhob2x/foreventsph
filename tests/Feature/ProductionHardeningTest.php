@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\ConsentText;
+use App\Models\User;
 use App\Providers\AppServiceProvider;
 use App\Support\Media\VideoLink;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -95,7 +97,10 @@ class ProductionHardeningTest extends TestCase
         config($safe);
         $this->artisan('deploy:check')->expectsOutputToContain('db:seed')->assertFailed();
         $this->seed();
-        $this->artisan('deploy:check')->assertSuccessful();
+        $this->artisan('deploy:check')->expectsOutputToContain('still drafts')->expectsOutputToContain('no super admin')->assertSuccessful();
+        ConsentText::query()->update(['version' => 'v1']);
+        User::factory()->create()->assignRole('super_admin');
+        $this->artisan('deploy:check')->doesntExpectOutputToContain('still drafts')->doesntExpectOutputToContain('no super admin')->assertSuccessful();
 
         foreach ([
             'APP_ENV' => ['app.env' => 'local'],

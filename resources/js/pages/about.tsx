@@ -65,7 +65,7 @@ export function AboutPage() {
         <p className="mt-5 text-lg text-pretty text-muted-foreground">
           foreventsPh helps people planning weddings, birthdays, debuts and other events find local suppliers, see their work and contact them directly.
         </p>
-        <p className="mt-5 flex items-start gap-2 font-medium"><MapPinIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand" /> We start in City of Kabankalan, then the rest of Negros.</p>
+        <p className="mt-5 flex items-start gap-2 font-medium"><MapPinIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-brand" /> We start in City of Kabankalan and nearby towns, then the rest of Negros.</p>
       </header>
 
       <div className="mt-12 grid gap-4 sm:gap-6 lg:grid-cols-2">

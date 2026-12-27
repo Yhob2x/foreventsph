@@ -68,7 +68,7 @@ Long term, the goal is the trusted event-supplier marketplace for Negros, funded
 
 **Market boundary [C] (owner decision 2026-12-19):** foreventsPh is a **Negros** marketplace. Expansion beyond Negros (Western Visayas, Central Visayas or nationwide) is **out of scope** and would need a new owner decision and ADR. The master prompt's regional/nationwide expansion path is superseded by this decision.
 
-[R] Within Negros, a new city or municipality opens only when there is enough supplier coverage in the core categories, demonstrated customer demand, moderation capacity and acceptable unit costs. Profile count alone is not a reason to expand. The order of areas after Kabankalan is [TBD] (OD-19).
+[R] Within Negros, a new city or municipality opens only when there is enough supplier coverage in the core categories, demonstrated customer demand, moderation capacity and acceptable unit costs. Profile count alone is not a reason to expand. Open at launch: Kabankalan City, Candoni, Cauayan, Hinoba-an, Ilog and Sipalay City (owner decision 2026-12-27). The order of the other areas is [TBD] (OD-19).
 
 ### 1.4 Personas
 | Persona | Job to be done | Constraints |
@@ -602,7 +602,7 @@ Free → paid conversion · MRR (monthly recurring revenue, not presented as pro
 | OD-18 | Install Laravel Boost (Laravel's AI-agent tooling, dev-only)? | Optional | Not installed |
 | OD-20 | Keep the old organic discovery signals (Most Visited, Most Inquired, Trending) as public sections, and if so from which phase? | Phase 1 home / Phase 3 analytics | Not shown until real data exists. **2026-12-24 owner:** public rankings at `/rankings` (recognition audit D-2 changed, D-4 kept: at least 5 eligible suppliers per list); never paid, never change search order (§7.4). |
 | OD-21 | Minor configurable values marked TBD in BUSINESS_RULES.md (rate-limit values, view de-dup window, image dimension limits, budget bands, audit-log retention, re-review of edits to published profiles, proposal rules on cancellation and withdrawal, proration) | Respective phases | Conservative defaults proposed in BUSINESS_RULES.md |
-| OD-19 | Order in which Negros cities/municipalities open after Kabankalan (e.g. nearby southern Negros first?) | First expansion | Kabankalan only |
+| OD-19 | Order in which Negros cities/municipalities open after the six launch towns (§1.3) | First expansion | The six launch towns only |
 
 ---
 
@@ -617,6 +617,7 @@ Free → paid conversion · MRR (monthly recurring revenue, not presented as pro
 ### Version history
 | Version | Date | Change |
 |---|---|---|
+| 2.1.1 | 2026-12-27 | Owner decision: Candoni, Cauayan, Hinoba-an, Ilog and Sipalay City open at launch together with Kabankalan City (§1.3, OD-19) |
 | 2.1.0 | 2026-12-25 | Owner request: event planner, published event plans and "Use this plan" (M34–M36, phase 6, ADR-0008). A supplier marked "selected" in a plan is a private note, not a booking. The planner's recommendation score is used nowhere else |
 | 2.0.2 | 2026-12-19 | Schema review: M26 split Phase 1/4; Most viewed sort moved to Phase 3; matching criteria merged (8 → 7); Phase 1 inquiry notification is email + inbox. Review fixes: Free-plan limits seeded in Phase 1; customer contact revealed only after a customer action (§8.5); rate-limit status corrected; ULID scope clarified; policy names aligned |
 | 2.0.1 | 2026-12-19 | Owner decision: market limited to Kabankalan first, then Negros-wide; no expansion beyond Negros (§1.3, OD-19) |

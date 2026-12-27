@@ -16,11 +16,5 @@ return [
         'bacolod' => 'Negros Occidental',
     ],
 
-    /*
-    | Slugs of locations active at launch. Every other row is imported inactive and is
-    | activated by an admin when the validation gate is met (OD-19).
-    */
-    'launch_active_slugs' => ['kabankalan-city'],
-
     'data_file' => database_path('seeders/data/psgc-negros.csv'),
 ];

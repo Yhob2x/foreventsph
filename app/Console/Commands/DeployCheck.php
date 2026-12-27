@@ -3,9 +3,13 @@
 namespace App\Console\Commands;
 
 use App\Models\ConsentText;
+use App\Models\EventType;
 use App\Models\Location;
+use App\Models\SubscriptionPlan;
 use App\Models\SupplierCategory;
+use App\Models\User;
 use Illuminate\Console\Command;
+use Spatie\Permission\Models\Role;
 
 /** Refuses the local values of .env.example on a server. Run it in every deploy, after the config is cached. */
 class DeployCheck extends Command
@@ -29,11 +33,19 @@ class DeployCheck extends Command
             'SESSION_HTTP_ONLY must be true: scripts could read the sign-in cookie.' => config('session.http_only') !== true,
             'MAIL_MAILER must send real mail, not log: password reset links would be written to the log file.' => array_intersect([$mailer, ...config("mail.mailers.{$mailer}.mailers", [])], ['log', 'array']) !== [],
             'GOOGLE_CLIENT_ID is missing: suppliers and customers could not sign in.' => blank(config('services.google.client_id')),
-            'The starting data is missing: run php artisan db:seed --force.' => ! rescue(fn () => ConsentText::query()->exists() && SupplierCategory::query()->exists() && Location::query()->exists(), false, false),
+            'The starting data is missing: run php artisan db:seed --force.' => ! rescue(fn () => ConsentText::query()->exists() && SupplierCategory::query()->exists() && Location::active()->exists()
+                && EventType::query()->exists() && SubscriptionPlan::query()->exists() && Role::query()->exists(), false, false),
             'QUEUE_CONNECTION must not be sync: password reset would show which emails have an account.' => config('queue.default') === 'sync',
         ]));
         foreach ($problems as $problem) {
             $this->error($problem);
+        }
+        // Not a failure: a first deploy runs this before the texts are approved and the admin exists.
+        foreach (array_keys(array_filter([
+            'Consent texts are still drafts. Have them reviewed before real users sign up (OD-11).' => rescue(fn () => ConsentText::query()->where('version', 'like', 'draft%')->exists(), false, false),
+            'There is no super admin. Run php artisan app:create-admin with your email and --super.' => rescue(fn () => ! User::role('super_admin')->exists(), true, false),
+        ])) as $warning) {
+            $this->warn($warning);
         }
         if ($problems === []) {
             $this->info('Production settings are safe.');

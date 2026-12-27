@@ -76,18 +76,27 @@ class LocationImportTest extends TestCase
         $this->assertSame($occidental->id, $bacolod->province_id);
     }
 
-    public function test_only_kabankalan_city_is_active_at_launch_and_admin_activation_survives_reseed(): void
+    public function test_only_the_launch_towns_are_active_and_admin_choices_survive_reseed(): void
     {
         $this->import();
         $this->seed(LocationSeeder::class);
 
-        $this->assertSame(['kabankalan-city'], Location::active()->pluck('slug')->all());
+        $this->assertEqualsCanonicalizing(['kabankalan-city', 'ilog'], Location::active()->pluck('slug')->all());
 
-        Location::where('slug', 'ilog')->update(['is_active' => true]);
+        Location::where('slug', 'ilog')->update(['is_active' => false]);
+        Location::where('slug', 'bacolod-city')->update(['is_active' => true]);
         $this->seed(LocationSeeder::class);
 
-        $this->assertEqualsCanonicalizing(['kabankalan-city', 'ilog'], Location::active()->pluck('slug')->all());
+        $this->assertEqualsCanonicalizing(['kabankalan-city', 'bacolod-city'], Location::active()->pluck('slug')->all());
         $this->assertSame(8, Location::count()); // 1 region + 2 provinces + 5 cities/municipalities
+    }
+
+    public function test_the_committed_data_opens_every_launch_town(): void
+    {
+        config(['locations.data_file' => database_path('seeders/data/psgc-negros.csv')]);
+        $this->seed(LocationSeeder::class);
+
+        $this->assertEqualsCanonicalizing(LocationSeeder::OPEN_AT_LAUNCH, Location::active()->pluck('slug')->all());
     }
 
     public function test_import_requires_a_release_label(): void
