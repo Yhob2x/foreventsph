@@ -1,8 +1,8 @@
-import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios'
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
 import { isTrustedVerifyUrl, logout, meQueryKey } from '@/lib/auth/api'
+import { HttpError } from '@/lib/http'
 import { watchUser } from '@/lib/auth/session'
 import { safeAdminRedirect, safeCustomerRedirect, safeSupplierRedirect } from '@/lib/auth/redirect'
 import { isAdmin } from '@/lib/auth/roles'
@@ -34,7 +34,7 @@ describe('safeAdminRedirect', () => {
 
 describe('logout', () => {
   afterEach(() => vi.restoreAllMocks())
-  const answer = (status: number) => new AxiosError('failed', undefined, undefined, null, { status, data: {}, headers: {}, statusText: '', config: { headers: new AxiosHeaders() } } as AxiosResponse)
+  const answer = (status: number) => new HttpError('failed', { status, data: {}, headers: {} })
 
   it('counts an ended session as signed out, and nothing else', async () => {
     const post = vi.spyOn(api, 'post')
@@ -44,7 +44,7 @@ describe('logout', () => {
     }
     post.mockRejectedValueOnce(answer(500))
     await expect(logout()).rejects.toMatchObject({ status: 500 })
-    post.mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'))
+    post.mockRejectedValueOnce(new HttpError('Network Error'))
     await expect(logout()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   })
 })

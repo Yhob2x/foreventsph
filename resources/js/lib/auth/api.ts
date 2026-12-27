@@ -65,7 +65,7 @@ export async function googleSignIn(input: GoogleSignInInput): Promise<Me> {
 }
 
 /** Laravel Fortify's sign-in routes live at the app root, not under /api/v1 (ADR-0007). */
-const fortify = { baseURL: '/' }
+const fortify = { baseURL: '' }
 
 /** Null when the password was right and the account also needs a code: `submitSignInCode` finishes the sign-in. */
 export async function login(input: { email: string; password: string }): Promise<Me | null> {
@@ -157,7 +157,7 @@ export async function verifyEmail(verifyUrl: string): Promise<{ message: string;
     throw new ApiError({ message: 'This verification link is not valid.', status: 400, code: 'INVALID_LINK' })
   }
   return call(
-    () => api.get(verifyUrl, { baseURL: undefined }),
+    () => api.get(verifyUrl, { baseURL: '' }),
     z.object({ message: z.string(), already_verified: z.boolean() }),
   )
 }

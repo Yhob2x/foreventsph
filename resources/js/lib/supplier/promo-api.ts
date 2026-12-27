@@ -1,4 +1,4 @@
-import { AxiosError } from 'axios'
+import { HttpError } from '@/lib/http'
 import { z } from 'zod'
 import { api, ApiError, toApiError } from '@/lib/api'
 
@@ -122,7 +122,7 @@ export async function picture(run: () => Promise<{ data: Blob }>): Promise<Blob>
   try {
     return (await run()).data
   } catch (error) {
-    if (error instanceof AxiosError && error.response) {
+    if (error instanceof HttpError && error.response) {
       if (error.response.status === 429) {
         throw new ApiError({ status: 429, code: 'TOO_MANY_PICTURES', message: 'That is a lot of pictures in one minute. Wait a moment, then try again.' })
       }

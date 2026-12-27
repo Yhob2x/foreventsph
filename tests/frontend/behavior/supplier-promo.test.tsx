@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { AxiosError, AxiosHeaders } from 'axios'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from '@/lib/api'
+import { HttpError } from '@/lib/http'
 import * as authApi from '@/lib/auth/api'
 import * as promo from '@/lib/supplier/promo-api'
 import { discountProblem, discountTexts, NO_DISCOUNT } from '@/lib/supplier/promo-discount'
@@ -296,8 +296,8 @@ describe('Promo Studio saved designs', () => {
 describe('Promo Studio pictures', () => {
   it('reads the message out of an error that arrives as a Blob', async () => {
     const { exportDesign } = await vi.importActual<typeof promo>('@/lib/supplier/promo-api')
-    const refuse = (status: number, body: unknown) => vi.spyOn(api, 'post').mockRejectedValueOnce(new AxiosError('failed', undefined, undefined, undefined, {
-      status, statusText: '', headers: {}, config: { headers: new AxiosHeaders() }, data: new Blob([JSON.stringify(body)]),
+    const refuse = (status: number, body: unknown) => vi.spyOn(api, 'post').mockRejectedValueOnce(new HttpError('failed', {
+      status, headers: {}, data: new Blob([JSON.stringify(body)]),
     }))
     refuse(403, { error: { code: 'PREMIUM_REQUIRED', message: 'This is a premium template.' } })
     await expect(exportDesign(business, 'design1', 'png')).rejects.toMatchObject({ status: 403, code: 'PREMIUM_REQUIRED', message: 'This is a premium template.' })

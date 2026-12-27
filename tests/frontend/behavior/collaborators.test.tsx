@@ -43,7 +43,7 @@ describe('event collaborators (WP-2.17)', () => {
     }
     render(<FeedCard item={item} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Santos Photo and 1 collaborator' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Santos Photo and 1 collaborator' }))
     expect(screen.getByText('Owner')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Bloom Florals' })).toHaveAttribute('href', '/suppliers/bloom-florals')
     expect(screen.getByRole('link', { name: 'Contact Bloom Florals' })).toHaveAttribute('href', '/suppliers/bloom-florals?inquire=1')

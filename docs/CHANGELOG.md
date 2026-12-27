@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-28 - Faster first visit (WP-9.25)
+
+- **Owner request:** make the first visit faster too. No migration; run `npm install` and `npm run build`.
+- **Home needs 18% less script before it shows** (290 to 239 kB compressed), About 15% less. On a slow phone (1.6 Mbps, 150 ms delay, slowed processor) Home's main content came at 3.2 s instead of 3.6 s, and About at 2.3 s instead of 2.5 s.
+- **Axios is gone.** `resources/js/lib/http.ts` sends the API requests; `@/lib/api` is used as before.
+- **Loaded right after the first paint instead of before it:** the Sort menu, the event team pop-up and the Help window. Their buttons hold their place until then.
+- When a window cannot be downloaded, the message is a small notice under the header instead of a dialog over the page.
+
 ## 2026-12-28 - Faster browsing (WP-9.24)
 
 - **Owner request:** make browsing faster. What pages show is unchanged. No migration; run `npm run build`.

@@ -1,4 +1,4 @@
-import { AxiosError } from 'axios'
+import { HttpError } from '@/lib/http'
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
 
@@ -116,7 +116,7 @@ async function picture(request: Promise<{ data: Blob }>): Promise<Blob> {
     return (await request).data
   } catch (error) {
     // The error envelope arrives as a Blob too, because a picture was asked for.
-    if (error instanceof AxiosError && error.response?.data instanceof Blob) {
+    if (error instanceof HttpError && error.response?.data instanceof Blob) {
       error.response.data = await error.response.data.text().then(JSON.parse).catch(() => undefined)
     }
     throw toApiError(error)

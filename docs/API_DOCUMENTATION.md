@@ -7,7 +7,7 @@
 | Date | 2026-12-19 |
 | Governed by | `MASTER_BLUEPRINT.md` §12 (API), §3 (roles), §8–§9 (requests, leads, inquiries), §13–§15 (security, privacy, storage) |
 | API repository | `foreventsph-api` (Laravel 13, Sanctum 4) |
-| Client | React 19 pages in the same Laravel app, `resources/js` (Inertia, Axios, TanStack Query, Zod; ADR-0007) |
+| Client | React 19 pages in the same Laravel app, `resources/js` (Inertia, TanStack Query, Zod; ADR-0007) |
 
 > **Status banner — read first.**
 > **Implemented (Phase 0 and WP-1.1–WP-1.9, plus WP-1.10 supplier inbox foundation):** the API foundation, supplier authentication/profile, taxonomy, services/packages, portfolio, verification/publication review, public supplier discovery and the initial supplier inquiry inbox/status API. WP-1.10 remains **in progress**: public inquiry submission, consent capture, contact verification, inquiry limiter, spam heuristic and supplier notifications are not yet implemented. Section 5 documents verified endpoints; section 6 remains planned except where explicitly marked implemented.
@@ -42,7 +42,7 @@ The React pages are served by the same Laravel app (ADR-0007) and call `/api/v1`
 ### 1.2 Format [C]
 
 - Requests and responses are JSON (`Content-Type: application/json`), UTF-8. Portfolio image uploads use `multipart/form-data`.
-- Clients send `Accept: application/json`. The API renders JSON errors for every `api/*` path and for any request that expects JSON (`bootstrap/app.php`). The frontend Axios client always sends `Accept: application/json` and `X-Requested-With: XMLHttpRequest`.
+- Clients send `Accept: application/json`. The API renders JSON errors for every `api/*` path and for any request that expects JSON (`bootstrap/app.php`). The frontend client (`resources/js/lib/http.ts`) always sends `Accept: application/json` and `X-Requested-With: XMLHttpRequest`.
 - **Resource responses (planned) [C]:** every business response is shaped by a Laravel API Resource, wrapped in `data`:
   ```json
   { "data": { "id": "01JFG8Z0Q5T7N4W3K2H1M9P6RX", "...": "..." } }
@@ -88,7 +88,7 @@ The React pages are served by the same Laravel app (ADR-0007) and call `/api/v1`
 1. The page calls `GET /sanctum/csrf-cookie` on its own origin (`ensureCsrfCookie()` in `resources/js/lib/api.ts`). The response is `204` and sets two cookies:
    - `XSRF-TOKEN` — readable by JavaScript (not `HttpOnly`, by design).
    - `foreventsph-session` — the session cookie (`HttpOnly`; name derived from `APP_NAME`).
-2. Axios (`withCredentials: true`, `withXSRFToken: true`) reads `XSRF-TOKEN` and sends it back as the `X-XSRF-TOKEN` header on every request.
+2. The frontend client (`resources/js/lib/http.ts`) reads `XSRF-TOKEN` and sends it back as the `X-XSRF-TOKEN` header on every request.
 3. The page posts credentials to Fortify's `POST /login` (§6.2). Laravel authenticates against the `web` session guard and **regenerates the session id** [R, required].
 4. Subsequent requests from a stateful origin are authenticated by the session cookie; state-changing requests are CSRF-checked.
 5. `POST /logout` invalidates the session and regenerates the CSRF token.

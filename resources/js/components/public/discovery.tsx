@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, type InfiniteData, type UseInfiniteQueryResult } from '@tanstack/react-query'
-import { CloseIcon, SearchIcon, SortIcon } from 'dafyn'
+import { CloseIcon, SearchIcon } from 'dafyn'
 import { Link } from '@inertiajs/react'
 import { RadioGroup } from 'radix-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -10,11 +10,11 @@ import { PhotoViewer } from '@/components/public/on-demand'
 import { SearchBox } from '@/components/public/search-box'
 import { NoResults, RelatedSearches, SearchNotice } from '@/components/public/search-notes'
 import { SupplierCard } from '@/components/public/supplier-card'
+import { SortMenu } from '@/components/public/sort-menu'
 import { ScrollRow } from '@/components/public/scroll-row'
 import { SupplierResults } from '@/components/public/supplier-results'
 import { Loading, SkeletonPortfolio, SkeletonSuppliers, SkeletonWork, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useLoadMoreOnScroll } from '@/hooks/use-load-more-on-scroll'
 import type { DiscoveryState } from '@/hooks/use-discovery'
 import { toApiError } from '@/lib/api'
@@ -139,21 +139,7 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
             ))}
           </RadioGroup.Root>
         </div>
-        <Select value={sortValue} onValueChange={(value) => { setParams(withParams({ sort: value === sortDefault ? '' : value })); showFromTop() }}>
-          {/* One fixed width for both tabs, so the search pill does not jump when switching. */}
-          {/* Phones: icon only (the feed heading names the order); the label shows from `sm`. */}
-          <SelectTrigger aria-label="Sort" className="h-11 w-11 shrink-0 justify-center gap-2 rounded-full border-border bg-white px-0 text-sm font-semibold hover:bg-muted data-[size=default]:h-11 sm:ml-auto sm:w-48 sm:justify-between sm:px-4 md:ml-0 [&>svg:last-child]:hidden sm:[&>svg:last-child]:block">
-            <SortIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-            <span className="sr-only min-w-0 flex-1 truncate text-left sm:not-sr-only"><SelectValue /></span>
-          </SelectTrigger>
-          <SelectContent position="popper" align="end" sideOffset={6} className="min-w-52 rounded-xl border border-border bg-white p-1.5 shadow-lg ring-0">
-            {sortOptions.map(([value, label]) => (
-              <SelectItem key={value} value={value} className="min-h-10 rounded-lg px-3 py-2 text-sm font-semibold data-[state=checked]:text-brand-strong! data-[state=checked]:**:text-brand-strong! focus:bg-muted">
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SortMenu value={sortValue} options={sortOptions} onChange={(value) => { setParams(withParams({ sort: value === sortDefault ? '' : value })); showFromTop() }} />
       </div>
       <div className="lg:flex lg:gap-8">
         {filtersOpen && (

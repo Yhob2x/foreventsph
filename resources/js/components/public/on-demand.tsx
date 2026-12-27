@@ -1,7 +1,6 @@
 import { LoaderIcon } from 'dafyn'
 import { useEffect, useState, type ComponentType } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 /**
  * Downloads a layer the first time it opens (FE-23), so browsing pages stay light. The page stays usable meanwhile, and
@@ -27,10 +26,10 @@ function onDemand<P extends { onClose: () => void }>(load: () => Promise<Compone
         open = false
       }
     }, [])
-    // Still downloading: Escape or Back cancels it, before the page underneath reacts to the key.
+    // Still downloading, or failed: Escape or Back cancels it, before the page underneath reacts to the key.
     const { onClose } = props
     useEffect(() => {
-      if (state !== 'loading') return
+      if (state === 'ready') return
       const escape = (event: KeyboardEvent) => {
         if (event.key !== 'Escape') return
         event.stopPropagation()
@@ -45,19 +44,16 @@ function onDemand<P extends { onClose: () => void }>(load: () => Promise<Compone
     }, [state, onClose])
     if (state === 'ready' && Loaded) return <Loaded {...props} />
     if (state === 'failed') {
+      // Plain markup: a dialog component would have to be downloaded first, by every visitor.
       return (
-        <Dialog open onOpenChange={(open) => { if (!open) props.onClose() }}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>This could not be opened</DialogTitle>
-              <DialogDescription>Check your connection, then reload the page.</DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button type="button" variant="outline" size="lg" onClick={props.onClose}>Close</Button>
-              <Button type="button" size="lg" onClick={() => window.location.reload()}>Reload page</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <div role="alertdialog" aria-label="This could not be opened" aria-describedby="open-failed" className="fixed inset-x-4 top-20 z-50 mx-auto max-w-sm rounded-xl border border-border bg-background p-4 text-sm shadow-lg">
+          <p className="font-semibold">This could not be opened</p>
+          <p id="open-failed" className="mt-1 text-muted-foreground">Check your connection, then reload the page.</p>
+          <div className="mt-3 flex justify-end gap-2">
+            <Button type="button" variant="outline" size="lg" autoFocus onClick={onClose}>Close</Button>
+            <Button type="button" size="lg" onClick={() => window.location.reload()}>Reload page</Button>
+          </div>
+        </div>
       )
     }
     return (

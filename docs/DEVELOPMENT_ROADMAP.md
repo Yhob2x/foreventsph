@@ -205,6 +205,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.22 | Launch data: six towns open on a new database, stricter `deploy:check`, texts name the nearby towns | Owner request 2026-12-27 | Done in code and tests | WP-9.21 |
 | WP-9.23 | Pre-launch security audit of 20 requirements, one timing fix, report and server checklist | Owner request 2026-12-27, `docs/security/PRE_LAUNCH_SECURITY_AUDIT.md` | Done in code and tests. HTTPS and server checks wait for hosting (OD-09) | WP-9.22 |
 | WP-9.24 | Faster browsing: suppliers open sooner, libraries stay cached after a release, opcache in `composer dev` | Owner request 2026-12-28 | Done in code and tests | WP-9.23 |
+| WP-9.25 | Faster first visit: less script before a page shows, own request client instead of Axios | Owner request 2026-12-28 | Done in code and tests | WP-9.24 |
 
 ---
 

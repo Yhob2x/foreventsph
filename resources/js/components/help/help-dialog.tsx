@@ -1,26 +1,15 @@
 import { usePage } from '@inertiajs/react'
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { SkeletonPanel } from '@/components/skeletons'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useEffect, useState } from 'react'
+import { later } from '@/components/later'
 import { onOpenHelp, openHelp } from '@/lib/help'
 
-const HelpChat = lazy(() => import('@/components/help/help-chat').then((module) => ({ default: module.HelpChat })))
+const HelpWindow = later(() => import('@/components/help/help-window').then((module) => module.HelpWindow), () => null)
 
 /** One per layout. Opened from anywhere with `openHelp`. */
 export function HelpDialog() {
   const [open, setOpen] = useState(false)
   useEffect(() => onOpenHelp(() => setOpen(true)), [])
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Help</DialogTitle>
-          <DialogDescription>Common questions, or a message to foreventsPh.</DialogDescription>
-        </DialogHeader>
-        <Suspense fallback={<SkeletonPanel label="Loading Help…" lines={4} />}><HelpChat /></Suspense>
-      </DialogContent>
-    </Dialog>
-  )
+  return <HelpWindow open={open} onOpenChange={setOpen} />
 }
 
 /** Opens Help. Tells a visitor, who has no notifications, that an answer came in. */

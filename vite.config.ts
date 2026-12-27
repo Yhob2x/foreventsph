@@ -63,7 +63,7 @@ export default defineConfig({
       output: {
         // The libraries every page needs, in their own file: a release changes our code, not these, so visitors keep them.
         codeSplitting: {
-          groups: [{ name: 'vendor', test: /[\\/]node_modules[\\/](react|react-dom|scheduler|@inertiajs|@tanstack|axios|zod|es-toolkit|laravel-precognition)[\\/]/ }],
+          groups: [{ name: 'vendor', test: /[\\/]node_modules[\\/](react|react-dom|scheduler|@inertiajs|@tanstack|zod|es-toolkit|laravel-precognition)[\\/]/ }],
         },
       },
     },

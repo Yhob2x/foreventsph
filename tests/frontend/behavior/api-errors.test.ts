@@ -1,17 +1,8 @@
-import axios, { AxiosError, AxiosHeaders, type AxiosAdapter, type AxiosResponse } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError, ensureCsrfCookie, toApiError } from '@/lib/api'
+import { HttpError } from '@/lib/http'
 
-function httpError(status: number, data: unknown, headers: Record<string, string> = {}) {
-  const response = {
-    status,
-    statusText: '',
-    data,
-    headers,
-    config: { headers: new AxiosHeaders() },
-  } as AxiosResponse
-  return new AxiosError('Request failed', 'ERR_BAD_RESPONSE', response.config, null, response)
-}
+const httpError = (status: number, data: unknown, headers: Record<string, string> = {}) => new HttpError('Request failed', { status, data, headers })
 
 describe('toApiError', () => {
   it('maps the API error envelope', () => {
@@ -44,7 +35,7 @@ describe('toApiError', () => {
   })
 
   it('reports network failures without a status', () => {
-    const error = toApiError(new AxiosError('Network Error', 'ERR_NETWORK'))
+    const error = toApiError(new HttpError('Network Error'))
 
     expect(error.status).toBeNull()
     expect(error.code).toBe('NETWORK_ERROR')
@@ -58,43 +49,117 @@ describe('toApiError', () => {
   })
 })
 
-describe('CSRF cookie', () => {
-  const setCookie = (value: string, more = '') => { document.cookie = `XSRF-TOKEN=${value}; path=/${more}` }
-  beforeEach(() => setCookie('', '; max-age=0'))
-  afterEach(() => {
-    vi.restoreAllMocks()
-    api.defaults.adapter = axios.defaults.adapter
+/** Stands in for the browser's XMLHttpRequest: keeps what was sent and answers from `answers`; without one it stays open. */
+type Answer = { status: number; body?: string; headers?: string } | 'network' | 'timeout'
+let answers: Answer[] = []
+let sent: FakeRequest[] = []
+class FakeRequest {
+  method = ''; url = ''; body: unknown; headers: Record<string, string> = {}
+  withCredentials = false; timeout = 0; responseType = ''; status = 0; responseText = ''; response: unknown; received = ''
+  upload: { onprogress?: (event: object) => void } = {}
+  onload?: () => void; onerror?: () => void; ontimeout?: () => void; onabort?: () => void; onloadend?: () => void
+  open(method: string, url: string) { this.method = method; this.url = url }
+  setRequestHeader(name: string, value: string) { this.headers[name] = value }
+  getAllResponseHeaders() { return this.received }
+  abort() { this.onabort?.(); this.onloadend?.() }
+  send(body: unknown) {
+    this.body = body
+    sent.push(this)
+    const answer = answers.shift()
+    if (!answer) return
+    queueMicrotask(() => {
+      if (answer === 'network') this.onerror?.()
+      else if (answer === 'timeout') this.ontimeout?.()
+      else {
+        this.status = answer.status
+        this.received = answer.headers ?? ''
+        this.responseText = answer.body ?? ''
+        this.response = new Blob([this.responseText])
+        if (this.url.includes('csrf-cookie')) document.cookie = 'XSRF-TOKEN=new; path=/'
+        this.onload?.()
+      }
+      this.onloadend?.()
+    })
+  }
+}
+const setCookie = (value: string, more = '') => { document.cookie = `XSRF-TOKEN=${value}; path=/${more}` }
+
+beforeEach(() => {
+  answers = []
+  sent = []
+  setCookie('', '; max-age=0')
+  vi.stubGlobal('XMLHttpRequest', FakeRequest)
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('Requests', () => {
+  it('go to the API with the session, the CSRF token and the query, and read JSON', async () => {
+    setCookie('a%3D')
+    answers = [{ status: 200, body: '{"data":[1]}' }]
+    await expect(api.get('/portfolio', { params: { category: undefined, q: 'a b', per_page: 24, ids: [1, 2] } })).resolves.toMatchObject({ data: { data: [1] } })
+    expect(sent[0]).toMatchObject({ method: 'GET', url: '/api/v1/portfolio?q=a+b&per_page=24&ids%5B%5D=1&ids%5B%5D=2', withCredentials: true, timeout: 15_000, body: null })
+    expect(sent[0].headers).toEqual({ Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-XSRF-TOKEN': 'a=' })
   })
 
+  it('send JSON, or a form as it is with its progress', async () => {
+    answers = [{ status: 204 }, { status: 201, body: '{}' }]
+    await expect(api.delete('/me', { data: { confirm: true } })).resolves.toMatchObject({ data: '' })
+    expect(sent[0]).toMatchObject({ method: 'DELETE', body: '{"confirm":true}', headers: { 'Content-Type': 'application/json' } })
+
+    const form = new FormData()
+    const progress = vi.fn()
+    await api.post('/photos', form, { timeout: 300_000, onUploadProgress: progress })
+    expect(sent[1]).toMatchObject({ body: form, timeout: 300_000 })
+    expect(sent[1].headers).not.toHaveProperty('Content-Type')
+    sent[1].upload.onprogress!({ lengthComputable: true, loaded: 1, total: 4 })
+    expect(progress).toHaveBeenCalledWith({ progress: 0.25 })
+  })
+
+  it('give pictures as a Blob, and use another address when told', async () => {
+    answers = [{ status: 200, body: 'png' }, { status: 200, body: '{}' }]
+    expect((await api.get('/picture', { responseType: 'blob' })).data).toBeInstanceOf(Blob)
+    await api.post('/login', {}, { baseURL: '' })
+    expect(sent[1].url).toBe('/login')
+  })
+
+  it('fail with the answer, or without one when nothing came back', async () => {
+    answers = [{ status: 422, body: '{"error":{"code":"VALIDATION_ERROR","message":"No."}}', headers: 'X-Request-Id: req-1\r\n' }, { status: 502, body: '<html>' }, 'network', 'timeout']
+    const failure = () => api.get('/x').then(() => null, toApiError)
+    expect(await failure()).toMatchObject({ status: 422, code: 'VALIDATION_ERROR', requestId: 'req-1' })
+    expect(await failure()).toMatchObject({ status: 502, code: 'HTTP_ERROR' })
+    expect(await failure()).toMatchObject({ status: null, code: 'NETWORK_ERROR' })
+    expect(await failure()).toMatchObject({ status: null, code: 'NETWORK_ERROR' })
+  })
+
+  it('stop when cancelled, before or after they are sent', async () => {
+    const control = new AbortController()
+    const open = api.get('/x', { signal: control.signal })
+    control.abort()
+    await expect(open).rejects.toBeInstanceOf(HttpError)
+    await expect(api.get('/x', { signal: control.signal })).rejects.toBeInstanceOf(HttpError)
+    expect(sent).toHaveLength(1)
+  })
+})
+
+describe('CSRF cookie', () => {
   it('is fetched only when the browser has none', async () => {
-    const get = vi.spyOn(axios, 'get').mockResolvedValue({})
+    answers = [{ status: 204 }]
     await ensureCsrfCookie()
-    expect(get).toHaveBeenCalledTimes(1)
-    setCookie('present')
     await ensureCsrfCookie()
-    expect(get).toHaveBeenCalledTimes(1)
+    expect(sent.map((request) => request.url)).toEqual(['/sanctum/csrf-cookie'])
   })
 
   it('is renewed after a 419 and the request is sent once more with the same body', async () => {
     setCookie('old')
-    const get = vi.spyOn(axios, 'get').mockImplementation(async () => { setCookie('new') })
-    const sent: unknown[] = []
-    let statuses = [419, 200]
-    const adapter: AxiosAdapter = async (config) => {
-      sent.push(config.data)
-      const status = statuses.shift()!
-      const response = { status, statusText: '', data: {}, headers: {}, config } as AxiosResponse
-      if (status !== 200) throw new AxiosError('failed', undefined, config, null, response)
-      return response
-    }
-    api.defaults.adapter = adapter
-    await expect(api.post('/thing', { a: 1 })).resolves.toMatchObject({ status: 200 })
-    expect(get).toHaveBeenCalledTimes(1)
-    expect(sent).toEqual(['{"a":1}', '{"a":1}'])
+    answers = [{ status: 419 }, { status: 204 }, { status: 200, body: '{}' }]
+    await expect(api.post('/thing', { a: 1 })).resolves.toMatchObject({ data: {} })
+    expect(sent.map((request) => [request.url, request.body, request.headers['X-XSRF-TOKEN']])).toEqual([
+      ['/api/v1/thing', '{"a":1}', 'old'], ['/sanctum/csrf-cookie', null, 'old'], ['/api/v1/thing', '{"a":1}', 'new'],
+    ])
 
     // A second 419 is reported, not repeated for ever.
-    statuses = [419, 419, 200]
+    answers = [{ status: 419 }, { status: 204 }, { status: 419 }, { status: 200 }]
     await expect(api.post('/thing', { a: 1 })).rejects.toMatchObject({ response: { status: 419 } })
-    expect(statuses).toEqual([200])
+    expect(answers).toHaveLength(1)
   })
 })
