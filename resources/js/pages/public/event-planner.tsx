@@ -10,11 +10,6 @@ import { Button } from '@/components/ui/button'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { eventPlanKeys, listPublishedPlans } from '@/lib/event-plans'
 
-const STEPS = [
-  ['Start with a name', 'Give your plan a name and choose the event type. Add the date, town, guests and budget now or later.'],
-  ['Work through the checklist', 'Your plan starts with a checklist, a timeline and budget lines. Change, add or remove anything.'],
-  ['Find and compare suppliers', 'Add suppliers that serve your town, keep private notes and send inquiries from your plan.'],
-]
 const WAYS = [
   { icon: ClipboardListIcon, title: 'Plan it yourself', text: 'You choose each supplier and keep track of everything in one plan.', href: '/account/plans/new', label: 'Make a plan' },
   { icon: CrownPartyIcon, title: 'Hire one organizer', text: 'One organizer brings all suppliers and takes care of the details, for one price.', href: '/full-packages', label: 'See full packages' },
@@ -91,19 +86,6 @@ export function EventPlannerPage() {
             </li>
           ))}
         </ul>
-      </section>
-
-      <section aria-labelledby="steps" className="mt-16 border-t border-border pt-10">
-        <h2 id="steps" className="text-2xl font-semibold tracking-tight">How it works</h2>
-        <ol className="mt-6 grid gap-8 md:grid-cols-3">
-          {STEPS.map(([title, text], i) => (
-            <li key={title}>
-              <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-brand-subtle font-semibold text-brand-strong">{i + 1}</span>
-              <h3 className="mt-3 text-lg font-semibold">{title}</h3>
-              <p className="mt-1 text-muted-foreground">{text}</p>
-            </li>
-          ))}
-        </ol>
       </section>
 
       <section aria-labelledby="parts" className="mt-16 border-t border-border pt-10">

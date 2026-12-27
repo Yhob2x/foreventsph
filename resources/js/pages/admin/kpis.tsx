@@ -1,9 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Link } from '@inertiajs/react'
 import { AdminPage } from '@/components/admin/admin-page'
 import { ratioDetail, ReportSection, ReportTable } from '@/components/admin/report'
 import { NOT_ENOUGH, StatTile } from '@/components/admin/stat-tile'
 import { StatusChips } from '@/components/admin/status-chips'
+import { ReportTabs } from '@/components/admin/report-tabs'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonStats, SkeletonText, Updating } from '@/components/skeletons'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -54,18 +54,10 @@ function Report({ data }: { data: AdminKpis }) {
 
       <ReportSection id="discovery-heading" title="Discovery">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile label="Searches" value={discovery.searches} detail="First page of a search or filter" />
-          <StatTile label="Searches with no results" value={discovery.zero_result_searches} />
           <StatTile label="Visits from shared links" value={discovery.share_visits} detail="Opened through a supplier's or admin's shared link; one per visitor a day" />
         </dl>
-        <p className="text-sm text-muted-foreground">What a search leads to is in the <Link href="/admin/search" className="font-semibold text-brand-strong underline">Search report</Link>.</p>
-        <div className="grid gap-3 lg:grid-cols-2">
-          <ReportTable counts={COUNTS} caption="Top search terms" head={['Term', 'Searches']} rows={discovery.top_terms.map((row) => [row.label, row.searches])} />
-          <ReportTable counts={COUNTS} caption="Top categories" head={['Category', 'Searches']} rows={discovery.top_categories.map((row) => [row.label, row.searches])} />
-          <ReportTable counts={COUNTS} caption="Top locations" head={['Location', 'Searches']} rows={discovery.top_locations.map((row) => [row.label, row.searches])} />
-          <ReportTable counts={COUNTS} caption="Most viewed suppliers" head={['Supplier', 'Profile views']}
-            rows={discovery.most_viewed_suppliers.map((row) => [row.name, row.views])} />
-        </div>
+        <ReportTable counts={COUNTS} caption="Most viewed suppliers" head={['Supplier', 'Profile views']}
+          rows={discovery.most_viewed_suppliers.map((row) => [row.name, row.views])} />
       </ReportSection>
     </>
   )
@@ -80,6 +72,7 @@ export function AdminKpisPage() {
 
   return (
     <AdminPage title="KPI report" intro={<>Recorded data only: no targets, benchmarks or projections. A figure with nothing to count shows “{NOT_ENOUGH}”.</>}>
+      <ReportTabs />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <StatusChips label="Period" value={String(days)} options={[['30', 'Last 30 days'], ['90', 'Last 90 days']]} onChange={(value) => change({ days: value === '90' ? value : '' }, { replace: true })} />
         {/* The line keeps its height while the dates load. */}

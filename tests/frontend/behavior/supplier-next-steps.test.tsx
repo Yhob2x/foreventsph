@@ -329,12 +329,11 @@ describe('suspended or unpublished profile', () => {
 })
 
 describe('tab badges', () => {
-  it('counts new inquiries and unopened leads on the tabs, with an accessible name', async () => {
+  it('counts new inquiries and unopened leads on the Inquiries tab, with an accessible name', async () => {
     api.getBusiness.mockResolvedValue(createBusiness({ status: 'published' }))
     api.getLeads.mockResolvedValue(page(1))
     renderRoute('/supplier/test-supplier')
-    expect(await screen.findByRole('link', { name: 'Inquiries, 2 new' })).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: 'Leads, 1 new' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Inquiries, 3 new' })).toBeInTheDocument()
     expect(api.getLeads).toHaveBeenCalledWith('01jfake0000000000000000001', { status: 'delivered' })
   })
 
@@ -345,6 +344,27 @@ describe('tab badges', () => {
     // The next steps appear once both counts have loaded.
     expect(await screen.findByText('Complete your profile (0% done)')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Inquiries' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Leads' })).toBeInTheDocument()
+  })
+
+  it('shows six tabs once verified, and Verification before that (WP-9.21)', async () => {
+    const names = async () => within(await screen.findByRole('navigation', { name: 'Your profile' })).getAllByRole('link').map((link) => link.textContent?.replace(/\d+$/, ''))
+    api.getBusiness.mockResolvedValue(createBusiness({ status: 'published', verification_status: 'verified' }))
+    const { unmount } = renderRoute('/supplier/test-supplier')
+    expect(await names()).toEqual(['Work', 'Services', 'Inquiries', 'Promo Studio', 'Dashboard', 'Plan'])
+    expect(screen.getByRole('link', { name: 'Verified business' })).toHaveAttribute('href', '/supplier/test-supplier/verification')
+    unmount()
+    api.getBusiness.mockResolvedValue(createBusiness({ status: 'published', verification_status: 'not_submitted' }))
+    renderRoute('/supplier/test-supplier')
+    expect(await names()).toEqual(['Work', 'Services', 'Inquiries', 'Promo Studio', 'Verification', 'Dashboard', 'Plan'])
+  })
+
+  it('keeps leads, open jobs and quotations under Inquiries, at their old addresses', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness({ status: 'published' }))
+    api.getLeads.mockResolvedValue(page(1))
+    renderRoute('/supplier/test-supplier/leads')
+    const pages = within(await screen.findByRole('navigation', { name: 'Customers' }))
+    expect(pages.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['inquiries', 'leads', 'leads?view=jobs', 'inquiries?view=quotations'].map((path) => `/supplier/test-supplier/${path}`))
+    expect(await pages.findByRole('link', { name: 'Leads, 1 waiting' })).toHaveAttribute('aria-current', 'page')
+    expect(within(screen.getByRole('navigation', { name: 'Your profile' })).getByRole('link', { name: /^Inquiries/ })).toHaveAttribute('aria-current', 'true')
   })
 })

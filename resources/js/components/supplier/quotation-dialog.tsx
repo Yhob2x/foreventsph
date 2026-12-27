@@ -114,7 +114,7 @@ function QuotationForm({ business, start, onDirty }: { business: Business; start
     setPreview({ url: URL.createObjectURL(blob), content: current })
     return 'Preview ready.'
   })
-  const save = () => act('save', async () => { await savedId(); return 'Saved. You find it under Services and packages.' })
+  const save = () => act('save', async () => { await savedId(); return 'Saved. You find it under Inquiries, Quotations.' })
   const download = () => act('download', async () => {
     downloadBlob(await exportQuotation(business.id, await savedId()), `${business.slug}-quotation.png`)
     return 'Saved and downloaded.'

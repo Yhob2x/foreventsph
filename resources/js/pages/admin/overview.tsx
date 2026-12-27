@@ -41,10 +41,7 @@ const SECTIONS = [
   { to: '/admin/taxonomy/event-types', title: 'Event types', text: 'Weddings, birthdays and other occasions suppliers serve.' },
   { to: '/admin/taxonomy/locations', title: 'Locations', text: 'Turn on places as foreventsPh expands across Negros.' },
   { to: '/admin/search-words', title: 'Search words', text: 'Teach the search local words, short forms and misspellings.' },
-  { to: '/admin/kpis', title: 'KPI report', text: 'Supply, demand and discovery from recorded data.' },
-  { to: '/admin/market', title: 'Market report', text: 'Where demand grows, and which services or towns need businesses.' },
-  { to: '/admin/search', title: 'Search report', text: 'What customers look for, and what they do not find.' },
-  { to: '/admin/event-plan-analytics', title: 'Event planner report', text: 'Plans made, shared and copied, and how suppliers are suggested.' },
+  { to: '/admin/kpis', title: 'Figures', text: 'Reports on supply, demand, searches and event plans.' },
   { to: '/admin/audit-logs', title: 'Audit logs', text: 'Who did what, when and why.' },
 ]
 

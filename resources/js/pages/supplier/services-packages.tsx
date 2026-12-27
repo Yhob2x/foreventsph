@@ -7,7 +7,6 @@ import { AddBusiness } from '@/components/supplier/add-business'
 import { fieldBox, formDialog, formFooter, PRICE_UNITS } from '@/components/supplier/form-layout'
 import { PackageForm } from '@/components/supplier/package-form'
 import { MakeQuotation } from '@/components/supplier/quotation-dialog'
-import { QuotationList } from '@/components/supplier/quotation-list'
 import { SpecFields } from '@/components/supplier/attributes-section'
 import { fieldClass as inputClass } from '@/components/supplier/field-class'
 import { SectionCard } from '@/components/supplier/section-card'
@@ -293,8 +292,6 @@ export function SupplierServicesPackagesPage() {
         </SectionCard>
 
         <UnavailableDates business={business.data} />
-
-        <QuotationList business={active} />
       </div>
 
       <ConfirmDialog

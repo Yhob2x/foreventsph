@@ -58,7 +58,7 @@ test('E2E-25 an owner tries Pro, answers with a saved reply and downloads a quot
   await page.keyboard.press('Escape')
   await expect(form).toBeHidden()
 
-  await page.goto(`/supplier/${slug}/services`)
+  await page.goto(`/supplier/${slug}/inquiries?view=quotations`)
   await expect(page.getByRole('button', { name: 'Open the quotation for Ana Sample' })).toBeVisible()
   await noSideScroll()
 })

@@ -55,7 +55,9 @@ test('E2E-33 Home shows new suppliers in a row that stays inside the page', asyn
   await stubExternal(page)
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'New on foreventsPh', level: 2 })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Message Sample/ }).first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'New on foreventsPh' }).getByRole('link', { name: /^S?\s*Sample/ }).first()).toBeVisible()
+  // The photos stay on the first screen (WP-9.21).
+  await expect(page.getByRole('heading', { name: 'Latest work' })).toBeInViewport()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.getByRole('link', { name: 'See all new suppliers' }).click()
   await expect(page).toHaveURL(/sort=newest&view=suppliers/)

@@ -134,7 +134,7 @@ describe('quotations (WP-4.8)', () => {
   it('copies a saved one for another customer without the name, event or date', async () => {
     api.getQuotations.mockResolvedValue({ data: [{ ...saved, note: 'Ana, your deposit is received' }], meta: { can_use: true } })
     const user = userEvent.setup()
-    renderRoute('/supplier/test-supplier/services')
+    renderRoute('/supplier/test-supplier/inquiries?view=quotations')
     await user.click(await screen.findByRole('button', { name: 'Copy the quotation for Ana for another customer' }))
     const dialog = await screen.findByRole('dialog', { name: 'Make a quotation' })
     expect(within(dialog).getByLabelText('Note (optional)')).toHaveValue('')
@@ -147,7 +147,7 @@ describe('quotations (WP-4.8)', () => {
   it('after the plan ends a saved one can be viewed and deleted only', async () => {
     api.getQuotations.mockResolvedValue({ data: [saved], meta: { can_use: false } })
     const user = userEvent.setup()
-    renderRoute('/supplier/test-supplier/services')
+    renderRoute('/supplier/test-supplier/inquiries?view=quotations')
     await user.click(await screen.findByRole('button', { name: 'View the quotation for Ana' }))
     expect(screen.getByRole('img', { name: /Quotation for Ana: Full coverage/ })).toHaveAttribute('src', expect.stringContaining('/quotations/q1/preview'))
     await user.keyboard('{Escape}')

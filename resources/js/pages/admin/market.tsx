@@ -5,6 +5,7 @@ import { ReportSection, ReportTable } from '@/components/admin/report'
 import { StatTile } from '@/components/admin/stat-tile'
 import { StatusChips } from '@/components/admin/status-chips'
 import { StatusPill } from '@/components/admin/status-badge'
+import { ReportTabs } from '@/components/admin/report-tabs'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonStats, SkeletonText, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
@@ -90,6 +91,7 @@ export function AdminMarketPage() {
   return (
     <AdminPage title="Market report" intro="Where demand grows, where requests stop, and which services or towns need more businesses."
       actions={me?.permissions.includes('data.export') && <Button asChild variant="outline" className="h-11"><a href={marketCsvUrl(days)} download><DownloadIcon aria-hidden="true" />Download CSV</a></Button>}>
+      <ReportTabs />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <StatusChips label="Period" value={String(days)} options={[['30', 'Last 30 days'], ['90', 'Last 90 days']]} onChange={(value) => change({ days: value === '90' ? value : '' }, { replace: true })} />
         <p className="min-h-5 text-sm text-muted-foreground">{query.data && `${formatDate(query.data.from)} to ${formatDate(query.data.to)}`}</p>

@@ -60,7 +60,11 @@ describe('Admin KPI report (WP-3.5)', () => {
     expect(within(await waitFor(() => tile('Verified share'))).getByText('50%')).toBeInTheDocument()
     expect(within(tile('Verified share')).getByText('1 of 2')).toBeInTheDocument()
     expect(within(tile('Supplier response rate')).getByText('80%')).toBeInTheDocument()
-    expect(screen.getByRole('cell', { name: 'wedding photos' })).toBeInTheDocument()
+    // What people search for stands only in the Search report (WP-9.21).
+    expect(screen.queryByRole('cell', { name: 'wedding photos' })).not.toBeInTheDocument()
+    const tabs = within(within(screen.getByRole('main')).getByRole('navigation', { name: 'Figures' }))
+    expect(tabs.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/admin/kpis', '/admin/market', '/admin/search', '/admin/event-plan-analytics'])
+    expect(tabs.getByRole('link', { name: 'KPIs' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('cell', { name: 'Bloom Studio' })).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'City of Kabankalan' })).toBeInTheDocument()
 

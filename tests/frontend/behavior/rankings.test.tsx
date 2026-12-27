@@ -69,14 +69,12 @@ describe('Your rankings card', () => {
     })
   })
 
-  it('shows the held rank with share actions and real next steps', async () => {
+  it('shows the held rank with share actions', async () => {
     const user = userEvent.setup()
     renderWithQueryClient(<RankingsCard businessId="01jbiz" slug="lens-studio" />)
     expect(await screen.findByRole('link', { name: '#3 in Most appreciated suppliers, last 90 days' })).toHaveAttribute('href', '/rankings/top')
     expect(screen.getByRole('link', { name: 'Download image' })).toHaveAttribute('href', `${share}/image.png?download=1`)
     expect(screen.getByRole('link', { name: 'Share on Facebook' })).toHaveAttribute('href', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(share)}`)
-    expect(screen.getByRole('link', { name: 'Answer 2 open inquiries' })).toHaveAttribute('href', '/supplier/lens-studio/inquiries')
-    expect(screen.getByText('Your plan, badges and points never change your rank.')).toBeInTheDocument()
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
     await user.click(screen.getByRole('button', { name: 'Copy link' }))

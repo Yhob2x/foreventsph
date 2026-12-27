@@ -58,7 +58,7 @@ describe('supplier activity card', () => {
     expect(recent[0]).toHaveTextContent('Replied to an inquiry within 24 hours')
     expect(recent[0]).toHaveTextContent('23 Dec 2026')
     expect(recent[0]).toHaveTextContent('+10')
-    expect(within(card).getByText(/Points are private and only show your own activity/)).toBeInTheDocument()
+    expect(screen.getByText(/^Only you see your level and points\./)).toBeInTheDocument()
     expect(within(card).queryByText(/leaderboard|lose|don't miss|hurry/i)).not.toBeInTheDocument()
   })
 

@@ -32,7 +32,7 @@ test('E2E-22 (WP-8.1) open jobs: allow applications, find the job, apply with a 
   await signIn(page, 'applicant')
   await page.goto(`/supplier/jobs-${project}/leads`)
   await expect(page.getByRole('heading', { name: 'No leads yet' })).toBeVisible()
-  await page.getByRole('navigation', { name: 'Leads' }).getByRole('link', { name: 'Open jobs' }).click()
+  await page.getByRole('navigation', { name: 'Customers' }).getByRole('link', { name: 'Open jobs' }).click()
   const job = page.getByRole('list', { name: 'Open jobs' }).getByRole('listitem').filter({ hasText: shown })
   await expect(job.getByText('5 of 5 places left')).toBeVisible()
   await expect(job).not.toContainText('Two vans')

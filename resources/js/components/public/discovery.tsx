@@ -329,25 +329,34 @@ export function BestOfRow() {
   )
 }
 
-/** Suppliers that came online lately (WP-9.20), newest first, so a new business is seen before it has counts. Nothing is paid or picked here. */
+/** Suppliers that came online lately (WP-9.20), newest first, so a new business is seen before it has counts. Nothing is paid or picked here. Small on purpose: the photos stay on the first screen (WP-9.21). */
 export function NewSuppliersRow() {
   const query = useQuery({ queryKey: discoveryKeys.list({ sort: 'newest' }), queryFn: () => listSuppliers({ sort: 'newest' }) })
   const items = query.data?.data.slice(0, 8) ?? []
   if (items.length === 0 && !query.isPending) return null
-  const tile = 'w-[80%] shrink-0 snap-start sm:w-[calc((100%-3rem)/3)] xl:w-[calc((100%-4.5rem)/4)]'
   return (
-    <section aria-labelledby="new-suppliers-heading" className="pb-8">
-      <div className="flex min-h-11 items-center justify-between gap-3 pb-2">
+    <section aria-labelledby="new-suppliers-heading" className="pb-4 sm:pb-6">
+      <div className="flex min-h-11 items-center justify-between gap-3">
         <h2 id="new-suppliers-heading" className="font-bold">New on foreventsPh</h2>
         <Link href="/?view=suppliers&sort=newest" aria-label="See all new suppliers" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-strong underline-offset-4 hover:underline">See all</Link>
       </div>
       {query.isPending ? (
-        <Loading label="Loading new suppliers…" className="flex gap-4 overflow-hidden pb-2 sm:gap-6">
-          {[0, 1, 2, 3].map((i) => <div key={i} className={tile}><SkeletonWork /></div>)}
+        <Loading label="Loading new suppliers…" className="flex gap-3 overflow-hidden pb-2">
+          {[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton h-16 w-56 shrink-0 rounded-full" />)}
         </Loading>
       ) : (
-        <ScrollRow className="-mr-4 flex snap-x gap-4 pr-4 pb-2 sm:mr-0 sm:gap-6 sm:pr-0">
-          {items.map((supplier) => <div key={supplier.slug} className={`grid ${tile}`}><SupplierCard supplier={supplier} level={3} /></div>)}
+        <ScrollRow className="-mr-4 flex gap-3 pr-4 pb-2 sm:mr-0 sm:pr-0">
+          {items.map((supplier) => (
+            <Link key={supplier.slug} href={`/suppliers/${supplier.slug}`} className="flex h-16 w-56 shrink-0 items-center gap-3 rounded-full border border-border bg-white pr-5 pl-2 transition-colors duration-150 hover:border-foreground/30 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+              <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-foreground font-bold text-white">
+                {supplier.logo_url ? <img src={supplier.logo_url} alt="" className="size-full object-cover" /> : supplier.name.charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold">{supplier.name}</span>
+                {supplier.categories[0] && <span className="block truncate text-xs text-muted-foreground">{supplier.categories[0].name}</span>}
+              </span>
+            </Link>
+          ))}
         </ScrollRow>
       )}
     </section>

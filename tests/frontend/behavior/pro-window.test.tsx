@@ -127,15 +127,15 @@ describe('the window about Pro (WP-4.8)', () => {
 })
 
 describe('the trial on the Plan page (WP-4.8)', () => {
-  it('offers it on the plan it is for and groups the features', async () => {
+  it('offers it on the plan it is for and groups the features in one comparison', async () => {
     billing.startTrial.mockResolvedValue(trial)
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/plan')
     const card = (await screen.findByRole('heading', { name: 'Pro' })).closest('li')!
     expect(within(card).getByText('No payment details needed. It ends by itself.')).toBeInTheDocument()
-    expect(within(within(card).getByRole('list', { name: 'Save time' })).getByText('Saved replies')).toBeInTheDocument()
-    expect(within(within(card).getByRole('list', { name: 'Look professional' })).getByText('Quotations with your logo')).toBeInTheDocument()
-    expect(within(card).getByRole('list', { name: 'Know what works' })).toBeInTheDocument()
+    const table = within(screen.getByRole('table', { name: 'Compare plans' }))
+    for (const name of ['Save time', 'Saved replies', 'Look professional', 'Quotations with your logo', 'Know what works']) expect(table.getByRole('rowheader', { name })).toBeInTheDocument()
+    expect(within(card).queryByText('Saved replies')).not.toBeInTheDocument()
     await user.click(within(card).getByRole('button', { name: 'Try Pro free for 14 days' }))
     await waitFor(() => expect(billing.startTrial).toHaveBeenCalledWith(ID))
     expect(await screen.findByText('Your free trial has started.')).toBeInTheDocument()

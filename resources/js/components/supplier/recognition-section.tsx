@@ -103,7 +103,7 @@ function useRecognition(businessId: string) {
 }
 
 /**
- * Level and progress on the Recognition tab (recognition audit R-1). Only the supplier sees the level (D-3).
+ * Level and progress on the Recognition page (recognition audit R-1). Only the supplier sees the level (D-3).
  * Calm by design: no countdowns or pressure; private points and streaks live in the Activity card.
  */
 export function LevelSection({ businessId, slug }: { businessId: string; slug: string }) {
@@ -124,8 +124,6 @@ export function LevelSection({ businessId, slug }: { businessId: string; slug: s
         </div>
 
         {next ? <NextLevel next={next} slug={slug} /> : <p className="text-sm text-muted-foreground">You have reached the top level.</p>}
-
-        <p className="text-xs text-muted-foreground">Only you see your level. It never changes where you appear in search, and no plan can buy it.</p>
       </div>
     )
   }
@@ -138,7 +136,7 @@ export function LevelSection({ businessId, slug }: { businessId: string; slug: s
 }
 
 /** Badges earned and to earn (recognition audit R-1). From recorded data; they never change search order (D-5). */
-export function BadgesSection({ businessId, slug }: { businessId: string; slug: string }) {
+export function BadgesSection({ businessId }: { businessId: string }) {
   const query = useRecognition(businessId)
 
   let body
@@ -167,15 +165,6 @@ export function BadgesSection({ businessId, slug }: { businessId: string; slug: 
               ))}
             </ul>
           )}
-        </div>
-
-        {/* Not tracked, so never shown as done: plain links only. */}
-        <div className="border-t border-border pt-5">
-          <h4 className="font-medium">More ways to get noticed</h4>
-          <ul className="mt-1 text-sm">
-            <li><Link href={`/supplier/${slug}/promo`} className="inline-flex min-h-11 items-center text-brand-strong underline">Share your profile with a promo image</Link></li>
-            <li><Link href={`/supplier/${slug}/services`} className="inline-flex min-h-11 items-center text-brand-strong underline">Update your services and prices</Link></li>
-          </ul>
         </div>
       </div>
     )

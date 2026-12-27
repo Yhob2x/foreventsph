@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { AuditLogIcon, AwardIcon, BookmarkIcon, BookOpenIcon, CalendarHeartIcon, ChartBarIcon, ChartLineIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HelpIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, ScaleIcon, SearchIcon, ShareIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
+import { AuditLogIcon, AwardIcon, BookmarkIcon, BookOpenIcon, CalendarHeartIcon, ChartBarIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HelpIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, ShareIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
 import { DashboardShell, type DashboardNavGroup } from '@/components/layout/dashboard-shell'
 import { useAdminQueues } from '@/hooks/use-admin-queues'
 import { useMe } from '@/hooks/use-me'
+import { REPORTS } from '@/lib/admin/reports'
 import { canOpen } from '@/lib/auth/roles'
 
 const NAV: DashboardNavGroup[] = [
@@ -53,10 +54,7 @@ const NAV: DashboardNavGroup[] = [
   {
     label: 'Figures and history',
     items: [
-      { to: '/admin/kpis', label: 'KPI report', icon: ChartBarIcon },
-      { to: '/admin/market', label: 'Market report', icon: ScaleIcon },
-      { to: '/admin/search', label: 'Search report', icon: SearchIcon },
-      { to: '/admin/event-plan-analytics', label: 'Event planner report', icon: ChartLineIcon },
+      { to: REPORTS[0].to, label: 'Figures', icon: ChartBarIcon, holds: REPORTS.map((report) => report.to) },
       { to: '/admin/audit-logs', label: 'Audit logs', icon: AuditLogIcon },
     ],
   },

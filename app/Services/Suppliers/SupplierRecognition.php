@@ -128,7 +128,7 @@ final class SupplierRecognition
         $published = $supplier->status === SupplierStatus::Published ? $supplier->published_at : null;
         $list = [['key' => 'published', 'label' => 'Profile published', 'met' => $published !== null, 'action' => $published ? null : 'publish']];
         if (isset($rule['completeness'])) {
-            $list[] = ['key' => 'completeness', 'label' => "Profile {$rule['completeness']}% complete", 'met' => (int) $supplier->completeness_score >= $rule['completeness'], 'action' => 'profile'];
+            $list[] = ['key' => 'completeness', 'label' => $rule['completeness'] >= 100 ? 'Profile 100% complete' : "Profile at least {$rule['completeness']}% complete", 'met' => (int) $supplier->completeness_score >= $rule['completeness'], 'action' => 'profile'];
         }
         if ($rule['verified'] ?? false) {
             $list[] = ['key' => 'verified', 'label' => 'Verified business', 'met' => $supplier->verification_status === VerificationStatus::Verified, 'action' => 'verification'];

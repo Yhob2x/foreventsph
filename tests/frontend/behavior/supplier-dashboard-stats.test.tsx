@@ -122,7 +122,7 @@ describe('supplier dashboard insights per plan (audit R9)', () => {
     expect(screen.getByText('Messenger opens per day').closest('figure')).toHaveTextContent('No data yet')
   })
 
-  it('on basic shows no comparison and no extras, and the locked lines only while paid plans are offered', async () => {
+  it('on basic shows no comparison and no extras, and no locked lines', async () => {
     vi.mocked(getSupplierStats).mockResolvedValue(stats({
       level: 'basic', previous: null, top_work: null, inquiries_by_package: null, current: { ...empty, profile_views: 6 }, daily: days([[6, 0]]),
     }))
@@ -132,11 +132,10 @@ describe('supplier dashboard insights per plan (audit R9)', () => {
     expect(screen.queryByText(/previous 30 days/)).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Top work/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/Download daily numbers/)).not.toBeInTheDocument()
-    // The shared test setup offers no paid plans (no payment instructions): no locked lines.
     expect(screen.queryByText(/Available with/)).not.toBeInTheDocument()
   })
 
-  it('names the offered plan in the locked lines when paid plans are offered', async () => {
+  it('has one small link about Pro, and no list of what is locked', async () => {
     // Synthetic plans for tests only.
     const plan = (code: string, level: string, extra: Partial<PlanOffer> = {}): PlanOffer => ({
       code, name: code[0].toUpperCase() + code.slice(1), description: null, price_monthly: '0.00', price_annual: null, is_default: false, is_current: false, offered: true,
@@ -151,8 +150,8 @@ describe('supplier dashboard insights per plan (audit R9)', () => {
     }))
     renderRoute('/supplier/test-supplier/dashboard')
 
-    expect(await screen.findByText('Comparison with the previous period, top work and inquiries per package: Available with Pro')).toBeInTheDocument()
-    expect(screen.getByText('Download of your daily numbers (CSV): Available with Pro')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'See what Pro does' })).toBeInTheDocument()
+    expect(screen.queryByText(/Available with/)).not.toBeInTheDocument()
   })
 
   it('hides the change when the previous period is 0 and shows top work and inquiries per package', async () => {

@@ -55,7 +55,7 @@ export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatar
   )
 }
 
-/** Underlined bar of links to the owner's pages; looks like the public profile's tabs. The open page has aria-current. */
+/** Underlined bar of links to the owner's pages; looks like the public profile's tabs. The open page has aria-current, or its tab has when the page has none of its own. */
 export function ProfileNav({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   const nav = useRef<HTMLElement>(null)
   // On phones the bar scrolls sideways: keep the open page's link in view. The links get wider after the first paint
@@ -64,7 +64,7 @@ export function ProfileNav({ label, className, children }: { label: string; clas
     const bar = nav.current
     if (!bar) return
     const showOpen = () => {
-      const link = bar.querySelector<HTMLElement>('[aria-current="page"]')
+      const link = bar.querySelector<HTMLElement>('[aria-current]')
       if (link) bar.scrollLeft = link.offsetLeft - bar.offsetLeft - (bar.clientWidth - link.offsetWidth) / 2
     }
     showOpen()

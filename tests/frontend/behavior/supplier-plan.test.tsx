@@ -57,7 +57,7 @@ beforeEach(() => {
 })
 
 describe('Plan tab (WP-4.2)', () => {
-  it('lists the plans with only their real differences', async () => {
+  it('lists the plans with their prices, and what they hold only in the comparison', async () => {
     billing.fetchBilling.mockResolvedValue(data())
     renderRoute('/supplier/test-supplier/plan')
 
@@ -68,18 +68,16 @@ describe('Plan tab (WP-4.2)', () => {
     // The year first, with what it saves; without a yearly price only the month.
     expect(proCard).toHaveTextContent('Pro₱1,990 per year, 2 months freeAbout ₱6 a day, paid once a year. Paying monthly for a year costs ₱2,388.or ₱199 per month')
     expect(screen.getByText('foreventsPh confirms each payment by hand after checking your reference number.')).toBeInTheDocument()
-    expect(within(proCard).getByText('Portfolio photos: 50')).toBeInTheDocument()
-    expect(within(proCard).getByText('Dashboard history: 90 days')).toBeInTheDocument()
-    expect(within(proCard).getByText('Can buy featured weeks (paid separately)').closest('li')).toHaveTextContent('Not included: Can buy featured weeks (paid separately)')
+    expect(within(proCard).queryByText(/Portfolio photos/)).not.toBeInTheDocument()
+    const featured = within(screen.getByRole('table', { name: 'Compare plans' })).getByRole('rowheader', { name: 'Can buy featured weeks (paid separately)' }).closest('tr')!
+    expect(within(featured).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Not included', 'Not included', 'Included'])
     const premiumCard = screen.getByRole('heading', { name: 'Premium' }).closest('li')!
-    expect(within(premiumCard).getByText('Portfolio photos: Unlimited')).toBeInTheDocument()
     expect(screen.queryByText(/Service areas/)).not.toBeInTheDocument()
-    expect(within(premiumCard).getByText('Can buy featured weeks (paid separately)').closest('li')).not.toHaveTextContent('Not included')
     expect(within(premiumCard).queryByText(/per year/)).not.toBeInTheDocument()
     expect(screen.getByText('Your current plan')).toBeInTheDocument()
   })
 
-  it('compares the plans side by side, marks the own plan and says what it includes', async () => {
+  it('compares the plans side by side and marks the own plan', async () => {
     const included = { ...pro, is_current: true, limits: { ...pro.limits, premium_templates: true, catalog_photos: 30 } }
     billing.fetchBilling.mockResolvedValue(data({ current_plan: { code: 'pro', name: 'Pro' }, plans: [{ ...free, is_current: false }, included, premium] }))
     vi.mocked(supplierApi.getEntitlements).mockResolvedValue({ ...createEntitlements(2), plan: { code: 'pro', name: 'Pro' } })
@@ -95,9 +93,7 @@ describe('Plan tab (WP-4.2)', () => {
     // Free and Premium have no value for this limit in the fixture.
     expect(cells('Catalog item photos')).toEqual(['Not set', '30', 'Not set'])
 
-    const mine = screen.getByRole('list', { name: 'Your Pro plan includes' })
-    expect(within(mine).getByText('All premium templates in Promo Studio')).toBeInTheDocument()
-    expect(within(mine).queryByText('Download daily numbers (CSV)')).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Your Pro plan includes' })).not.toBeInTheDocument()
     expect(await screen.findByText('Pro plan')).toBeInTheDocument()
   })
 
@@ -394,36 +390,28 @@ describe('Plan tab (WP-4.2)', () => {
   })
 })
 
-describe('dashboard upgrade band and period (WP-4.2)', () => {
-  it('lists only the real differences of higher plans and links to the Plan tab', async () => {
+describe('dashboard link to a higher plan and period (WP-4.2, WP-9.21)', () => {
+  it('shows one small link about the next plan, beside what is used', async () => {
     billing.fetchBilling.mockResolvedValue(data())
     renderRoute('/supplier/test-supplier/dashboard')
-
-    const band = (await screen.findByRole('heading', { name: 'More with a paid plan' })).closest('section')!
-    expect(within(band).getByText(/Portfolio photos: 50 · Dashboard history: 90 days/)).toBeInTheDocument()
-    // The year first where it saves money; without a yearly price only the month.
-    expect(within(band).getByText('Pro, ₱1,990 per year (2 months free) or ₱199 per month:')).toBeInTheDocument()
-    expect(within(band).getByText('Premium, ₱399 per month:')).toBeInTheDocument()
-    // One province already covers all its towns, so service areas are no difference.
-    expect(within(band).queryByText(/Service areas/)).not.toBeInTheDocument()
-    // Three differences are enough here; the Plan tab lists them all.
-    expect(within(band).getByText(/ · plus \d+ more benefits?$/)).toBeInTheDocument()
-    expect(within(band).getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/supplier/test-supplier/plan')
+    const plan = await screen.findByRole('region', { name: 'Free plan' })
+    expect(await within(plan).findByRole('button', { name: 'See what Pro does' })).toBeInTheDocument()
+    expect(screen.queryByText(/₱199/)).not.toBeInTheDocument()
   })
 
-  it('hides the band without an offered higher plan or without payment instructions', async () => {
+  it('hides the link without an offered higher plan or without payment instructions', async () => {
     billing.fetchBilling.mockResolvedValue(data({ payment_instructions: null }))
     const { unmount } = renderRoute('/supplier/test-supplier/dashboard')
     await waitFor(() => expect(billing.fetchBilling).toHaveBeenCalled())
     await screen.findByText('Numbers appear here once customers visit your profile.')
-    expect(screen.queryByRole('heading', { name: 'More with a paid plan' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^See what/ })).not.toBeInTheDocument()
     unmount()
 
     billing.fetchBilling.mockResolvedValue(data({ plans: [offer('free', { is_default: true }), pro, { ...premium, is_current: true }] }))
     renderRoute('/supplier/test-supplier/dashboard')
     await waitFor(() => expect(billing.fetchBilling).toHaveBeenCalledTimes(2))
     await screen.findByText('Numbers appear here once customers visit your profile.')
-    expect(screen.queryByRole('heading', { name: 'More with a paid plan' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^See what/ })).not.toBeInTheDocument()
   })
 
   it('offers only the periods of the plan and falls back to 30 days when refused', async () => {

@@ -4,6 +4,7 @@ import { AdminPage } from '@/components/admin/admin-page'
 import { ratioDetail, ReportSection, ReportTable } from '@/components/admin/report'
 import { NOT_ENOUGH, StatTile } from '@/components/admin/stat-tile'
 import { StatusChips } from '@/components/admin/status-chips'
+import { ReportTabs } from '@/components/admin/report-tabs'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonStats, SkeletonText, Updating } from '@/components/skeletons'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -66,6 +67,7 @@ export function AdminSearchPage() {
 
   return (
     <AdminPage title="Search report" intro={<>What customers search for, what they do not find, and what a search leads to. A figure with nothing to count shows “{NOT_ENOUGH}”.</>}>
+      <ReportTabs />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <StatusChips label="Period" value={String(days)} options={[['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days']]} onChange={(value) => change({ days: value === '30' ? '' : value }, { replace: true })} />
         {/* The line keeps its height while the dates load. */}

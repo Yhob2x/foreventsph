@@ -32,7 +32,6 @@ const acceptedFile = (file: File) => file.size <= MAX_FILE_BYTES
 /** Why there is nothing to submit in this status. */
 const PUBLICATION_NOTE: Record<string, string> = {
   pending_review: 'An admin is checking your profile. You can keep editing it.',
-  published: 'Customers can find your profile. Your edits appear right away.',
   unpublished: 'Your profile is offline. The note at the top of this page says why and how it comes back.',
   suspended: 'Your business is suspended, so it cannot be submitted.',
 }
@@ -121,20 +120,21 @@ export function SupplierVerificationPage() {
   // The server refuses evidence of a suspended business; the banner on top says what to do.
   const canSubmit = status !== 'pending' && status !== 'verified' && active.status !== 'suspended'
   const owner = active.role === 'owner'
+  const online = active.status === 'published'
 
   return (
     <div className="grid grid-cols-1 gap-6 px-4 py-8 sm:px-6">
       <header>
-        <h2 className="text-2xl font-semibold tracking-tight">Review and verification</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Two separate checks: one puts your profile online, the other gives you the Verified badge.</p>
+        <h2 className="text-2xl font-semibold tracking-tight">{online ? 'Verification' : 'Review and verification'}</h2>
+        {!online && <p className="mt-1 text-sm text-muted-foreground">Two separate checks: one puts your profile online, the other gives you the Verified badge.</p>}
       </header>
 
-      <SectionCard id="publication-review" title="Go live" description="Your profile is checked before customers can find it. You do not need the Verified badge for this.">
+      {!online && <SectionCard id="publication-review" title="Go live" description="Your profile is checked before customers can find it. You do not need the Verified badge for this.">
         <p className="mb-3 text-sm">Status: <strong>{businessStatusLabel(active.status)}</strong></p>
         {canSubmitForReview(active.status) ? (
           <Button asChild className="h-11"><Link href={`/supplier/${active.slug}`}>Continue the steps to go live</Link></Button>
         ) : <p className="text-sm text-muted-foreground">{PUBLICATION_NOTE[active.status]}</p>}
-      </SectionCard>
+      </SectionCard>}
 
       {query.isPending ? <SkeletonPanel label="Loading verification…" /> : !query.data ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <>
       <SectionCard id="verification-status" title="Verified badge" description="Shows customers that an admin checked your business is real. It does not rate your work.">

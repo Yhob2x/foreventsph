@@ -201,6 +201,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.18 | Customer support: tickets of customers and suppliers with files and replies, admin module with notes, priority, assignment and history | M19, M20, M33 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z36 | WP-9.15, OD-16 for email delivery |
 | WP-9.19 | Content Studio: social media posts from recorded data, with templates, review, downloads and a publication record; owners agree before their business is shown | Owner request 2026-12-27 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z37 | OD-11 for the consent wording |
 | WP-9.20 | Self-service: pause, unavailable dates with a date filter, copy, a further business, reminders, optional automatic publishing, admin "Needs attention", fairness and security fixes | Owner request 2026-12-27, `docs/audits/` | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z38 | Owner decisions in `docs/audits/FOREVENTSPH_BASELINE_AUDIT.md` |
+| WP-9.21 | Simpler screens: six supplier tabs, one inbox for inquiries, leads, jobs and quotations, shorter Recognition and Plan, small new-suppliers row, one admin entry for four reports | Owner request 2026-12-27 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z39 | WP-9.20 |
 
 ---
 

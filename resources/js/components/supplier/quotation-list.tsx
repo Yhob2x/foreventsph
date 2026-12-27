@@ -37,7 +37,7 @@ export function QuotationList({ business }: { business: { id: string; slug: stri
                 <p className="text-sm text-muted-foreground">{items.length} quotation{items.length === 1 ? '' : 's'}</p>
                 {!suspended && <MakeQuotation business={business} variant="default" />}
               </div>
-              {!canUse && <div className="mt-2"><ComesWithPro businessId={business.id} text={items.length ? 'Your plan does not include quotations now. You can still read and delete the ones you have.' : 'Save and download come with Pro.'} /></div>}
+              {!canUse && <div className="mt-2"><ComesWithPro linkOnly businessId={business.id} text={items.length ? 'Your plan does not include quotations now. You can still read and delete the ones you have.' : 'Save and download come with Pro.'} /></div>}
               {items.length > 0 && (
                 <ul className="mt-2 divide-y divide-border">
                   {items.map((item) => (

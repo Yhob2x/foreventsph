@@ -72,7 +72,8 @@ function CurrentPlan({ billing, headingRef }: { billing: Billing; headingRef: Re
           {sub.trial && <li>It ends by itself and you pay nothing. Nothing is deleted. If you pay before that day, you keep the days you have left.</li>}
         </ul>
       )}
-      {plan && (
+      {/* With several plans the comparison below marks this one. */}
+      {plan && billing.plans.length === 1 && (
         <>
           <h4 id="plan-includes" className="mt-4 text-sm font-medium">Your {plan.name} plan includes</h4>
           <PlanRowList rows={planRows(plan.limits).filter((row) => row.value !== false)} aria-labelledby="plan-includes" className="mt-2 sm:grid-cols-2" />
@@ -218,7 +219,7 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
               <h4 className="text-lg font-semibold">{plan.name}</h4>
               <PlanPrice plan={plan} />
               {plan.description && <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>}
-              <PlanGroups rows={planRows(plan.limits)} className={cn('mt-4', compare && 'md:hidden')} />
+              {!compare && <PlanGroups rows={planRows(plan.limits)} className="mt-4" />}
               <div className="mt-auto grid gap-4 pt-4 empty:hidden">
                 {plan.is_current && <p className="flex items-center gap-1.5 text-sm font-semibold"><CheckIcon aria-hidden="true" className="size-4" /> Your current plan</p>}
                 {owner && !plan.is_default && !plan.offered && <p className="text-sm text-muted-foreground">This plan is not on sale, so you cannot pay for it or renew it.</p>}
@@ -237,7 +238,7 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
             </li>
           ))}
         </ul>
-        {compare && <PlanTable plans={billing.plans} className="mt-8 hidden md:table" />}
+        {compare && <PlanTable plans={billing.plans} className="mt-8" />}
       </section>
 
       <FeaturedWeeks businessId={businessId} billing={billing} suspended={suspended} />

@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRightIcon } from 'dafyn'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { useNewCounts } from '@/components/supplier/new-counts'
 import { ProWindow } from '@/components/supplier/pro-window'
@@ -22,7 +22,7 @@ import { getSupplierStats, statsCsvUrl, type SupplierStats } from '@/lib/supplie
 import { getPoints, pointsKey } from '@/lib/supplier/points-api'
 import { getSupplierRankings, supplierRankingsKey } from '@/lib/supplier/rankings-api'
 import { getRecognition, recognitionKey } from '@/lib/supplier/recognition-api'
-import { annualOffer, billingKey, fetchBilling, markProWindow, pesoExact, planDifferences, STATS_DAYS, type Billing, type PlanOffer } from '@/lib/supplier/billing'
+import { billingKey, fetchBilling, markProWindow, planDifferences, STATS_DAYS, type Billing } from '@/lib/supplier/billing'
 import { businessStatusLabel, canSubmitForReview, nextSteps } from '@/lib/supplier/status'
 
 const INQUIRY_STATUS: [keyof SupplierStats['current']['inquiries'], string][] = [
@@ -42,21 +42,13 @@ function change(value: number, previous: number, days: number) {
   return `${percent > 0 ? 'Up' : 'Down'} ${Math.abs(percent)}% from ${before} in the previous ${days} days`
 }
 
-const LEVELS = ['basic', 'standard', 'advanced']
-
-/** The offered plan that unlocks an analytics level: only while paid plans are offered, the same source as UpgradeBand. */
-function planWith(billing: Billing | undefined, level: string) {
-  if (!billing?.payment_instructions) return undefined
-  return billing.plans.find((plan) => !plan.is_default && LEVELS.indexOf(plan.limits.analytics_level) >= LEVELS.indexOf(level))?.name
-}
-
 const PERIOD_LABEL: Record<number, string> = { 30: '30 days', 90: '90 days', 365: '1 year' }
 
 /**
  * Numbers for the chosen period (WP-2.8; periods per plan since WP-4.2). Real recorded data only (BR-278):
  * a card with nothing to show is hidden.
  */
-function PerformanceSection({ businessId, periods, billing }: { businessId: string; periods: number[]; billing?: Billing }) {
+function PerformanceSection({ businessId, periods }: { businessId: string; periods: number[] }) {
   const [chosen, setDays] = useState(30)
   // The server decides the periods; if it refuses a longer one (plan changed), show 30 days.
   const query = useQuery({
@@ -73,8 +65,6 @@ function PerformanceSection({ businessId, periods, billing }: { businessId: stri
   else {
     const { current, saves, appreciations, response_rate: responseRate, daily, level } = query.data
     const previous = query.data.previous ?? undefined
-    const pro = level === 'basic' ? planWith(billing, 'standard') : undefined
-    const premium = level !== 'advanced' ? planWith(billing, 'advanced') : undefined
     const cards: Card[] = [
       { label: 'Profile views', value: current.profile_views, previous: previous?.profile_views },
       { label: 'Photo views', value: current.photo_views, previous: previous?.photo_views },
@@ -131,12 +121,6 @@ function PerformanceSection({ businessId, periods, billing }: { businessId: stri
             <Button asChild variant="outline" size="lg" className="mt-6">
               <a href={statsCsvUrl(businessId)} download>Download daily numbers (CSV)</a>
             </Button>
-          )}
-          {(pro || premium) && (
-            <ul className="mt-6 grid gap-1 text-sm text-muted-foreground">
-              {pro && <li>Comparison with the previous period, top work and inquiries per package: Available with {pro}</li>}
-              {premium && <li>Download of your daily numbers (CSV): Available with {premium}</li>}
-            </ul>
           )}
           </>
         )
@@ -232,7 +216,7 @@ function Decisions({ businessId }: { businessId: string }) {
 }
 
 /** The current plan and how much of each limit is used (M26). */
-function PlanSection({ businessId }: { businessId: string }) {
+function PlanSection({ businessId, offer }: { businessId: string; /** The way to a higher plan. */ offer?: ReactNode }) {
   const { data, isPending } = useEntitlements(businessId)
   if (isPending) return <div className="mt-10"><SkeletonPanel label="Loading your plan…" lines={2} /></div>
   if (!data) return null
@@ -242,7 +226,10 @@ function PlanSection({ businessId }: { businessId: string }) {
   ]
   return (
     <section aria-labelledby="plan-heading" className="mt-10">
-      <h3 id="plan-heading" className="text-lg font-medium">{data.plan.name} plan</h3>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4">
+        <h3 id="plan-heading" className="text-lg font-medium">{data.plan.name} plan</h3>
+        {offer}
+      </div>
       <dl className="mt-3 grid gap-5 sm:grid-cols-2">
         {limits.map(({ label, used, max }) => (
           <div key={label}>
@@ -260,27 +247,19 @@ function PlanSection({ businessId }: { businessId: string }) {
   )
 }
 
-/** Plans above the current one and what each adds; empty while payments are closed. */
+/** Plans above the current one that add something; empty while payments are closed. */
 function offersOf(billing: Billing) {
   const at = billing.plans.findIndex((plan) => plan.is_current)
   if (!billing.payment_instructions || at < 0) return []
   return billing.plans.slice(at + 1)
-    .filter((plan) => !plan.is_default)
-    .map((plan) => ({ plan, differences: planDifferences(plan, billing.plans[at]) }))
-    .filter((offer) => offer.differences.length > 0)
-}
-
-/** The year first where it saves money, as on the Plan page. */
-function priceLine(plan: PlanOffer) {
-  const year = annualOffer(plan)
-  return `${year ? `${year.price} per year (${year.saving}) or ` : ''}${pesoExact(plan.price_monthly)} per month`
+    .filter((plan) => !plan.is_default && planDifferences(plan, billing.plans[at]).length > 0)
 }
 
 /**
- * A calm, labeled note about higher plans (WP-4.2): only plans above the current one, only while payments are open,
- * and only the concrete differences the server enforces.
+ * One small link about the next higher plan (WP-4.2, WP-9.21): only while payments are open and only when it adds something
+ * the server enforces. The Plan tab has the prices and the comparison.
  */
-function UpgradeBand({ billing, business }: { billing: Billing; business: { id: string; slug: string; name: string } }) {
+function UpgradeLink({ billing, business }: { billing: Billing; business: { id: string; slug: string; name: string } }) {
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
   // Kept while the window is open: starting the trial there changes the plan, and then nothing is left to offer.
@@ -297,28 +276,14 @@ function UpgradeBand({ billing, business }: { billing: Billing; business: { id: 
   const offers = offersOf(shown)
   if (offers.length === 0) return null
   return (
-    <section aria-labelledby="upgrade-heading" className="mt-10 rounded-lg border border-border bg-muted/50 p-5">
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground">foreventsPh plans</p>
-      <h3 id="upgrade-heading" className="mt-1 font-semibold">More with a paid plan</h3>
-      <ul className="mt-2 grid gap-2 text-sm">
-        {offers.map(({ plan, differences }) => (
-          <li key={plan.code}>
-            <span className="font-medium">{plan.name}, {priceLine(plan)}:</span> {differences.slice(0, 3).join(' · ')}{differences.length > 3 && ` · plus ${differences.length - 3} more ${differences.length === 4 ? 'benefit' : 'benefits'}`}
-          </li>
-        ))}
-      </ul>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <Button type="button" size="lg" onClick={() => setOpen(true)}>See what {offers[0].plan.name} does</Button>
-        <Button asChild variant="outline" size="lg">
-          <Link href={`/supplier/${business.slug}/plan`}>See plans</Link>
-        </Button>
-      </div>
-      {open && <ProWindow business={business} billing={shown} plan={offers[0].plan} onClose={() => setOpen(false)} />}
-    </section>
+    <>
+      <button type="button" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-strong underline" onClick={() => setOpen(true)}>See what {offers[0].name} does</button>
+      {open && <ProWindow business={business} billing={shown} plan={offers[0]} onClose={() => setOpen(false)} />}
+    </>
   )
 }
 
-/** One compact line of the Recognition tab: level, best rank held now, points this week. Same cached answers as the tab. */
+/** One compact line of the Recognition page: level, best rank held now, points this week. Same cached answers as the page. */
 function RecognitionSummary({ businessId, slug }: { businessId: string; slug: string }) {
   const recognition = useQuery({ queryKey: recognitionKey(businessId), queryFn: () => getRecognition(businessId) })
   const rankings = useQuery({ queryKey: supplierRankingsKey(businessId), queryFn: () => getSupplierRankings(businessId) })
@@ -388,9 +353,8 @@ export function SupplierOverviewPage() {
           <GoLive businessId={business.id} />
           <NextStepsSection businessId={business.id} slug={business.slug} />
           <RecognitionSummary businessId={business.id} slug={business.slug} />
-          <PerformanceSection businessId={business.id} periods={STATS_DAYS[level ?? 'basic'] ?? [30]} billing={billing.data} />
-          <PlanSection businessId={business.id} />
-          {billing.data && business.status !== 'suspended' && <UpgradeBand key={business.id} billing={billing.data} business={business} />}
+          <PerformanceSection businessId={business.id} periods={STATS_DAYS[level ?? 'basic'] ?? [30]} />
+          <PlanSection businessId={business.id} offer={billing.data && business.status !== 'suspended' && <UpgradeLink key={business.id} billing={billing.data} business={business} />} />
         </>
       )}
     </div>

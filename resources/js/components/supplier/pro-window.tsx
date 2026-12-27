@@ -62,7 +62,7 @@ export function ProWindow({ business, billing, plan, onClose }: { business: { id
             {started ? (
               <>
                 <DialogTitle className="mt-2 text-2xl">{plan.name} is on until {manilaDate(started.current_period_end!)}</DialogTitle>
-                <DialogDescription className="mt-2">It ends by itself and you pay nothing. Find Saved replies in your inquiries, and Quotations under Services and packages.</DialogDescription>
+                <DialogDescription className="mt-2">It ends by itself and you pay nothing. Find Saved replies in your inquiries, and Quotations under Inquiries.</DialogDescription>
               </>
             ) : (
               <>

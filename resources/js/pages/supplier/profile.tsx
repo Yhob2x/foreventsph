@@ -38,17 +38,17 @@ import { getPortfolio, isPublicPhoto, pollWhileProcessing, portfolioKey } from '
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { UnsavedContext, confirmDiscard } from '@/lib/unsaved'
 
-/** Profile tabs (Behance-style): each opens under the same banner and info column. A business that is not online yet sees only the `start` ones (WP-9.12). */
-const TABS = [
-  { label: 'Work', path: '', start: true },
+type Tab = { label: string; path: string; start?: boolean; divider?: boolean; /** Pages that belong to this tab, by URL segment. */ holds?: string[] }
+
+/** Profile tabs (Behance-style): each opens under the same banner and info column. A business that is not online yet sees only the `start` ones (WP-9.12). Verification goes away once it is verified (WP-9.21). */
+const TABS: Tab[] = [
+  { label: 'Work', path: '', start: true, holds: ['photos'] },
   { label: 'Services', path: '/services', start: true },
-  { label: 'Inquiries', path: '/inquiries' },
-  { label: 'Leads', path: '/leads' },
+  { label: 'Inquiries', path: '/inquiries', holds: ['leads'] },
   { label: 'Promo Studio', path: '/promo' },
   { label: '|', path: '', divider: true },
   { label: 'Verification', path: '/verification', start: true },
-  { label: 'Dashboard', path: '/dashboard' },
-  { label: 'Recognition', path: '/recognition' },
+  { label: 'Dashboard', path: '/dashboard', holds: ['recognition'] },
   { label: 'Plan', path: '/plan' },
 ]
 
@@ -90,7 +90,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const outlet = TabPage ? <Suspense fallback={<SkeletonPanel label="Loading…" lines={4} />}><TabPage /></Suspense> : null
   const { pathname } = usePageUrl()
   // The title names the open tab; the tab pages set none.
-  const tabName = tab === 'photos' ? 'Photos' : tab && TABS.find((entry) => entry.path === `/${tab}`)?.label
+  const tabName = tab && TABS.some((entry) => entry.holds?.includes(tab)) ? tab[0].toUpperCase() + tab.slice(1) : tab && TABS.find((entry) => entry.path === `/${tab}`)?.label
   usePageTitle([tabName, active?.name ?? 'Business profile'].filter(Boolean).join(' · '))
   const business = useBusiness(active?.id)
   const entitlements = useEntitlements(active?.id)
@@ -105,7 +105,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const places = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, staleTime: 300_000 })
   // Tab badges; the same cached counts as the dashboard's next steps. A failed count just shows no badge.
   const newCounts = useNewCounts(active?.id)
-  const badge: Record<string, number | undefined> = { Inquiries: waiting(newCounts.inquiries.data), Leads: waiting(newCounts.leads.data) }
+  const badge: Record<string, number | undefined> = { Inquiries: (waiting(newCounts.inquiries.data) ?? 0) + (waiting(newCounts.leads.data) ?? 0) }
   // "?edit=contact" opens the edit dialog at a section, so other tabs can link to what is missing.
   const [params, setParams] = useSearchParams()
   const [chosenSection, setEditAt] = useState<string | null>(null)
@@ -177,9 +177,10 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const side = (
     <>
       {data.verification_status === 'verified' && (
-        <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-success">
+        // The Verification tab is gone now, so this opens what was sent and what hides the badge again.
+        <Link href={`/supplier/${data.slug}/verification`} className="flex min-h-11 w-fit items-center gap-1.5 text-sm font-semibold text-success underline-offset-4 hover:underline lg:min-h-8">
           <BadgeCheckIcon aria-hidden="true" className="size-4" /> Verified business
-        </p>
+        </Link>
       )}
       <p className="mt-2 text-sm text-muted-foreground">{businessStatusLabel(data.status)}</p>
       {data.status === 'rejected' && data.decisions.some((decision) => decision.type === 'business_rejected') && <Link href={`/supplier/${data.slug}/dashboard`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-strong underline">See the reason</Link>}
@@ -266,15 +267,15 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       >
         <ProfileNav label="Your profile">
           {/* The open tab always shows, so a link to a hidden one still says where you are. */}
-          {TABS.filter((entry) => !isStarting(data.status) || entry.start || (!!tab && entry.path === `/${tab}`)).map((tab) =>
+          {TABS.filter((entry) => (!!tab && (entry.path === `/${tab}` || entry.holds?.includes(tab)))
+            || ((!isStarting(data.status) || entry.start) && (entry.path !== '/verification' || data.verification_status !== 'verified'))).map((tab) =>
             tab.divider ? (
               <span key={tab.label} aria-hidden="true" className="my-3 hidden w-px shrink-0 bg-border sm:block" />
             ) : (() => {
               const href = `/supplier/${data.slug}${tab.path}`
               const count = badge[tab.label] ?? 0
               const page = pathname === href
-              // Manage photos belongs to Work.
-              const active = page || (tab.label === 'Work' && pathname.endsWith('/photos'))
+              const active = page || !!tab.holds?.some((held) => pathname === `/supplier/${data.slug}/${held}`)
               return (
                 <Link key={tab.label} href={href} aria-current={page ? 'page' : active || undefined} aria-label={count > 0 ? `${tab.label}, ${count} new` : undefined} className={tabClass(active)}>
                   {tab.label}
@@ -307,7 +308,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
               </div>
             ) : (
               <>
-                {!locked && (
+                {/* While going live the Photos step adds and deletes them. */}
+                {!locked && !goingLive && (
                   <div className="mb-5 flex justify-end">
                     <Button asChild variant="outline" size="lg"><Link href={`/supplier/${data.slug}/photos`}>Add or manage photos</Link></Button>
                   </div>

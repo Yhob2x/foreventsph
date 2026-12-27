@@ -83,17 +83,7 @@ describe('supplier level and badges', () => {
     expect(within(badges).getByText('Complete profile')).toBeInTheDocument()
     expect(within(badges).getAllByRole('listitem')[1]).toHaveTextContent('Verified, not earned yet')
     expect(within(badges).getByText('To earn: An admin checked evidence that this business is real.')).toBeInTheDocument()
-    expect(within(section).getByText(/Only you see your level/)).toBeInTheDocument()
-  })
-
-  it('offers untracked ways to get noticed as plain links, never as done', async () => {
-    vi.mocked(recognitionApi.getRecognition).mockResolvedValue({ level: { number: 1, name: 'Newcomer' }, levels, next: null, badges: [], to_earn: [] })
-    renderRoute('/supplier/test-supplier/recognition')
-
-    const section = await screen.findByRole('region', { name: 'Badges' })
-    expect(await within(section).findByRole('link', { name: 'Share your profile with a promo image' })).toHaveAttribute('href', '/supplier/test-supplier/promo')
-    expect(within(section).getByRole('link', { name: 'Update your services and prices' })).toHaveAttribute('href', '/supplier/test-supplier/services')
-    expect(within(section).queryByText(/Done/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Only you see your level/)).toBeInTheDocument()
   })
 
   it('says so at the top level and when there are no badges yet', async () => {
@@ -112,28 +102,27 @@ const held = {
 }
 const elite = { level: { number: 5, name: 'Elite' }, levels, next: null, badges: [], to_earn: [] }
 
-describe('Recognition tab', () => {
-  it('shows level, rankings, badges, activity and shares in that order', async () => {
+describe('Recognition page', () => {
+  it('belongs to the Dashboard and shows level, rankings, badges and activity in that order', async () => {
     vi.mocked(recognitionApi.getRecognition).mockResolvedValue(elite)
     vi.mocked(rankingsApi.getSupplierRankings).mockResolvedValue({ places: [held], lists: [], open_inquiries: 0, share_visits_30d: 14 })
     renderRoute('/supplier/test-supplier/recognition')
 
-    expect(await screen.findByRole('link', { name: 'Recognition' })).toHaveAttribute('aria-current', 'page')
-    const shares = await screen.findByRole('region', { name: 'Your shares' })
     // A held rank does not say how long its list is, so the page states the condition only.
-    expect(screen.getByText('While you hold a top 3 rank in a list of 20 or more suppliers, premium Promo Studio templates are open to you. Designs you make stay yours.')).toBeInTheDocument()
-    const order = ['Your level', 'Your rankings', 'Badges', 'Activity', 'Your shares'].map((name) => screen.getByRole('region', { name }))
+    expect(await screen.findByText(/^While you hold a top 3 rank in a list of 20 or more suppliers, premium Promo Studio templates are open to you\./)).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Your profile' })).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.queryByRole('link', { name: 'Recognition' })).not.toBeInTheDocument()
+    expect(screen.getByText('Your shared links brought 14 visits in the last 30 days.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open Promo Studio' })).toHaveAttribute('href', '/supplier/test-supplier/promo')
+    const order = ['Your level', 'Your rankings', 'Badges', 'Activity'].map((name) => screen.getByRole('region', { name }))
     for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(shares).getByText('Thank you. Your shared links brought 14 visits in the last 30 days.')).toBeInTheDocument()
-    expect(within(shares).getByRole('link', { name: 'Open Promo Studio' })).toHaveAttribute('href', '/supplier/test-supplier/promo')
   })
 
-  it('hides a zero share count behind a gentle hint', async () => {
+  it('says nothing about shares while there are none', async () => {
     vi.mocked(recognitionApi.getRecognition).mockResolvedValue(elite)
     renderRoute('/supplier/test-supplier/recognition')
-    const shares = await screen.findByRole('region', { name: 'Your shares' })
-    expect(await within(shares).findByText(/When people open a link you shared/)).toBeInTheDocument()
-    expect(within(shares).queryByText(/brought/)).not.toBeInTheDocument()
+    expect(await screen.findByText('Not in a top 10 yet.')).toBeInTheDocument()
+    expect(screen.queryByText(/shared links/)).not.toBeInTheDocument()
   })
 })
 

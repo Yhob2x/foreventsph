@@ -9,6 +9,7 @@ import { chipClass as chip } from '@/components/ui/chip'
 import { Button } from '@/components/ui/button'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { InquiryThread } from '@/components/inquiry-thread'
+import { InboxNav } from '@/components/supplier/inbox-nav'
 import { OpenJobs } from '@/components/supplier/open-jobs'
 import { SavedReplies } from '@/components/supplier/saved-replies'
 import { ProposalEditor } from '@/components/supplier/proposal-editor'
@@ -53,15 +54,11 @@ export function SupplierLeadsPage() {
   const [params] = useSearchParams()
   if (!active) return <AddBusiness />
   const jobs = params.get('view') === 'jobs'
-  const url = `/supplier/${active.slug}/leads`
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
-      <h2 className="text-2xl font-semibold tracking-tight">Leads</h2>
-      <nav aria-label="Leads" className="mt-4 flex flex-wrap gap-2">
-        <Link href={url} aria-current={jobs ? undefined : 'page'} className={chip(!jobs)}>Your leads</Link>
-        <Link href={`${url}?view=jobs`} aria-current={jobs ? 'page' : undefined} className={chip(jobs)}>Open jobs</Link>
-      </nav>
+      <InboxNav business={active} page={jobs ? 'jobs' : 'leads'} />
+      <h2 className="text-2xl font-semibold tracking-tight">{jobs ? 'Open jobs' : 'Leads'}</h2>
       {jobs ? <OpenJobs key={active.id} business={active} /> : <LeadInbox />}
     </div>
   )

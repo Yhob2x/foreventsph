@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-27 - Simpler screens (WP-9.21)
+
+- **Owner request:** remove what is not necessary and check the flow. 32 pages were looked at on desktop and phone. No migration; run `npm run build`. No data and no address was removed, so notices and bookmarks still open. "Full packages" stays in the main menu (owner decision).
+- **Supplier tabs, six instead of nine:** Work, Services, Inquiries, Promo Studio, Dashboard, Plan. Verification shows until the business is verified; after that "Verified business" beside the profile opens it. Leads, Open jobs and Quotations are pages of the Inquiries tab, whose badge counts both new inquiries and leads. Recognition opens from the Dashboard.
+- **Recognition is shorter:** one sentence about privacy and ranking instead of four, no repeated links, recent points closed at first. Visits from shared links stand under the rankings and only when there are any.
+- **One small link to the paid plan** on the Dashboard instead of an offer block and a list of what is locked. The Plan tab shows the features once, in the comparison, also on phones.
+- **Home:** "New on foreventsPh" is a row of small links, so the photos start on the first screen. Supplier cards no longer say "New on foreventsPh" or "Not yet verified"; the profile still says both, and Verified still shows on cards.
+- **Event planner page:** "How it works" is gone; "What is in your plan" says the same.
+- **Admin:** one menu entry "Figures" with four tabs (KPIs, Market, Search, Event planner). Search figures stand only in the Search report.
+- **Clearer:** the level step says "Profile at least 60% complete". "Profile 60% complete" read like a score that did not match the Dashboard.
+
 ## 2026-12-27 - Suppliers help themselves, admins see only exceptions (WP-9.20)
 
 - **Owner request:** audit the whole system against Behance's patterns and reduce admin work. Run `php artisan migrate` (back up the database first) and `npm run build`. The nine audit documents are in `docs/audits/`; start with `FOREVENTSPH_BASELINE_AUDIT.md`.

@@ -6,7 +6,9 @@ import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { InquiryThread } from '@/components/inquiry-thread'
 import { AddBusiness } from '@/components/supplier/add-business'
+import { InboxNav } from '@/components/supplier/inbox-nav'
 import { MakeQuotation } from '@/components/supplier/quotation-dialog'
+import { QuotationList } from '@/components/supplier/quotation-list'
 import { SavedReplies } from '@/components/supplier/saved-replies'
 import { newInquiriesKey } from '@/components/supplier/new-counts'
 import { SkeletonCards, Updating } from '@/components/skeletons'
@@ -57,8 +59,22 @@ const FILTERS: { key: Filter; label: string }[] = [
   ...(Object.entries(STATUS_LABEL) as [SupplierInquiry['status'], string][]).map(([key, label]) => ({ key, label })),
 ]
 
-/** Supplier inbox for direct inquiries (WP-1.10), with status filter and paging (WP-2.3a) and messages (WP-2.6). */
+/** The Inquiries tab: the inbox, or the saved quotations (WP-9.21). */
 export function SupplierInquiriesPage() {
+  const { active } = useActiveBusiness()
+  const [params] = useSearchParams()
+  if (!active) return <AddBusiness />
+  const quotations = params.get('view') === 'quotations'
+  return (
+    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
+      <InboxNav business={active} page={quotations ? 'quotations' : 'inquiries'} />
+      {quotations ? <QuotationList business={active} /> : <InquiryInbox />}
+    </div>
+  )
+}
+
+/** Supplier inbox for direct inquiries (WP-1.10), with status filter and paging (WP-2.3a) and messages (WP-2.6). */
+function InquiryInbox() {
   const { active } = useActiveBusiness()
   const client = useQueryClient()
   const [filter, setFilter] = useState<Filter>('all')
@@ -161,7 +177,7 @@ export function SupplierInquiriesPage() {
     enabled: !!active?.id && !!left,
   })
 
-  if (!active) return <AddBusiness />
+  if (!active) return null
 
   const listed = query.data?.data ?? []
   const inquiries = left ? [...listed.slice(0, left.place), leftQuery.data?.data[0] ?? left.item, ...listed.slice(left.place)] : listed
@@ -169,7 +185,7 @@ export function SupplierInquiriesPage() {
   const updating = query.isPlaceholderData
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
+    <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Inquiries</h2>

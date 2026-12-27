@@ -13,7 +13,7 @@ import { OfflineBar } from '@/components/layout/offline-bar'
 import { SIGN_OUT_FAILED, useSignOut } from '@/hooks/use-sign-out'
 import { cn } from '@/lib/utils'
 
-export type DashboardNavItem = { to: string; label: string; icon: ComponentType<{ className?: string }>; end?: boolean }
+export type DashboardNavItem = { to: string; label: string; icon: ComponentType<{ className?: string }>; end?: boolean; /** Other pages that belong to this entry. */ holds?: string[] }
 export type DashboardNavGroup = { label?: string; items: DashboardNavItem[] }
 
 type Props = {
@@ -38,8 +38,8 @@ function NavLinks({ nav, counts = {}, onNavigate }: Pick<Props, 'nav' | 'counts'
         <div key={group.label ?? index}>
           {group.label && <p className="px-3 pb-1 text-xs font-medium tracking-wide text-muted-foreground">{group.label}</p>}
           <ul className="grid gap-0.5">
-            {group.items.map(({ to, label, icon: Icon, end }) => {
-              const isActive = end ? pathname === to : (pathname === to || pathname.startsWith(`${to}/`))
+            {group.items.map(({ to, label, icon: Icon, end, holds }) => {
+              const isActive = end ? pathname === to : (pathname === to || pathname.startsWith(`${to}/`) || !!holds?.includes(pathname))
               const count = counts[to]
               return (
                 <li key={to}>

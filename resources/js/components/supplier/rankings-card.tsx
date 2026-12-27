@@ -69,7 +69,7 @@ export function RankingsCard({ businessId, slug }: { businessId: string; slug: s
   let body
   if (!query.data) body = query.isError ? <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /> : <SkeletonPanel label="Loading your rankings…" lines={6} />
   else {
-    const { places, lists, open_inquiries: open } = query.data
+    const { places, lists, share_visits_30d: visits } = query.data
     body = (
       <div className="grid gap-5 rounded-xl border border-border p-4 sm:p-6">
         {places.length === 0
@@ -90,16 +90,9 @@ export function RankingsCard({ businessId, slug }: { businessId: string; slug: s
           </dl>
         </details>
 
-        <div className="border-t border-border pt-4">
-          <h4 className="font-medium">What helps</h4>
-          <ul className="mt-1 text-sm">
-            <li><Link href={`/supplier/${slug}/photos`} className={link}>Add new work</Link></li>
-            {open > 0 && <li><Link href={`/supplier/${slug}/inquiries`} className={link}>Answer {open} open {open === 1 ? 'inquiry' : 'inquiries'}</Link></li>}
-            <li><Link href={`/supplier/${slug}`} className={link}>Finish your profile</Link></li>
-          </ul>
-        </div>
-
-        <p className="text-xs text-muted-foreground">Your plan, badges and points never change your rank.</p>
+        {/* A held rank does not say how long its list is, so this states the condition only. */}
+        {places.length > 0 && <p className="text-sm">While you hold a top 3 rank in a list of 20 or more suppliers, premium Promo Studio templates are open to you. Designs you make stay yours. <Link href={`/supplier/${slug}/promo`} className={link}>Open Promo Studio</Link></p>}
+        {visits > 0 && <p className="text-sm">Your shared links brought {visits.toLocaleString('en-PH')} {visits === 1 ? 'visit' : 'visits'} in the last 30 days.</p>}
       </div>
     )
   }

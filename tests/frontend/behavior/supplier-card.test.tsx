@@ -53,6 +53,7 @@ describe('SupplierCard (WP-2.3)', () => {
   it('shows at most two badges, Verified first, each with its rule', () => {
     const badges = [
       { key: 'verified', label: 'Verified', description: 'An admin checked evidence.' },
+      { key: 'newcomer', label: 'New on foreventsPh', description: 'Published lately.' },
       { key: 'complete_profile', label: 'Complete profile', description: 'Every part is filled in.' },
       { key: 'active', label: 'Active', description: 'Updated in the last 30 days.' },
     ]
@@ -62,6 +63,8 @@ describe('SupplierCard (WP-2.3)', () => {
     expect(within(card).getByTitle('Every part is filled in.')).toBeInTheDocument()
     expect(card).not.toHaveTextContent('Updated in the last 30 days.')
     expect(card).not.toHaveTextContent('Active')
+    // It would repeat on nearly every card of a list; the profile shows it (WP-9.21).
+    expect(card).not.toHaveTextContent('New on foreventsPh')
     expect(within(card).getByTitle('An admin checked evidence.')).toHaveTextContent('Verified')
 
     show(supplier({ slug: 'other', verification_status: 'not_submitted', badges: badges.slice(1) }))
@@ -76,8 +79,7 @@ describe('SupplierCard (WP-2.3)', () => {
     expect(card.querySelectorAll('img')).toHaveLength(2)
     expect(card.querySelectorAll('[data-slot="empty-photo"]')).toHaveLength(2)
     expect(within(card).getByText('B')).toBeInTheDocument()
-    expect(card).toHaveTextContent('Not yet verified')
-    expect(card).not.toHaveTextContent('Verified')
+    expect(card).not.toHaveTextContent(/verified/i)
     expect(card).not.toHaveTextContent('Appreciations')
   })
 

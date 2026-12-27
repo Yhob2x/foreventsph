@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { ChevronDownIcon } from 'dafyn'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SkeletonPanel } from '@/components/skeletons'
 import { formatDate } from '@/lib/admin/format'
@@ -37,6 +38,10 @@ export function ActivityCard({ businessId }: { businessId: string }) {
         {recent.length === 0
           ? <p className="text-sm text-muted-foreground">No points yet. They come from things you do, like adding work or answering inquiries.</p>
           : (
+            <details className="group">
+              <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium hover:text-foreground [&::-webkit-details-marker]:hidden">
+                Recent points<ChevronDownIcon aria-hidden="true" className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+              </summary>
               <ul aria-label="Recent points" className="divide-y divide-border border-t border-border">
                 {recent.map((event, index) => (
                   <li key={`${index}-${event.kind}`} className="flex items-baseline justify-between gap-4 py-2 text-sm">
@@ -45,8 +50,8 @@ export function ActivityCard({ businessId }: { businessId: string }) {
                   </li>
                 ))}
               </ul>
+            </details>
             )}
-        <p className="text-xs text-muted-foreground">Points are private and only show your own activity. They don't change your ranking or search position.</p>
       </div>
     )
   }

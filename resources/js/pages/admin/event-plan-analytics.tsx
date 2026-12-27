@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
 import { controlClass } from '@/components/admin/control-class'
 import { StatTile } from '@/components/admin/stat-tile'
+import { ReportTabs } from '@/components/admin/report-tabs'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonForm, SkeletonStats, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
@@ -141,6 +142,7 @@ export function AdminEventPlanAnalyticsPage() {
       actions={me?.permissions.includes('data.export') && (
         <Button asChild variant="outline" className="h-11"><a href={eventPlanReportCsvUrl(filters)} download><DownloadIcon aria-hidden="true" />Download CSV</a></Button>
       )}>
+      <ReportTabs />
       <FilterBar className="grid-cols-2">
         <FilterField label="From"><input type="date" max={filters.to} value={filters.from ?? ''} onChange={(event) => set('from', event.target.value)} className={controlClass} /></FilterField>
         <FilterField label="To"><input type="date" min={filters.from} value={filters.to ?? ''} onChange={(event) => set('to', event.target.value)} className={controlClass} /></FilterField>
