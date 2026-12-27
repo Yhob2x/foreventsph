@@ -8,10 +8,10 @@ use App\Models\SupplierInquiry;
 use App\Models\SupplierPackage;
 use App\Models\SupplierService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Exceptions;
-use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\MatchingFixtures;
 use Tests\TestCase;
 
@@ -53,8 +53,10 @@ class DataExposureTest extends TestCase
     public function test_a_database_error_does_not_write_the_customers_contact_to_the_log(): void
     {
         Exceptions::fake();
-        Schema::table('supplier_inquiries', fn ($table) => $table->renameColumn('spam_score', 'broken'));
+        // A column that does not exist. Changing the table instead would make MySQL commit the rows of this test.
+        SupplierInquiry::creating(fn (SupplierInquiry $inquiry) => $inquiry->forceFill(['broken' => 1]));
         $response = $this->postJson("/api/v1/suppliers/{$this->studio->slug}/inquiries", $this->inquiry())->assertStatus(500);
+        $this->assertInstanceOf(QueryException::class, $response->exception);
         config(['app.debug' => false]);
         $hidden = $this->postJson("/api/v1/suppliers/{$this->studio->slug}/inquiries", $this->inquiry())->assertStatus(500);
         $this->assertSame('Something went wrong on our side.', $hidden->json('error.message'));

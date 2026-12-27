@@ -128,7 +128,8 @@ class EventPlanOrganizerApiTest extends TestCase
         $this->add($plan, 'run-sheet', ['title' => 'Ceremony', 'starts_at' => '14:00', 'ends_at' => '15:00', 'responsible' => 'PRIVATE Tita', 'location' => 'PRIVATE Chapel', 'notes' => 'PRIVATE note', 'status' => 'done']);
         $this->add($plan, 'payments', ['description' => 'PRIVATE payment', 'amount' => '777.77', 'paid_on' => '2026-12-01']);
         $template = $this->published($plan);
-        $public = $this->getJson("/api/v1/event-plans/{$template->slug}")->assertOk()->assertJsonPath('data.run_sheet', [['starts_at' => '14:00', 'is_next_day' => false, 'title' => 'Ceremony']]);
+        $public = $this->getJson("/api/v1/event-plans/{$template->slug}")->assertOk();
+        $this->assertEquals([['starts_at' => '14:00', 'is_next_day' => false, 'title' => 'Ceremony']], $public->json('data.run_sheet')); // MySQL sorts the keys of stored JSON
         $this->assertStringNotContainsString('PRIVATE', $public->getContent());
         $this->assertStringNotContainsString('777.77', $public->getContent());
         $this->copyPlan($template, $this->user('customer', 'copier@example.test'))->assertCreated()

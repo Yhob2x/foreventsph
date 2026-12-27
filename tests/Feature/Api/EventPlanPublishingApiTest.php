@@ -73,7 +73,8 @@ class EventPlanPublishingApiTest extends TestCase
             ->assertJsonPath('data.creator_name', 'Bea')->assertJsonPath('data.is_listed', false)->assertJsonPath('data.budget_total', '250000.00')
             ->assertJsonPath('data.budget_items.0.planned_amount', '1000.50')->assertJsonCount(2, 'data.suppliers')->assertJsonPath('data.inspirations.0.photo.supplier.name', 'Open Studio');
         foreach (['tasks', 'milestones', 'budget_items', 'suppliers', 'inspirations', 'cover'] as $part) {
-            $this->assertSame($preview->json("data.{$part}"), $public->json("data.{$part}"), "The preview must equal the page: {$part}");
+            // Not assertSame: MySQL sorts the keys of stored JSON.
+            $this->assertEquals($preview->json("data.{$part}"), $public->json("data.{$part}"), "The preview must equal the page: {$part}");
         }
         $stored = (string) json_encode(EventPlanTemplateVersion::sole()->snapshot);
         foreach (['PRIVATE', '8888.88', '"paid"', 'quoted', $plan->event_date->toDateString(), $this->customer->name, $this->customer->email, $this->customer->ulid, $plan->ulid, 'private-member', 'Refused Studio', '0917'] as $private) {
@@ -231,7 +232,7 @@ class EventPlanPublishingApiTest extends TestCase
         $this->assertSame(1, $this->customer->notifications()->where('data', 'like', '%event_plan.approved%')->count());
 
         $log = AuditLog::query()->where('action', 'event_plan.approved')->sole();
-        $this->assertSame([$this->admin->id, 'Checked it all', ['before' => 'hidden', 'after' => 'public']], [$log->actor_user_id, $log->reason, $log->changes['status']]);
+        $this->assertEquals([$this->admin->id, 'Checked it all', ['before' => 'hidden', 'after' => 'public']], [$log->actor_user_id, $log->reason, $log->changes['status']]);
         $this->actingAs($this->admin)->getJson("/api/v1/admin/event-plans/{$template->ulid}")->assertOk()->assertJsonCount(3, 'data.versions')->assertJsonPath('data.history.0.action', 'event_plan.approved');
 
         // Approved again, so the next version needs nobody.

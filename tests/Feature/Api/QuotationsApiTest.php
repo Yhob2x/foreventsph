@@ -14,6 +14,7 @@ use App\Models\SupplierProposal;
 use App\Models\SupplierQuotation;
 use App\Models\User;
 use App\Services\Billing\SubscriptionService;
+use App\Services\Proposals\ContactShareService;
 use App\Services\Quotations\QuotationService;
 use App\Support\ShareCards\CardFont;
 use App\Support\ShareCards\QuotationCard;
@@ -88,6 +89,14 @@ class QuotationsApiTest extends TestCase
         return SupplierProposal::sole();
     }
 
+    private function shareContact(SupplierProposal $offer): void
+    {
+        $offer->lead->forceFill([
+            'contact_shared_at' => now(), 'contact_shared_via' => 'customer_shared',
+            'contact_share_consent_text_id' => ConsentText::current(ContactShareService::CONSENT_KEY)->value('id'),
+        ])->save();
+    }
+
     public function test_the_server_adds_up_the_total(): void
     {
         $this->pro();
@@ -114,7 +123,7 @@ class QuotationsApiTest extends TestCase
         $offer = $this->sentOffer();
         $this->getJson($this->url("/start?proposal={$offer->ulid}"))->assertOk()->assertJsonPath('data.lines.1.unit_price', '1500.00')
             ->assertJsonPath('data.valid_until', $offer->valid_until->toDateString())->assertJsonPath('data.customer_name', null); // not shared yet
-        $offer->lead->forceFill(['contact_shared_at' => now(), 'contact_shared_via' => 'customer_shared'])->save();
+        $this->shareContact($offer);
         $this->getJson($this->url("/start?proposal={$offer->ulid}"))->assertJsonPath('data.customer_name', $offer->eventRequest->customer->name);
     }
 
@@ -143,7 +152,7 @@ class QuotationsApiTest extends TestCase
         // The offer's customer shared their contact and then asked to delete their account.
         $this->mine->forceFill(['status' => SupplierStatus::Published])->save();
         $offer = $this->sentOffer();
-        $offer->lead->forceFill(['contact_shared_at' => now()])->save();
+        $this->shareContact($offer);
         $id = $this->save(['proposal' => $offer->ulid])->ulid;
         $name = fn () => collect($this->getJson($this->url())->assertOk()->json('data'))->firstWhere('id', $id)['customer_name'];
         $this->assertSame('Ana Test', $name());

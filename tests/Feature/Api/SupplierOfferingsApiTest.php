@@ -206,7 +206,7 @@ class SupplierOfferingsApiTest extends TestCase
         ])->assertCreated()->assertJsonPath('data.price_basis', 'per head')->assertJsonPath('data.details.exclusions', ['Venue fee'])
             ->assertJsonPath('data.details.terms', null)->json('data.id');
         $package = $this->supplier->packages()->where('ulid', $id)->sole();
-        $this->assertSame(['exclusions' => ['Venue fee'], 'duration' => '4 hours'], $package->details);
+        $this->assertEquals(['exclusions' => ['Venue fee'], 'duration' => '4 hours'], $package->details); // MySQL sorts the keys of stored JSON
 
         // Another edit keeps them. Own words replace the unit, and a price on request is for nothing.
         $this->patchJson($this->url('packages/'.$id), ['name' => 'Buffet A'])->assertOk()->assertJsonPath('data.details.duration', '4 hours');
