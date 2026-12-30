@@ -156,7 +156,7 @@ function DeleteAccount({ me }: { me: Me }) {
       <h3 className="text-xl font-semibold">Delete account</h3>
       {managesBusiness ? (
         <p className="text-muted-foreground">
-          This account manages a supplier business. Delete the business first: on your business profile, open Edit profile info and use Delete business at the end. Only the owner can delete a business.
+          This account manages a supplier business. Delete the business first: on your business profile, open Edit profile info, then Manage business. Only the owner can delete a business.
         </p>
       ) : (
         <>

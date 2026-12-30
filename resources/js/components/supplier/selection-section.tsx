@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
-import { SavedNote, SectionCard } from '@/components/supplier/section-card'
+import { SaveBar, SavedNote, SectionCard } from '@/components/supplier/section-card'
 import { StepNav, type FormStep } from '@/components/supplier/step-nav'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -169,12 +169,12 @@ export function SelectionSection({
           )}
           {serverError && serverError.status !== 422 && <FormAlert error={serverError} />}
           {step ? <StepNav back={step.back} onNext={save} pending={mutation.isPending} /> : (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <SaveBar>
               <Button type="button" size="lg" className="h-11" disabled={mutation.isPending || !dirty} onClick={save}>
                 {mutation.isPending ? 'Saving…' : `Save ${title.toLowerCase()}`}
               </Button>
               <SavedNote show={justSaved && !dirty} />
-            </div>
+            </SaveBar>
           )}
         </fieldset>
       )}

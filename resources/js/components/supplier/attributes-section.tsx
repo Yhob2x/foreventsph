@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
-import { SavedNote, SectionCard } from '@/components/supplier/section-card'
+import { SaveBar, SavedNote, SectionCard } from '@/components/supplier/section-card'
 import { SkeletonPanel } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { toApiError } from '@/lib/api'
@@ -180,12 +180,12 @@ function CategoryDetailsCard({ business, details }: { business: Business; detail
           />
         ))}
         {generalError && <FormAlert error={withFieldMessage(generalError)} />}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <SaveBar>
           <Button type="button" size="lg" className="h-11" disabled={mutation.isPending || !dirty} onClick={() => mutation.mutate()}>
             {mutation.isPending ? 'Saving…' : `Save ${details.name} details`}
           </Button>
           <SavedNote show={justSaved && !dirty} />
-        </div>
+        </SaveBar>
       </div>
     </SectionCard>
   )

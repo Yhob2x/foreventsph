@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheckIcon, CameraIcon, ChatIcon, CloseIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, QuoteIcon, ShareIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
+import { BadgeCheckIcon, CameraIcon, ChatIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, QuoteIcon, ShareIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
@@ -12,20 +12,14 @@ import { OwnWork } from '@/components/supplier/own-work'
 import { PlanBadge } from '@/components/supplier/plan-compare'
 import { PublishCard } from '@/components/supplier/publish-card'
 import { AddBusiness } from '@/components/supplier/add-business'
-import { AttributesSection } from '@/components/supplier/attributes-section'
-import { AddAnotherSection, PauseSection } from '@/components/supplier/business-controls'
 import { BusinessSwitcher } from '@/components/supplier/business-switcher'
-import { CategoriesSection, ServiceAreasSection } from '@/components/supplier/category-area-sections'
-import { ContactSection } from '@/components/supplier/contact-section'
-import { DeleteBusinessSection } from '@/components/supplier/delete-business-section'
-import { DetailsSection } from '@/components/supplier/details-section'
+import { EditProfileDialog } from '@/components/supplier/edit-profile-dialog'
 import { useNewCounts, waiting } from '@/components/supplier/new-counts'
 import { ImagesSection } from '@/components/supplier/images-section'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
-import { SelectionSection } from '@/components/supplier/selection-section'
 import { SkeletonPanel, SkeletonPhotos, SkeletonProfile } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness, useEntitlements } from '@/hooks/use-business'
 import { useMe } from '@/hooks/use-me'
@@ -36,7 +30,6 @@ import { attributesKey, getAttributes } from '@/lib/supplier/attributes-api'
 import { businessStatusLabel, canSubmitForReview, isStarting, missingItems, missingItemTab } from '@/lib/supplier/status'
 import { albumsKey, getAlbums, getPortfolio, pollWhileProcessing, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
-import { UnsavedContext, confirmDiscard } from '@/lib/unsaved'
 
 type Tab = { label: string; path: string; start?: boolean; divider?: boolean; /** Pages that belong to this tab, by URL segment. */ holds?: string[] }
 
@@ -111,31 +104,17 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   const [params, setParams] = useSearchParams()
   const [chosenSection, setEditAt] = useState<string | null>(null)
   const editAt = chosenSection ?? params.get('edit')
-  const [unsaved] = useState(() => new Set<string>())
-  // The details of a category load on their own; the dialog waits for them when it opens there or below, or they would push that section away.
-  const startsAtDetails = !!active && (!!editAt?.startsWith('attributes-') || editAt === 'service-areas' || editAt === 'event-types')
+  // The details of a category load on their own; the dialog waits for them when it opens there.
+  const startsAtDetails = !!active && !!editAt?.startsWith('attributes-')
   const details = useQuery({ queryKey: attributesKey(active?.id ?? ''), queryFn: () => getAttributes(active!.id), enabled: startsAtDetails })
   const waitsForDetails = startsAtDetails && !details.isFetched
   const closeEdit = () => {
-    if (unsaved.size > 0 && !confirmDiscard()) return
     setEditAt(null)
     if (params.has('edit')) setParams({}, { replace: true })
   }
   const { isPending: meLoading } = useMe()
   // The share card dialog: for one work, or for the whole profile (no photo).
   const [sharing, setSharing] = useState<{ photo?: string } | null>(null)
-
-  // Start at the section the supplier asked for, not in Business name, where the first key would replace the name.
-  const startAtSection = (event: Event) => {
-    event.preventDefault()
-    const heading = document.getElementById(`${editAt}-heading`)
-    if (!heading) return (event.currentTarget as HTMLElement).focus()
-    heading.tabIndex = -1
-    // Focused only to move the reader there; it is not interactive, so no focus box. scroll-mt keeps it below the sticky header.
-    heading.classList.add('outline-none', 'scroll-mt-28')
-    heading.focus({ preventScroll: true })
-    heading.scrollIntoView?.({ block: 'start' })
-  }
 
   // Keep the URL on the business slug (e.g. /supplier/my-business), including after a business switch.
   const wrongSlug = active && slug !== active.slug ? active.slug : null
@@ -344,42 +323,14 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         </DialogContent>
       </Dialog>
 
-      <Dialog open={editAt !== null && editAt !== 'logo' && !waitsForDetails} onOpenChange={(open) => !open && closeEdit()}>
-        <DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl" onOpenAutoFocus={startAtSection}>
-          <UnsavedContext value={unsaved}>
-          {/* Sticky, so the title and Close stay reachable when the dialog opens scrolled to a section. */}
-          <DialogHeader className="sticky -top-4 z-10 -mx-4 -mt-4 flex-row items-start gap-2 border-b border-border bg-popover px-4 pt-4 pb-3">
-            <div className="grid min-w-0 flex-1 gap-2">
-              <DialogTitle>Edit profile info</DialogTitle>
-              <DialogDescription>Changes save per section. {data.status === 'published' ? 'Customers see them right away.' : data.paused ? 'Customers see them when you put your profile back online.' : 'Customers see your profile after it is reviewed and published.'}</DialogDescription>
-            </div>
-            <DialogClose asChild>
-              <Button variant="ghost" size="icon" className="-mt-3 -mr-3 size-11 shrink-0" aria-label="Close"><CloseIcon aria-hidden="true" /></Button>
-            </DialogClose>
-          </DialogHeader>
-          <div className="grid grid-cols-1 gap-6">
-            <DetailsSection business={data} />
-            <ContactSection business={data} places={places.data} />
-            <CategoriesSection business={data} categories={categories.data} />
-            <AttributesSection business={data} />
-            <ServiceAreasSection business={data} places={places.data} />
-            <SelectionSection
-              businessId={data.id}
-              kind="event-types"
-              title="Events you serve"
-              description="Helps customers planning a specific event find you."
-              options={eventTypes.data.map((e) => ({ slug: e.slug, label: e.name }))}
-              initial={data.event_types.map((e) => e.slug)}
-              max={null}
-              emptyText="No event types are available yet."
-            />
-            <PauseSection business={data} />
-            <AddAnotherSection />
-            <DeleteBusinessSection business={data} />
-          </div>
-          </UnsavedContext>
-        </DialogContent>
-      </Dialog>
+      <EditProfileDialog
+        section={editAt === 'logo' || waitsForDetails ? null : editAt}
+        onClose={closeEdit}
+        business={data}
+        categories={categories.data}
+        eventTypes={eventTypes.data}
+        places={places.data}
+      />
     </>
   )
 }

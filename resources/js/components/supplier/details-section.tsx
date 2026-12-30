@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
 import { readOnlyField } from '@/components/supplier/field-class'
-import { SavedNote, SectionCard } from '@/components/supplier/section-card'
+import { SaveBar, SavedNote, SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
@@ -149,12 +149,12 @@ export function DetailsSection({ business }: { business: Business }) {
           error={errors.years_in_business?.message}
           {...register('years_in_business')}
         />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <SaveBar>
           <Button type="submit" size="lg" className="h-11" disabled={mutation.isPending || !isDirty}>
             {mutation.isPending ? 'Saving…' : 'Save details'}
           </Button>
           <SavedNote show={justSaved && !isDirty} />
-        </div>
+        </SaveBar>
       </form>
     </SectionCard>
   )

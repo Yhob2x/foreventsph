@@ -760,6 +760,7 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
   await expect(editor.getByText('Saved.')).toBeVisible()
   // The dialog fits the screen: nothing is cut off at the side.
   expect(await editor.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(0)
+  await editor.getByRole('tab', { name: 'Service areas' }).click()
   await editor.getByRole('checkbox', { name: /Kabankalan/ }).check()
   await editor.getByRole('button', { name: 'Save service areas' }).click()
   await editor.getByRole('button', { name: 'Close' }).click()

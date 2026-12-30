@@ -9,7 +9,7 @@ import { meQueryKey } from '@/lib/auth/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { deleteBusiness, type Business } from '@/lib/supplier/api'
 
-/** Danger zone at the end of "Edit profile info": owner only, confirmed by typing the business name (BusinessController::destroy). */
+/** Danger zone under Manage business in "Edit profile info": owner only, confirmed by typing the business name (BusinessController::destroy). */
 export function DeleteBusinessSection({ business }: { business: Business }) {
   const client = useQueryClient()
   const [name, setName] = useState('')

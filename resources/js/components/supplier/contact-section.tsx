@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FormField } from '@/components/auth/form-field'
 import { fieldClass, readOnlyField } from '@/components/supplier/field-class'
-import { SavedNote, SectionCard } from '@/components/supplier/section-card'
+import { SaveBar, SavedNote, SectionCard } from '@/components/supplier/section-card'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useBusinessSaved } from '@/hooks/use-business'
@@ -183,7 +183,7 @@ export function ContactSection({ business, places }: { business: Business; place
             <p id="biz-base-hint" className="text-sm text-muted-foreground">
               {towns.length === 0
                 ? 'No places are open yet. foreventsPh starts in City of Kabankalan.'
-                : 'This is not the same as where you serve. Choose service areas below.'}
+                : 'This is not the same as where you serve. Choose those under Service areas.'}
             </p>
           )}
         </div>
@@ -198,6 +198,7 @@ export function ContactSection({ business, places }: { business: Business; place
           <input id="biz-show-address" type="checkbox" className="size-5 accent-primary" {...register('show_address')} />
           Show the street address on my public profile
         </label>
+        <div className="grid items-start gap-5 sm:grid-cols-2">
         <FormField
           id="biz-email" {...(!owner && readOnlyField)}
           label="Public email (optional)"
@@ -216,19 +217,22 @@ export function ContactSection({ business, places }: { business: Business; place
           error={errors.public_phone?.message}
           {...register('public_phone')}
         />
+        </div>
         <div className="grid gap-2">
           <FormField id="biz-facebook" label="Facebook link (required to publish)" type="url" hint={`Your business Page or your personal profile. Customers message you there in Messenger, and the link shows on your public profile. For example facebook.com/yourname, facebook.com/profile.php?id=12345 or @yourname. ${recheckHint(business, 'this link')}`.trim()} {...(!owner && readOnlyField)} error={errors.facebook_url?.message} {...register('facebook_url')} />
           <FacebookLinkHelp typed={facebook} owner={owner} />
         </div>
+        <div className="grid items-start gap-5 sm:grid-cols-2">
         <FormField id="biz-instagram" {...(!owner && readOnlyField)} label="Instagram (optional)" type="url" error={errors.instagram_url?.message} {...register('instagram_url')} />
         <FormField id="biz-tiktok" {...(!owner && readOnlyField)} label="TikTok (optional)" type="url" error={errors.tiktok_url?.message} {...register('tiktok_url')} />
+        </div>
         <FormField id="biz-website" {...(!owner && readOnlyField)} label="Website (optional)" type="url" error={errors.website_url?.message} {...register('website_url')} />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <SaveBar>
           <Button type="submit" size="lg" className="h-11" disabled={mutation.isPending || !isDirty}>
             {mutation.isPending ? 'Saving…' : 'Save location and contact'}
           </Button>
           <SavedNote show={justSaved && !isDirty} />
-        </div>
+        </SaveBar>
       </form>
     </SectionCard>
   )

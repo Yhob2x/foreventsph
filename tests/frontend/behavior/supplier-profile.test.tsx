@@ -64,9 +64,11 @@ beforeEach(() => {
 })
 
 /** The profile sections live in the "Edit profile info" dialog (UI_UX_GUIDELINES §11.1). */
-async function openEditor(user: ReturnType<typeof userEvent.setup>) {
-  renderRoute('/supplier/profile')
+async function openEditor(user: ReturnType<typeof userEvent.setup>, tab = 'Business details') {
+  const view = renderRoute('/supplier/profile')
   await user.click(await screen.findByRole('button', { name: 'Edit profile info' }))
+  await user.click(await screen.findByRole('tab', { name: tab }))
+  return view
 }
 
 describe('supplier business profile', () => {
@@ -165,6 +167,25 @@ describe('supplier business profile', () => {
     confirm.mockRestore()
   })
 
+  it('shows one section at a time, keeps text typed in another tab and marks that tab', async () => {
+    const user = userEvent.setup()
+    await openEditor(user)
+    await user.type(await screen.findByLabelText('Tagline (optional)'), 'Weddings')
+    await user.click(screen.getByRole('tab', { name: 'Categories' }))
+    expect(screen.getByRole('heading', { name: 'Categories' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Business details' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /Business details.*not saved yet/ }))
+    expect(screen.getByLabelText('Tagline (optional)')).toHaveValue('Weddings')
+    await user.clear(screen.getByLabelText('Tagline (optional)'))
+    expect(screen.getByRole('tab', { name: 'Business details' })).toBeInTheDocument()
+  })
+
+  it('opens a link to a section at its tab', async () => {
+    renderRoute('/supplier/test-supplier?edit=service-areas')
+    expect(await screen.findByRole('tab', { name: 'Service areas' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('heading', { name: 'Service areas' })).toHaveFocus()
+  })
+
   it('asks once before a reload, or another page, would lose text in two sections', async () => {
     const user = userEvent.setup()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
@@ -183,7 +204,7 @@ describe('supplier business profile', () => {
   it('saves contact details, sending empty fields as null', async () => {
     const user = userEvent.setup()
     supplier.updateBusiness.mockResolvedValue(createBusiness({ public_phone: '+639171234567' }))
-    await openEditor(user)
+    await openEditor(user, 'Contact and links')
 
     await user.selectOptions(await screen.findByLabelText('Where your business is based'), 'kabankalan-city')
     await user.type(screen.getByLabelText('Public phone (optional)'), '0917 123 4567')
@@ -199,7 +220,7 @@ describe('supplier business profile', () => {
 
   it('completes a link typed without https and rejects one that is not a link', async () => {
     const user = userEvent.setup()
-    await openEditor(user)
+    await openEditor(user, 'Contact and links')
 
     await user.type(await screen.findByLabelText('Facebook link (required to publish)'), 'my page')
     await user.click(screen.getByRole('button', { name: 'Save location and contact' }))
@@ -216,7 +237,7 @@ describe('supplier business profile', () => {
 
   it('tests the Messenger link before saving, also for a Page without a username, and refuses a group link', async () => {
     const user = userEvent.setup()
-    await openEditor(user)
+    await openEditor(user, 'Contact and links')
     const field = await screen.findByLabelText('Facebook link (required to publish)')
     expect(screen.queryByRole('link', { name: 'Test your Messenger link' })).not.toBeInTheDocument()
 
@@ -234,7 +255,7 @@ describe('supplier business profile', () => {
   it('saves categories with the chosen main category first', async () => {
     const user = userEvent.setup()
     supplier.replaceSelection.mockResolvedValue(createBusiness())
-    await openEditor(user)
+    await openEditor(user, 'Categories')
 
     const section = (await screen.findByRole('heading', { name: 'Categories' })).closest('section')!
     await user.click(within(section).getByLabelText('Photography'))
@@ -252,7 +273,7 @@ describe('supplier business profile', () => {
     supplier.getBusiness.mockResolvedValue(
       createBusiness({ categories: [{ slug: 'photography', name: 'Photography', is_primary: true, is_active: true, presentation: 'gallery' }] }),
     )
-    await openEditor(user)
+    await openEditor(user, 'Categories')
 
     const section = (await screen.findByRole('heading', { name: 'Categories' })).closest('section')!
     await user.click(within(section).getByLabelText('Photography'))
@@ -264,7 +285,7 @@ describe('supplier business profile', () => {
 
   it('stops at the plan limit for service areas and explains why', async () => {
     const user = userEvent.setup()
-    await openEditor(user)
+    await openEditor(user, 'Service areas')
 
     const section = (await screen.findByRole('heading', { name: 'Service areas' })).closest('section')!
     expect(await within(section).findByText('0 of 2 chosen · Free plan limit')).toBeInTheDocument()
@@ -279,7 +300,7 @@ describe('supplier business profile', () => {
     const user = userEvent.setup()
     const area = (slug: string, name: string, hidden_by_plan: boolean) => ({ slug, name, type: 'city', province: null, is_active: true, hidden_by_plan })
     supplier.getBusiness.mockResolvedValue(createBusiness({ service_areas: [area('kabankalan-city', 'City of Kabankalan', false), area('himamaylan-city', 'City of Himamaylan', true)] }))
-    await openEditor(user)
+    await openEditor(user, 'Service areas')
     expect(screen.getByText('Hidden by your plan: City of Himamaylan')).toBeInTheDocument()
     const section = (await screen.findByRole('heading', { name: 'Service areas' })).closest('section')!
     expect(within(section).getByText(/Untick the places you do not need/)).toBeInTheDocument()
@@ -290,7 +311,7 @@ describe('supplier business profile', () => {
     const user = userEvent.setup()
     const closed = { slug: 'closed-town', name: 'Closed Town' } as never
     supplier.getBusiness.mockResolvedValue(createBusiness({ service_areas: [closed] }))
-    await openEditor(user)
+    await openEditor(user, 'Service areas')
     const section = (await screen.findByRole('heading', { name: 'Service areas' })).closest('section')!
     await user.click(await within(section).findByLabelText(/City of Kabankalan/))
     await user.click(within(section).getByRole('button', { name: 'Save service areas' }))
@@ -308,7 +329,7 @@ describe('supplier business profile', () => {
         details: { service_areas: ['Your current plan allows up to 3 service areas.'] },
       }),
     )
-    await openEditor(user)
+    await openEditor(user, 'Service areas')
 
     const section = (await screen.findByRole('heading', { name: 'Service areas' })).closest('section')!
     await user.click(within(section).getByLabelText(/City of Kabankalan/))
@@ -319,7 +340,7 @@ describe('supplier business profile', () => {
 
   it('explains when no places are open yet', async () => {
     taxonomy.listLocations.mockResolvedValue([])
-    await openEditor(userEvent.setup())
+    await openEditor(userEvent.setup(), 'Service areas')
 
     expect(await screen.findByText(/No places are open yet. foreventsPh starts in City of Kabankalan; places/)).toBeInTheDocument()
   })
@@ -363,6 +384,7 @@ describe('supplier business profile', () => {
     supplier.deleteBusiness.mockResolvedValue()
     renderRoute('/supplier/test-supplier')
     await user.click(await screen.findByRole('button', { name: 'Edit profile info' }))
+    await user.click(await screen.findByRole('tab', { name: 'Manage business' }))
     const section = await screen.findByRole('region', { name: 'Delete business' })
     const button = within(section).getByRole('button', { name: 'Delete business' })
     expect(button).toBeDisabled()
@@ -533,6 +555,7 @@ describe('supplier business profile', () => {
     supplier.deleteBusiness.mockRejectedValue(new ApiError({ message: 'Invalid', status: 422, code: 'VALIDATION_FAILED', details: { confirm_name: ['The name does not match. Type it exactly as shown.'] } }))
     const view = renderRoute('/supplier/test-supplier')
     await user.click(await screen.findByRole('button', { name: 'Edit profile info' }))
+    await user.click(await screen.findByRole('tab', { name: 'Manage business' }))
     await user.type(await screen.findByLabelText('Type Test Supplier to confirm'), 'Test Supplier')
     await user.click(screen.getByRole('button', { name: 'Delete business' }))
     expect(await screen.findByText('The name does not match. Type it exactly as shown.')).toBeInTheDocument()
@@ -555,7 +578,8 @@ describe('supplier business profile', () => {
     supplier.getBusiness.mockResolvedValue(createBusiness({ role: 'staff' }))
     renderRoute('/supplier/test-supplier')
     await user.click(await screen.findByRole('button', { name: 'Edit profile info' }))
-    await screen.findByRole('heading', { name: 'Categories' })
+    await user.click(await screen.findByRole('tab', { name: 'Manage business' }))
+    await screen.findByRole('heading', { name: 'Add another business' })
     expect(screen.queryByRole('region', { name: 'Delete business' })).not.toBeInTheDocument()
   })
 })
