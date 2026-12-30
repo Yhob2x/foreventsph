@@ -269,7 +269,7 @@ function AlbumForm({ businessId, form, onChange, onClean, coverChoices, onSubmit
             <option value="">Not specified</option>
             {(services.data ?? []).map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
           </select>
-          {form.service && <p className="text-xs text-muted-foreground">Photos in this album count as catalog item photos, not portfolio photos.</p>}
+          {form.service && <p className="text-xs text-muted-foreground">Your plan counts photos in albums linked to a service apart from your portfolio photos.</p>}
         </div>
         <div className="grid gap-1.5 sm:col-span-2">
           <Label htmlFor="album-layout">Layout</Label>

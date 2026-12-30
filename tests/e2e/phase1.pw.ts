@@ -793,7 +793,7 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
   await page.getByRole('button', { name: 'Submit for review' }).click()
   await expect(golive).toHaveCount(0)
   await page.goto(`${base}/verification`)
-  await expect(page.getByText('An admin is checking your profile. You can keep editing it.')).toBeVisible()
+  await expect(page.getByText('An admin is checking your profile, usually within one working day. You can keep editing it.')).toBeVisible()
 
   await signIn(page, 'admin')
   await page.goto('/admin/publication-review')

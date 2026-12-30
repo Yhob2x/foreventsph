@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { formatDate } from '@/lib/admin/format'
+import { HelpLink } from '@/components/help/help-link'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Loading, SkeletonCards, SkeletonText, Updating } from '@/components/skeletons'
 import { chipClass as chip } from '@/components/ui/chip'
@@ -146,6 +147,7 @@ function LeadInbox() {
       <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">Event requests foreventsPh matched to {active.name}, and jobs you applied to. {PRIVACY}</p>
+          <HelpLink to="lead-or-job">What are leads and open jobs?</HelpLink>
           {/* BR-160 */}
           {active.role === 'owner' && businesses.filter((business) => business.role === 'owner').length > 1 && (
             <p className="mt-1 text-sm text-muted-foreground">You own more than one business. When they offer the same service, only one of them gets each event request.</p>

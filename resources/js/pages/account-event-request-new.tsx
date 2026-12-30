@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CaretLeftIcon } from 'dafyn'
 import { useRef, useState, type FormEvent } from 'react'
+import { HelpLink } from '@/components/help/help-link'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { CustomerAccessNote } from '@/components/customer-access-note'
@@ -103,7 +104,7 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
       <h2 className="mt-6 font-semibold">What happens next</h2>
       <ol className="mt-2 grid list-decimal gap-1.5 pl-5 text-sm">
         <li>Suppliers that fit answer with a price and what is included.</li>
-        <li>{plan ? 'Their proposals show in your plan' : 'Their proposals show in Event requests'} and on the bell at the top. We do not send emails yet, so come back here to read them.</li>
+        <li>{plan ? 'Their proposals show in your plan' : 'Their proposals show in Event requests'} and on the bell at the top. We also email you when a new one arrives.</li>
         <li>Compare them and ask questions. A supplier gets your contact details only when you accept or share them.</li>
       </ol>
       <div className="mt-6 flex flex-wrap gap-3">
@@ -142,6 +143,7 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
   return wrap(<>
     <h1 className="text-3xl font-semibold tracking-tight">Ask for offers</h1>
     <p className="mt-2 text-muted-foreground">Tell us about your event and the services you need. We share the event details, not your name, phone or email, with a few matching suppliers per service.</p>
+    <HelpLink to="message-or-offers">Send a message or ask for offers?</HelpLink>
     {plan && <p className="mt-2 text-sm">Filled in from your plan “{plan.title}”. Suppliers do not see the plan itself.</p>}
     {planFailed && <p role="alert" className="mt-2 text-sm">Your plan could not be loaded, so this request will not be linked to it.</p>}
     {failed.length > 0 ? (

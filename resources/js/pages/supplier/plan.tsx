@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckIcon } from 'dafyn'
 import { useRef, useState, type FormEvent, type Ref, type RefObject } from 'react'
+import { HelpLink } from '@/components/help/help-link'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { ConfirmButton } from '@/components/supplier/confirm-button'
@@ -212,6 +213,7 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
         <h3 id="plans-heading" className="text-lg font-medium">Plans</h3>
         {!billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">{NOT_OPEN}</p>}
         {billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">foreventsPh confirms each payment by hand after checking your receipt.</p>}
+        <HelpLink to="pay-plan">How do I pay, and when does it start?</HelpLink>
         {owner && suspended && billing.payment_instructions && <p className="mt-1 text-sm font-medium">You cannot pay for a plan while your business is suspended. Do not send money now.</p>}
         {owner && pending && billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">Withdraw the payment that is waiting to choose another plan.</p>}
         <ul className="mt-4 grid gap-4 sm:grid-cols-2">

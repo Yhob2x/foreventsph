@@ -107,13 +107,13 @@ class CatalogPhotoCapApiTest extends TestCase
         $this->patchJson($this->url('/portfolio/'.$loose[0]->ulid), ['album' => $catalog->ulid])->assertOk();
         $this->assertSame([11, 10], $this->usage());
         $this->patchJson($this->url('/portfolio/'.$loose[1]->ulid), ['album' => $catalog->ulid])
-            ->assertUnprocessable()->assertJsonPath('error.details.album.0', 'Your plan allows 10 catalog item photos.');
+            ->assertUnprocessable()->assertJsonPath('error.details.album.0', 'Your plan allows 10 photos in albums linked to a service.');
         $this->assertNull($loose[1]->fresh()->portfolio_album_id);
 
         // Showing a hidden catalog photo is checked against the catalog cap too.
         $hidden = $this->item($catalog, 'hidden');
         $this->patchJson($this->url('/portfolio/'.$hidden->ulid), ['visibility' => 'visible'])
-            ->assertUnprocessable()->assertJsonPath('error.details.visibility.0', 'Your plan allows 10 catalog item photos.');
+            ->assertUnprocessable()->assertJsonPath('error.details.visibility.0', 'Your plan allows 10 photos in albums linked to a service.');
     }
 
     public function test_a_before_after_pair_counts_as_one_photo(): void

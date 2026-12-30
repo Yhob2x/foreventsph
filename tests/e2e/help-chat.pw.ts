@@ -33,3 +33,16 @@ test('E2E-28 a visitor asks for help and gets the answer of an administrator', a
   await page.keyboard.press('Escape')
   await expect(page.getByRole('contentinfo').getByRole('button', { name: 'Help', exact: true })).toBeVisible()
 })
+
+// E2E-34 (WP-9.34): a link from a page opens its answer in Help, and the search finds others.
+test('E2E-34 a help link opens its answer, and the search works', async ({ page }) => {
+  await stubExternal(page)
+  await page.goto('/sign-in')
+  const [help] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name: /I have no Google account/ }).click()])
+  await expect(help.getByText(/you need a Google account/)).toBeInViewport()
+  await help.getByLabel('Search the answers').fill('refund')
+  await help.getByText('Can I get a refund?').click()
+  await expect(help.getByRole('link', { name: 'Read the Terms' })).toBeVisible()
+  await expect(help.getByText('What is an album?')).toBeHidden()
+  expect(await help.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+})

@@ -115,7 +115,7 @@ describe('Offer presentations (WP-2.13)', () => {
     expect(chairs).toHaveTextContent('Size or dimensions:40 x 40 cm')
     expect(chairs.querySelector('img')).toHaveAttribute('src', 'https://example.test/chairs.webp')
     expect(tents.querySelector('img')).toBeNull()
-    expect(screen.queryByText('No public packages listed.')).not.toBeInTheDocument()
+    expect(screen.queryByText(/has not listed packages or prices yet/)).not.toBeInTheDocument()
   })
 
   it('menu: packages first, inclusions as the menu list, per head only when stated', async () => {

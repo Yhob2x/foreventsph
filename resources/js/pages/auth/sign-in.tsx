@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, router } from '@inertiajs/react'
 import { useSearchParams } from '@/hooks/use-search-params'
+import { HelpLink } from '@/components/help/help-link'
 import { AuthPage } from '@/components/auth/auth-page'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SignInAlert } from '@/components/moderation/sign-in-alert'
@@ -91,6 +92,7 @@ export function SignInPage() {
               Sign in as a supplier
             </Link>
           </p>
+          <HelpLink to="no-google" className="justify-self-start">I have no Google account</HelpLink>
         </div>
       </AuthPage>
     )

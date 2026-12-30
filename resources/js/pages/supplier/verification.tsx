@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheckIcon } from 'dafyn'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { HelpLink } from '@/components/help/help-link'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { fieldClass } from '@/components/supplier/field-class'
@@ -31,7 +32,7 @@ const acceptedFile = (file: File) => file.size <= MAX_FILE_BYTES
   && (/^(application\/pdf|image\/(jpeg|png|webp))$/.test(file.type) || /\.(pdf|jpe?g|png|webp)$/i.test(file.name))
 /** Why there is nothing to submit in this status. */
 const PUBLICATION_NOTE: Record<string, string> = {
-  pending_review: 'An admin is checking your profile. You can keep editing it.',
+  pending_review: 'An admin is checking your profile, usually within one working day. You can keep editing it.',
   unpublished: 'Your profile is offline. The note at the top of this page says why and how it comes back.',
   suspended: 'Your business is suspended, so it cannot be submitted.',
 }
@@ -144,7 +145,7 @@ export function SupplierVerificationPage() {
             {STATUS_LABEL[status] ?? status.replaceAll('_', ' ')}
           </span>
         </p>
-        {status === 'pending' && <p className="mt-2 text-sm text-muted-foreground">An admin is checking your business. The Verified badge shows after approval. You can send more if the admin asks for it.</p>}
+        {status === 'pending' && <p className="mt-2 text-sm text-muted-foreground">An admin is checking your business, usually within three working days. The Verified badge shows after approval. You can send more if the admin asks for it.</p>}
         {status === 'verified' && <p className="mt-2 text-sm text-muted-foreground">Your business is verified. If you change its name or Facebook link, the badge is hidden until an admin checks it again.</p>}
         {latest?.decision_reason && <p className="mt-2 text-sm text-muted-foreground">Admin feedback: {latest.decision_reason}</p>}
         {latest?.submitted_at && <p className="mt-1 text-xs text-muted-foreground">Submitted {manilaDate(latest.submitted_at)}</p>}
@@ -164,6 +165,7 @@ export function SupplierVerificationPage() {
         <div className="mb-5 rounded-md border border-border bg-muted/40 p-3 text-sm">
           <strong>Government ID is not required.</strong> Do not send PhilSys, passport, driver's license or other personal identity documents.
         </div>
+        <HelpLink to="which-proof" className="-mt-3 mb-2">What proof can I send?</HelpLink>
           <form className="grid gap-4" onSubmit={onSubmit}>
             <div className="grid gap-1.5">
               <Label htmlFor="verification-note">Message to the reviewer (optional)</Label>

@@ -3,7 +3,7 @@ import { BadgeCheckIcon, ChevronDownIcon, LockIcon, MapPinIcon, MegaphoneIcon, W
 import type { ComponentType, SVGProps } from 'react'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
-import { COMMON_QUESTIONS } from '@/lib/common-questions'
+import { COMMON_QUESTIONS } from '@/lib/help-topics'
 
 // Copy states only what the app does and the owner's confirmed rules (business rule numbers beside each); owner to review before launch (WP-1.11).
 const CUSTOMER_STEPS = [

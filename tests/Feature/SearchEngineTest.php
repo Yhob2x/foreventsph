@@ -81,7 +81,7 @@ class SearchEngineTest extends TestCase
 
         $paths = $this->paths();
 
-        foreach (['/', "/suppliers/{$shown->slug}", '/categories/photography', '/locations/kabankalan-city', "/event-plans/{$listed->slug}", '/best-of/2026-10'] as $path) {
+        foreach (['/', '/help', "/suppliers/{$shown->slug}", '/categories/photography', '/locations/kabankalan-city', "/event-plans/{$listed->slug}", '/best-of/2026-10'] as $path) {
             $this->assertContains($path, $paths);
         }
         foreach (["/suppliers/{$hidden->slug}", '/categories/catering', '/locations/quiet-town', "/event-plans/{$unlisted->slug}", '/best-of/2026-11'] as $path) {

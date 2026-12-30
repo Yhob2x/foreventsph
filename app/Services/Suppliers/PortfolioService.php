@@ -327,7 +327,7 @@ final class PortfolioService
         $after = $this->photoUsage($locked);
         foreach ($this->capLimits($locked) as $cap => $limit) {
             if ($limit !== null && $after[$cap] > $before[$cap] && $after[$cap] > $limit) {
-                $message = $cap === 'catalog' ? 'Your plan allows {limit} catalog item photos.' : $portfolioMessage;
+                $message = $cap === 'catalog' ? 'Your plan allows {limit} photos in albums linked to a service.' : $portfolioMessage;
                 throw ValidationException::withMessages([$field => str_replace('{limit}', (string) $limit, $message)]);
             }
         }

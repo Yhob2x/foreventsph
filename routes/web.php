@@ -54,6 +54,7 @@ Route::get('/event-plans/{slug}', [PageController::class, 'eventPlan'])->name('e
 Route::get('/event-plans/invite/{token}', fn (Request $request, string $token) => inertia('event-plan-invite', ['token' => $token])->toResponse($request)->withHeaders(['X-Robots-Tag' => 'noindex']))
     ->where('token', '[A-Za-z0-9]{48}')->name('event-plans.invite');
 Route::inertia('/contact', 'contact')->name('contact');
+Route::inertia('/help', 'help')->name('help');
 Route::inertia('/terms', 'terms')->name('terms');
 Route::inertia('/privacy', 'privacy')->name('privacy');
 // "Best of the month" (owner request 2026-12-24): published months only; the page carries its own Open Graph tags.

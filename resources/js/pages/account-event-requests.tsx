@@ -42,7 +42,7 @@ export function AccountEventRequestsPage({ contactConsent }: { contactConsent?: 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Event requests</h1>
-          <p className="mt-2 text-muted-foreground">We share your event details with a few matching suppliers per service. They see your name, phone or email only if you accept a proposal or share your contact. We do not send emails yet, so come back here to see new offers.</p>
+          <p className="mt-2 text-muted-foreground">We share your event details with a few matching suppliers per service. They see your name, phone or email only if you accept a proposal or share your contact. We email you when a new offer arrives.</p>
         </div>
         {isCustomer && <Button asChild className="h-11 px-6"><Link href="/account/event-requests/new">Ask for offers</Link></Button>}
       </div>

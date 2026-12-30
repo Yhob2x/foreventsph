@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-31 - Help page and clearer waiting texts (WP-9.34)
+
+Steps 1 and 2 of the self-service audit (`docs/self-service-audit/`). No migration; run `npm run build`.
+
+- **A help page at `/help`** with a search and answers in 11 groups. Each answer has its own address (`/help#refund`). The Help window and the Contact page link to it. The answers are in `resources/js/lib/help-topics.ts`: change the answer in the same work package as the feature.
+- **Small links to the right answer** on ten pages: after sending an inquiry, Ask for offers, Go live, verification, services, photos, leads, plan and both sign-in pages. They open a new tab, so nothing typed is lost.
+- **Waiting times:** a profile check usually takes one working day, a verification three. The owner must keep these times, or change the texts.
+- Three pages said that no emails are sent. They now say that new offers are emailed, and that answers to an inquiry are not.
+- **Inquiry form:** a wrong mobile number or another refused field is explained at that field. The form says that the list holds the places the supplier serves. After sending, it says where the answer can arrive and what to do without one.
+- A link to a supplier without packages offers to send a message.
+- "Catalog item photos" is now "photos in albums linked to a service", and "Matched leads" is "Customer requests matched to you (leads)".
+
 ## 2026-12-31 - Draft terms for plans and refunds (WP-9.33)
 
 - **Owner request:** the draft Terms have a section 8 on price, payment, trial, renewal, cancelling and refunds for plans and featured weeks. It follows what the app does. **The refund rule for a plan is a proposal** that the owner and a lawyer must approve (OD-11): money back when it was paid twice or too much, when the plan could not start, or when foreventsPh stops the plan; otherwise a period that has started is not refunded.

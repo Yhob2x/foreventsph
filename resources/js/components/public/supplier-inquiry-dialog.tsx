@@ -5,12 +5,13 @@ import type { FormEvent } from 'react'
 import type { Plan } from '@/lib/event-plans'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import { isUnavailable, submitPublicInquiry } from '@/lib/public/discovery'
-import { withFieldMessage } from '@/lib/auth/form-errors'
+import { toApiError } from '@/lib/api'
 import { packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
 import { buildInquiryMessage } from '@/lib/public/inquiry-message'
 import { myInquiriesKey } from '@/lib/public/my-inquiries'
 import { recordContactClick } from '@/lib/public/supplier-activity'
 import { listEventTypes, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+import { HelpLink } from '@/components/help/help-link'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useMe } from '@/hooks/use-me'
@@ -28,6 +29,8 @@ type Props = {
 
 const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 const labelClass = 'block text-sm font-medium'
+/** Fields that show the server's own answer under them. */
+const CHECKED = ['contact_name', 'contact_mobile', 'contact_email', 'event_date', 'guest_count', 'budget', 'message']
 
 /** Messenger drops very long links. */
 const LINK_TEXT_LIMIT = 1500
@@ -96,11 +99,17 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
   const [budgetChoice, setBudgetChoice] = useState(() => (draft.interest === offerKey && choices.some((item) => item.value === draft.budget_choice) ? draft.budget_choice : defaultChoice(offerKey)))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  /** For an input: which text says what is wrong with it. */
+  const describe = (name: string, also?: string) => ({ 'aria-invalid': !!fieldErrors[name] || undefined, 'aria-describedby': [fieldErrors[name] && `inquiry-${name}-error`, also].filter(Boolean).join(' ') || undefined })
+  const problem = (name: string) => fieldErrors[name] && <p id={`inquiry-${name}-error`} role="alert" className="mt-1 text-sm text-destructive">{fieldErrors[name]}</p>
   // A guest cannot be answered in Messages, so the supplier needs a number or an email (the server checks it too).
   const [noContact, setNoContact] = useState(false)
   const mobile = useRef<HTMLInputElement>(null)
   const [copied, setCopied] = useState(false)
   const [opened, setOpened] = useState(false)
+  /** Where a guest can be answered outside Messenger. */
+  const [replyTo, setReplyTo] = useState('')
   const [messageToCopy, setMessageToCopy] = useState('')
   const [messengerUrl, setMessengerUrl] = useState('')
   const [spamBlocked, setSpamBlocked] = useState(false)
@@ -126,10 +135,12 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    const form = new FormData(event.currentTarget)
+    const element = event.currentTarget
+    const form = new FormData(element)
     const value = (key: string) => String(form.get(key) ?? '').trim()
     const budget = /^\d/.test(value('budget_choice')) ? value('budget_choice') : value('budget')
     setError('')
+    setFieldErrors({})
     if (!me && !value('contact_mobile') && !value('contact_email')) {
       setNoContact(true)
       mobile.current?.focus()
@@ -182,6 +193,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
       })
       const formatted = build(value('message'))
       const messengerLink = messengerLinkWithText(result.messenger_url, build, value('message'))
+      setReplyTo([value('contact_mobile'), value('contact_email')].filter(Boolean).join(' or '))
       setMessageToCopy(formatted)
       setMessengerUrl(messengerLink)
 
@@ -199,7 +211,20 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
       }
     } catch (cause) {
       popup?.close()
-      setError(withFieldMessage(cause).message)
+      const failure = toApiError(cause)
+      const found: Record<string, string> = {}
+      const other: string[] = []
+      if (failure.status === 422 && failure.details && typeof failure.details === 'object') {
+        for (const [name, messages] of Object.entries(failure.details)) {
+          if (!Array.isArray(messages) || typeof messages[0] !== 'string') continue
+          if (CHECKED.includes(name) && element.elements.namedItem(name)) found[name] = messages[0]
+          else other.push(messages[0])
+        }
+      }
+      setFieldErrors(found)
+      const first = CHECKED.find((name) => found[name])
+      setError(other[0] ?? (first ? '' : failure.message))
+      if (first) (element.elements.namedItem(first) as HTMLElement).focus()
     } finally {
       setBusy(false)
     }
@@ -262,6 +287,11 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
           </div>
         ) : saved ? (
           <div className="mt-4 space-y-4">
+            <div className="text-sm">
+              <h3 className="font-semibold">What happens next</h3>
+              <p className="mt-1 text-muted-foreground">{supplier.name} can answer you in Messenger{me ? ', or here under your inquiries' : ` or at ${replyTo}`}. No answer after two days? Message another supplier.</p>
+              <HelpLink to="no-reply">The supplier does not answer</HelpLink>
+            </div>
             <label className={labelClass}>Prepared message <textarea readOnly value={messageToCopy} className={fieldClass + ' min-h-40'} onFocus={(event) => event.currentTarget.select()} /></label>
             <div className="flex flex-wrap gap-2">
               {me && <Button asChild variant="outline" className="h-11"><Link href="/account/inquiries">See your inquiries</Link></Button>}
@@ -277,20 +307,31 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
               delete typed.consent // agreed again each time
               drafts.set(draftKey, typed)
               if (typed.contact_mobile?.trim() || typed.contact_email?.trim()) setNoContact(false)
+              const { name } = event.target as unknown as HTMLInputElement
+              if (fieldErrors[name]) setFieldErrors((old) => ({ ...old, [name]: '' }))
             }}
             className="mt-6 grid gap-4">
             <p className="text-sm text-muted-foreground">{me ? 'Only your name is required.' : `Add your name, and a mobile number or email so ${supplier.name} can reply.`} The more you share, the better the reply.{interest && ' We filled in what we know about this offer. Change anything you like.'}</p>
             {!account && supplier.packages.some((item) => item.full_event && interest === `package:${item.name}`) && <p className="rounded-lg bg-brand-subtle p-3 text-sm">Sign in before you send this if you want to run the event with this organizer in a shared plan here.</p>}
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className={labelClass}>Your name *
-                <input name="contact_name" required minLength={2} maxLength={150} autoComplete="name" defaultValue={draft.contact_name ?? me?.name ?? ''} className={fieldClass} />
-              </label>
-              <label className={`${labelClass} sm:col-start-1`}>{me ? 'Mobile number (optional)' : 'Mobile number'}
-                <input ref={mobile} name="contact_mobile" type="tel" maxLength={20} aria-invalid={noContact || undefined} aria-describedby={noContact ? 'inquiry-no-contact' : undefined} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
-              </label>
-              <label className={labelClass}>{me ? 'Email (optional)' : 'Email'}
-                <input name="contact_email" type="email" maxLength={255} aria-invalid={noContact || undefined} aria-describedby={noContact ? 'inquiry-no-contact' : undefined} autoComplete="email" defaultValue={draft.contact_email ?? me?.email ?? ''} className={fieldClass} />
-              </label>
+              <div>
+                <label className={labelClass}>Your name *
+                  <input name="contact_name" {...describe('contact_name')} required minLength={2} maxLength={150} autoComplete="name" defaultValue={draft.contact_name ?? me?.name ?? ''} className={fieldClass} />
+                </label>
+                {problem('contact_name')}
+              </div>
+              <div className="sm:col-start-1">
+                <label className={labelClass}>{me ? 'Mobile number (optional)' : 'Mobile number'}
+                  <input ref={mobile} name="contact_mobile" type="tel" maxLength={20} {...describe('contact_mobile', noContact ? 'inquiry-no-contact' : undefined)} {...(noContact && { 'aria-invalid': true })} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
+                </label>
+                {problem('contact_mobile')}
+              </div>
+              <div>
+                <label className={labelClass}>{me ? 'Email (optional)' : 'Email'}
+                  <input name="contact_email" type="email" maxLength={255} {...describe('contact_email', noContact ? 'inquiry-no-contact' : undefined)} {...(noContact && { 'aria-invalid': true })} autoComplete="email" defaultValue={draft.contact_email ?? me?.email ?? ''} className={fieldClass} />
+                </label>
+                {problem('contact_email')}
+              </div>
               {noContact && <p id="inquiry-no-contact" role="alert" className="text-sm text-destructive sm:col-span-2">Add your mobile number or email, so {supplier.name} can reply.</p>}
               <h3 className="mt-2 font-semibold sm:col-span-2">About your event (optional)</h3>
               {offers.length > 0 && (
@@ -307,19 +348,28 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
                   {eventTypes.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
                 </select>
               </label>
-              <label className={labelClass}>Event date
-                <input name="event_date" type="date" value={date} onChange={(event) => setDate(event.target.value)} min={today} className={fieldClass} />
-                <span aria-live="polite" className="text-sm font-normal text-warning empty:hidden">{taken.data ? `${supplier.name} marked this date as not available. You can still ask, or choose another date.` : ''}</span>
-              </label>
-              <label className={labelClass}>Event location
-                <select name="location" defaultValue={draft.location || (plan?.location?.slug ?? onlyPlace)} className={fieldClass}>
-                  <option value="">Select location</option>
-                  {places.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
-                </select>
-              </label>
-              <label className={labelClass}>Estimated guests
-                <input name="guest_count" type="number" defaultValue={draft.guest_count ?? plan?.guest_count ?? ''} min="1" max="65535" className={fieldClass} />
-              </label>
+              <div>
+                <label className={labelClass}>Event date
+                  <input name="event_date" type="date" {...describe('event_date')} value={date} onChange={(event) => setDate(event.target.value)} min={today} className={fieldClass} />
+                  <span aria-live="polite" className="text-sm font-normal text-warning empty:hidden">{taken.data ? `${supplier.name} marked this date as not available. You can still ask, or choose another date.` : ''}</span>
+                </label>
+                {problem('event_date')}
+              </div>
+              <div>
+                <label className={labelClass}>Event location
+                  <select name="location" aria-describedby="inquiry-places" defaultValue={draft.location || (plan?.location?.slug ?? onlyPlace)} className={fieldClass}>
+                    <option value="">Select location</option>
+                    {places.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+                  </select>
+                </label>
+                <p id="inquiry-places" className="mt-1 text-xs text-muted-foreground">Places {supplier.name} serves. Another place? Write it in your message.</p>
+              </div>
+              <div>
+                <label className={labelClass}>Estimated guests
+                  <input name="guest_count" type="number" {...describe('guest_count')} defaultValue={draft.guest_count ?? plan?.guest_count ?? ''} min="1" max="65535" className={fieldClass} />
+                </label>
+                {problem('guest_count')}
+              </div>
               {choices.length > 0 ? <>
                 <label className={labelClass}>Your budget (optional)
                   <select name="budget_choice" value={budgetChoice} onChange={(event) => setBudgetChoice(event.target.value)} aria-describedby="inquiry-listed-price" className={fieldClass}>
@@ -329,20 +379,29 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
                   <span id="inquiry-listed-price" className="mt-1 block text-xs font-normal text-muted-foreground">Listed price: {offer?.price}</span>
                 </label>
                 {(budgetChoice === 'lower' || budgetChoice === 'higher') && offer?.from && (
-                  <label className={labelClass}>Your amount (PHP)
-                    <input name="budget" type="number" required defaultValue={draft.budget ?? ''} min={budgetChoice === 'higher' ? offer.from : 1} max={budgetChoice === 'lower' ? offer.from : undefined} step="0.01" className={fieldClass} />
-                    {budgetChoice === 'lower' && <span className="mt-1 block text-xs font-normal text-muted-foreground">{supplier.name} may suggest something smaller, or say no.</span>}
-                  </label>
+                  <div>
+                    <label className={labelClass}>Your amount (PHP)
+                      <input name="budget" type="number" {...describe('budget')} required defaultValue={draft.budget ?? ''} min={budgetChoice === 'higher' ? offer.from : 1} max={budgetChoice === 'lower' ? offer.from : undefined} step="0.01" className={fieldClass} />
+                      {budgetChoice === 'lower' && <span className="mt-1 block text-xs font-normal text-muted-foreground">{supplier.name} may suggest something smaller, or say no.</span>}
+                    </label>
+                    {problem('budget')}
+                  </div>
                 )}
               </> : (
-                <label className={labelClass}>Estimated budget (PHP)
-                  <input name="budget" type="number" defaultValue={draft.budget ?? ''} min="0" step="0.01" className={fieldClass} />
-                </label>
+                <div>
+                  <label className={labelClass}>Estimated budget (PHP)
+                    <input name="budget" type="number" {...describe('budget')} defaultValue={draft.budget ?? ''} min="0" step="0.01" className={fieldClass} />
+                  </label>
+                  {problem('budget')}
+                </div>
               )}
             </div>
-            <label className={labelClass}>Message (optional)
-              <textarea name="message" defaultValue={draft.message || starter} maxLength={5000} rows={4} className={fieldClass} placeholder="Anything else the supplier should know…" />
-            </label>
+            <div>
+              <label className={labelClass}>Message (optional)
+                <textarea name="message" {...describe('message')} defaultValue={draft.message || starter} maxLength={5000} rows={4} className={fieldClass} placeholder="Anything else the supplier should know…" />
+              </label>
+              {problem('message')}
+            </div>
             {supplier.inquiry_consent ? (
               <label className="flex items-start gap-3 text-sm text-muted-foreground">
                 <input name="consent" type="checkbox" required className="mt-0.5 size-5 shrink-0 accent-primary" />

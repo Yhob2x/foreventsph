@@ -43,7 +43,7 @@ class SearchEngineController extends Controller
         $plans = $slugs('/event-plans/', EventPlanTemplate::query()->listed());
         $guides = $slugs('/guides/', EventGuide::query()->published());
 
-        $paths = collect(['/', '/about', '/contact', '/event-planner', '/terms', '/privacy'])
+        $paths = collect(['/', '/about', '/contact', '/help', '/event-planner', '/terms', '/privacy'])
             ->concat($plans->isEmpty() ? [] : $plans->prepend('/event-plans'))
             ->concat(SupplierPackage::query()->listedFullEvent()->exists() ? ['/full-packages'] : [])
             ->concat($rankings->hub()['lists'] === [] ? [] : ['/rankings'])

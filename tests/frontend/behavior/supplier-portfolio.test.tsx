@@ -245,8 +245,8 @@ describe('supplier portfolio', () => {
     supplier.getEntitlements.mockResolvedValue({ ...entitlements, limits: { ...entitlements.limits, catalog_photos: { max: 10, used: 10 } } })
     renderRoute('/supplier/test-supplier/photos')
 
-    expect(await screen.findByText(/of 10 catalog item photos used/)).toBeInTheDocument()
-    expect(screen.getByText(/You've used all 10 catalog item photo spaces/)).toBeInTheDocument()
+    expect(await screen.findByText(/of 10 photos in albums linked to a service/)).toBeInTheDocument()
+    expect(screen.getByText(/You've used all 10 spaces in albums linked to a service/)).toBeInTheDocument()
   })
 
   it('treats a limit of 0 as a limit, not as unlimited', async () => {

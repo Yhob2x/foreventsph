@@ -202,13 +202,13 @@ export function planRows(limits: PlanOffer['limits']): PlanRow[] {
     ...featureRow('save_time', 'Saved replies', limits.saved_replies),
     { group: 'look_professional', label: 'All premium templates in Promo Studio', value: limits.premium_templates ?? false },
     ...limitRow('look_professional', 'Portfolio photos', limits.portfolio_photos),
-    ...limitRow('look_professional', 'Catalog item photos', limits.catalog_photos),
+    ...limitRow('look_professional', 'Photos in albums linked to a service', limits.catalog_photos),
     { group: 'know_what_works', label: 'Dashboard history', value: HISTORY[limits.analytics_level] ?? HISTORY.basic },
     { group: 'know_what_works', label: 'Top work and inquiries per package', value: limits.analytics_level !== 'basic' },
     { group: 'know_what_works', label: 'Download daily numbers (CSV)', value: limits.analytics_level === 'advanced' },
     // The plan only makes it possible; the place itself is its own purchase (BR-252, BR-256).
     { group: 'other', label: 'Can buy featured weeks (paid separately)', value: limits.featured_eligible },
-    ...featureRow('other', 'Matched leads', limits.leads_matching),
+    ...featureRow('other', 'Customer requests matched to you (leads)', limits.leads_matching),
   ]
 }
 

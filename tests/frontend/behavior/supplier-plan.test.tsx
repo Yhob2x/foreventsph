@@ -91,7 +91,7 @@ describe('Plan tab (WP-4.2)', () => {
     expect(cells('Top work and inquiries per package')).toEqual(['Not included', 'Included', 'Included'])
     expect(cells('Download daily numbers (CSV)')).toEqual(['Not included', 'Not included', 'Included'])
     // Free and Premium have no value for this limit in the fixture.
-    expect(cells('Catalog item photos')).toEqual(['Not set', '30', 'Not set'])
+    expect(cells('Photos in albums linked to a service')).toEqual(['Not set', '30', 'Not set'])
 
     expect(screen.queryByRole('list', { name: 'Your Pro plan includes' })).not.toBeInTheDocument()
     expect(await screen.findByText('Pro plan')).toBeInTheDocument()

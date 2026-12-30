@@ -22,6 +22,7 @@
 | [CHANGELOG.md](CHANGELOG.md) | Significant changes and decisions |
 | [adr/](adr/) | Architecture/product decision records |
 | [qa/](qa/) | QA reports and checklists (empty until Phase 1 QA) |
+| [self-service-audit/](self-service-audit/SELF_SERVICE_AUDIT.md) | Audit of 2026-12-31: can people use the site without help, with a roadmap (steps 1 and 2 are built, WP-9.34) |
 | [superpowers/](superpowers/) | Agent plans and specs (`plans/`, `specs/`) |
 | [archive/](archive/) | Superseded documents. **Historical only, do not follow** |
 

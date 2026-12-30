@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftIcon, CheckIcon } from 'dafyn'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { HelpLink } from '@/components/help/help-link'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SkeletonPanel } from '@/components/skeletons'
 import { CategoriesSection, ServiceAreasSection } from '@/components/supplier/category-area-sections'
@@ -123,7 +124,7 @@ function ReviewStep({ business, steps, back, onStep }: { business: Business; ste
   const publish = useMutation({
     mutationFn: () => submitBusinessForReview(business.id),
     onSuccess: (result) => {
-      toast(result.status === 'published' ? 'Your profile is online.' : 'Sent for review. We tell you when an admin has decided.')
+      toast(result.status === 'published' ? 'Your profile is online.' : 'Sent for review. This usually takes up to one working day. We tell you when an admin has decided.')
       void client.invalidateQueries({ queryKey: ['auth', 'me'] })
       // Also refreshes everything under the business (verification, counts).
       void client.invalidateQueries({ queryKey: businessKey(business.id) })
@@ -161,6 +162,7 @@ function ReviewStep({ business, steps, back, onStep }: { business: Business; ste
           </details>
         )}
         {publish.isError && <FormAlert error={withFieldMessage(publish.error)} />}
+        {missing.length === 0 && <HelpLink to="review-time" className="justify-self-start">How long does the check take?</HelpLink>}
         {!owner && <p className="text-muted-foreground">Only the owner can submit this business for review.</p>}
         <div className="flex items-center justify-between gap-3 border-t border-border pt-5">
           <Button type="button" variant="ghost" className="-ml-3 h-11 px-3" onClick={back}><ArrowLeftIcon aria-hidden="true" /> Previous</Button>

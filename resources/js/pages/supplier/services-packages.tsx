@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { useState, type FormEvent } from 'react'
+import { HelpLink } from '@/components/help/help-link'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
@@ -199,6 +200,7 @@ export function SupplierServicesPackagesPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             What customers can ask you about, with your prices. They message you directly, and you agree on the final price together.
           </p>
+          <HelpLink to="service-or-package">Should I add a service or a package?</HelpLink>
         </div>
       </div>
 

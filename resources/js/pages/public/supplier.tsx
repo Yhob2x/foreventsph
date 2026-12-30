@@ -158,7 +158,12 @@ function OffersDialog({ supplier, focus, only, onClose, onMessage }: { supplier:
             <ul>{packageRow(supplier.packages[single], single)}</ul>
             {supplier.packages.length + supplier.services.length > 1 && <Button variant="outline" className="h-11 w-full" onClick={() => setAll(true)}>See everything from {supplier.name}</Button>}
           </> : presentation === 'catalog' ? <>{services}{packages}</> : <>{packages}{services}</>}
-          {!packages && !services && <p className="py-6 text-center text-muted-foreground">No public packages listed.</p>}
+          {!packages && !services && (
+            <div className="grid justify-items-center gap-4 py-6 text-center">
+              <p className="text-muted-foreground">{supplier.name} has not listed packages or prices yet.{onMessage && ' Ask for a price in a message.'}</p>
+              {onMessage && <Button className="h-11" onClick={() => onMessage('', opener)}>Message {supplier.name}</Button>}
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

@@ -17,7 +17,7 @@ export const CONTACT_CONSENT = 'I agree that foreventsPh will share my name, ema
 /** URL → Inertia page, mirroring routes/web.php (without its guards and redirects). */
 const ROUTES: [RegExp, string, (match: RegExpMatchArray) => Record<string, unknown>][] = [
   [/^\/$/, 'home', () => ({})],
-  [/^\/(about|contact|terms|privacy|topics|account)$/, '', () => ({})],
+  [/^\/(about|contact|help|terms|privacy|topics|account)$/, '', () => ({})],
   [/^\/account\/saved$/, 'account-saved', () => ({})],
   [/^\/account\/inquiries$/, 'account-inquiries', () => ({})],
   [/^\/account\/support$/, 'account-support', () => ({})],

@@ -91,7 +91,7 @@ describe('Ask for offers form', () => {
     expect(await screen.findByRole('heading', { name: 'Request received' })).toBeInTheDocument()
     expect(screen.getByText("We're sharing your event details with matching suppliers. They don't see your name, phone or email.")).toBeInTheDocument()
     expect(screen.queryByText(/notified|sent to suppliers|booked/i)).toBeNull()
-    expect(screen.getByText(/We do not send emails yet/)).toBeInTheDocument()
+    expect(screen.getByText(/We also email you when a new one arrives/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View your requests' })).toHaveAttribute('href', '/account/event-requests')
   })
 

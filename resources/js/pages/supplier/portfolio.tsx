@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownIcon, ArrowUpIcon, DragIcon, PlayIcon } from 'dafyn'
 import { useState, type FormEvent } from 'react'
+import { HelpLink } from '@/components/help/help-link'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FadeImage } from '@/components/public/fade-image'
 import { AddBusiness } from '@/components/supplier/add-business'
@@ -164,6 +165,7 @@ export function SupplierPortfolioPage() {
       <header>
         <h2 className="text-2xl font-semibold tracking-tight">Manage photos</h2>
         <p className="mt-1 text-sm text-muted-foreground">Show your best work. We make web copies without hidden location data and do not keep your original files, so keep your own.</p>
+        <HelpLink to="hidden-photo">Why is a photo hidden?</HelpLink>
       </header>
 
       {/* Invitations first, so a collaboration notice lands on them (WP-2.17); nothing shows when there are none. */}
@@ -174,9 +176,9 @@ export function SupplierPortfolioPage() {
         {typeof max === 'number' && max > 0 && <div className="mb-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (used / max) * 100)}%` }} /></div>}
         {catalog && catalog.used > 0 && (
           <div className="mt-4 mb-2">
-            <p className="mb-2 text-sm"><strong>{catalog.used}</strong> of {catalog.max ?? '—'} catalog item photos used</p>
+            <p className="mb-2 text-sm"><strong>{catalog.used}</strong> of {catalog.max ?? '—'} photos in albums linked to a service</p>
             {typeof catalog.max === 'number' && catalog.max > 0 && <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (catalog.used / catalog.max) * 100)}%` }} /></div>}
-            {typeof catalog.max === 'number' && catalog.used >= catalog.max && <p className="mt-2 text-sm text-muted-foreground">You've used all {catalog.max} catalog item photo spaces. Move or remove one in an album linked to a service to add another.</p>}
+            {typeof catalog.max === 'number' && catalog.used >= catalog.max && <p className="mt-2 text-sm text-muted-foreground">You've used all {catalog.max} spaces in albums linked to a service. Move or remove a photo there to add another.</p>}
           </div>
         )}
         <p className="mb-5 text-xs text-muted-foreground">Video links count toward this limit too. Photos you hide do not count.</p>

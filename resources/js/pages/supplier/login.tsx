@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { router } from '@inertiajs/react'
 import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
+import { HelpLink } from '@/components/help/help-link'
 import { AuthPage } from '@/components/auth/auth-page'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SignInAlert } from '@/components/moderation/sign-in-alert'
@@ -111,6 +112,7 @@ export function SupplierLoginPage() {
         )}
         <SignInAlert error={formError} />
         <GoogleSignInButton onCredential={onCredential} />
+        <HelpLink to="no-google" className="justify-self-start">I have no Google account</HelpLink>
         {mutation.isPending && (
           <p role="status" className="text-sm text-muted-foreground">
             Signing in…

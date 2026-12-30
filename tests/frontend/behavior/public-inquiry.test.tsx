@@ -199,6 +199,28 @@ describe('public supplier inquiry handoff',()=>{
   await user.click(screen.getByRole('checkbox'))
   await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
   expect(await screen.findByRole('alert')).toHaveTextContent('Enter a Philippine mobile number.')
+  // At the field, not only near the button (WP-9.34).
+  const mobile=screen.getByLabelText('Mobile number')
+  expect(mobile).toHaveFocus()
+  expect(mobile).toHaveAccessibleDescription('Enter a Philippine mobile number.')
+  await user.type(mobile,'6')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  // A problem without a field of its own still shows.
+  vi.mocked(submitPublicInquiry).mockRejectedValue(new ApiError({message:'The submitted data is invalid.',status:422,code:'VALIDATION_ERROR',details:{location:['This place is closed.']}}))
+  await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
+  expect(await screen.findByRole('alert')).toHaveTextContent('This place is closed.')
+ })
+
+ it('tells a guest where the answer arrives',async()=>{
+  const user=userEvent.setup()
+  render(<SupplierInquiryDialog supplier={{...supplier,slug:'reply-supplier'}} onClose={vi.fn()}/>)
+  await user.type(screen.getByLabelText('Your name *'),'Jamie')
+  await user.type(screen.getByLabelText('Mobile number'),'09171234567')
+  await user.click(screen.getByRole('checkbox'))
+  await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
+  expect(await screen.findByText(/can answer you in Messenger or at 09171234567/)).toBeInTheDocument()
+  expect(screen.getByRole('link',{name:/The supplier does not answer/})).toHaveAttribute('href','/help#no-reply')
  })
 
  it('shortens only long notes in the Messenger link and says plainly when Messenger did not open',async()=>{
