@@ -1,8 +1,8 @@
 import { router } from '@inertiajs/react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
-/** Answers the next Back press while a layer is open; null passes it on to Inertia. */
-let onBack: (() => void) | null = null
+/** The open layers, topmost last: a Back press closes that one. Empty passes the press on to Inertia. */
+const layers: (() => void)[] = []
 
 /**
  * Must run before Inertia starts (called first in app.tsx): browsers call window popstate listeners in the order they
@@ -10,23 +10,23 @@ let onBack: (() => void) | null = null
  */
 export function installBackToClose() {
   window.addEventListener('popstate', (event) => {
-    if (!onBack) return
+    const handle = layers.pop()
+    if (!handle) return
     event.stopImmediatePropagation()
-    const handle = onBack
-    onBack = null
     handle()
   })
 }
 
 /**
  * Lets the browser's Back button close a full-screen layer. Adds one history entry with the page's own state while
- * the layer is open; the page behind keeps its scroll and data. One layer at a time.
+ * the layer is open; the page behind keeps its scroll and data. A layer may open above another (a photo above its album).
  * Links inside the layer use `replace`, so they take over that entry and Back returns to the page in one press.
  * Returns the function for the layer's own close button, which takes that entry away again.
  */
 export function useBackToClose(onClose: () => void): () => void {
   const latest = useRef(onClose)
   const added = useRef(false)
+  const own = useRef<(() => void) | null>(null)
   useEffect(() => {
     latest.current = onClose
   })
@@ -41,9 +41,11 @@ export function useBackToClose(onClose: () => void): () => void {
       added.current = false
       latest.current()
     }
-    onBack = handle
+    own.current = handle
+    layers.push(handle)
     return () => {
-      if (onBack === handle) onBack = null
+      const at = layers.indexOf(handle)
+      if (at >= 0) layers.splice(at, 1)
     }
   }, [])
 
@@ -51,8 +53,9 @@ export function useBackToClose(onClose: () => void): () => void {
     if (added.current) {
       added.current = false
       latest.current()
-      // Answered here too: only our own entry goes away, the page stays as it is.
-      onBack = () => {}
+      // Answered here too: only our own entry goes away, the page and the layer below stay as they are.
+      const at = layers.findIndex((layer) => layer === own.current)
+      layers.splice(at < 0 ? layers.length : at, 1, () => {})
       window.history.back()
       return
     }

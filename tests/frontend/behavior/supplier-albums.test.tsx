@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -68,22 +68,64 @@ describe('public profile albums and video links (WP-2.10)', () => {
     expect(document.querySelector('iframe')).toBeNull()
   })
 
-  it('opens the viewer scoped to the album, with its title, and keeps focus behaviour', async () => {
-    const user = userEvent.setup()
+  const openGallery = async (user: ReturnType<typeof userEvent.setup>) => {
     renderRoute('/suppliers/bloom-studio')
-
     const card = within(await screen.findByRole('list', { name: 'Albums' })).getByRole('button', { name: /Santos wedding/ })
     await user.click(card)
+    return { card, gallery: await screen.findByRole('dialog', { name: 'All photos in Santos wedding' }) }
+  }
+
+  it('opens an album as a page of all its photos, and a photo in the viewer above it', async () => {
+    const user = userEvent.setup()
+    const { card, gallery } = await openGallery(user)
+
+    expect(within(gallery).getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['First dance', 'Cake cutting'])
+    expect(within(gallery).getByText(/Bloom Studio · 2 items/)).toBeInTheDocument()
+    expect(document.body.style.overflow).toBe('hidden')
+
+    const tile = within(gallery).getByRole('button', { name: 'Cake cutting' })
+    await user.click(tile)
     const viewer = await screen.findByRole('dialog', { name: 'Santos wedding by Bloom Studio' })
-    expect(within(viewer).getByText('Santos wedding', { selector: 'p' })).toBeInTheDocument()
-    expect(within(viewer).getByRole('img', { name: 'First dance' })).toBeInTheDocument()
-    expect(within(viewer).getByText('First dance', { selector: 'p' })).toBeInTheDocument()
-    await user.click(within(viewer).getByRole('button', { name: 'Next photo' }))
     expect(within(viewer).getByRole('img', { name: 'Cake cutting' })).toBeInTheDocument()
     // Two album items only: next wraps back to the first, never to loose work.
     await user.click(within(viewer).getByRole('button', { name: 'Next photo' }))
     expect(within(viewer).getByRole('img', { name: 'First dance' })).toBeInTheDocument()
 
+    // Escape goes back one layer at a time, and the page behind stays still until the last one.
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Santos wedding by Bloom Studio' })).not.toBeInTheDocument()
+    expect(tile).toHaveFocus()
+    expect(document.body.style.overflow).toBe('hidden')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(card).toHaveFocus()
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it('the Back button closes the photo first, then the album', async () => {
+    const user = userEvent.setup()
+    const { gallery } = await openGallery(user)
+    await user.click(within(gallery).getByRole('button', { name: 'First dance' }))
+    await screen.findByRole('dialog', { name: 'Santos wedding by Bloom Studio' })
+
+    act(() => window.history.back())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Santos wedding by Bloom Studio' })).not.toBeInTheDocument())
+    expect(screen.getByRole('dialog', { name: 'All photos in Santos wedding' })).toBeInTheDocument()
+    act(() => window.history.back())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('list', { name: 'Albums' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['one photo', { items: ['01jphoto0000000000000000001'], count: 1 }],
+    ['before and after photos', { layout: 'pairs' as const }],
+  ])('opens an album with %s in the viewer at once', async (_name, changes) => {
+    const user = userEvent.setup()
+    vi.mocked(discovery.getSupplier).mockResolvedValue({ ...supplier, albums: [{ ...supplier.albums[0], ...changes }] })
+    renderRoute('/suppliers/bloom-studio')
+    const card = within(await screen.findByRole('list', { name: 'Albums' })).getByRole('button', { name: /Santos wedding/ })
+    await user.click(card)
+    expect(await screen.findByRole('dialog', { name: 'Santos wedding by Bloom Studio' })).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(card).toHaveFocus()

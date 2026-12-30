@@ -40,8 +40,8 @@ export function usePhotoUploads(businessId: string, { max, used }: { max?: numbe
     return fresh
   }
 
-  /** Returns how many were uploaded. */
-  async function upload(batch: Upload[], { rights, caption = '', altText = '' }: { rights: boolean; caption?: string; altText?: string }): Promise<number> {
+  /** Returns how many were uploaded. `onItem` runs after each photo and must not throw: the photo is already saved. */
+  async function upload(batch: Upload[], { rights, caption = '', altText = '', onItem }: { rights: boolean; caption?: string; altText?: string; onItem?: (item: PortfolioItem) => Promise<void> }): Promise<number> {
     if (batch.length === 0) { setError('Choose an image to upload.'); return 0 }
     if (!rights) { setError('Confirm that you own or may use this work and have consent from the people shown to publish it.'); return 0 }
     if (typeof max === 'number' && used + batch.length > max) {
@@ -66,6 +66,7 @@ export function usePhotoUploads(businessId: string, { max, used }: { max?: numbe
         change(file, { status: 'done' })
         done += 1
         waited = false
+        await onItem?.(item)
       } catch (reason) {
         if (toApiError(reason).status === 429) {
           change(file, { status: 'waiting' })

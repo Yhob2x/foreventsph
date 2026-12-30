@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-30 - Photos sent together become one album (WP-9.27)
+
+- **Owner request:** many photos of one event are one picture on the profile, and opening it shows all of them. No migration; run `npm run build`.
+- **Manage photos:** with two or more photos chosen, "Put these photos in one album" is ticked. The supplier names a new album or picks one that exists, or unticks it for separate photos. The Go live form is unchanged.
+- **Public profile:** an album opens as a full page of its photos in a masonry grid that scrolls down (2, 3 or 4 columns). Pressing a photo opens it large; Back and Escape return to the album first, at the same place. Albums with one photo and before-and-after albums open in the photo viewer as before.
+- The profile grid itself is unchanged.
+
 ## 2026-12-30 - Photos on Google Drive (WP-9.26)
 
 - **Owner request:** photos are uploaded to local storage first, then moved to Google Drive, and the site shows them from there (ADR-0010). No migration and no new package.

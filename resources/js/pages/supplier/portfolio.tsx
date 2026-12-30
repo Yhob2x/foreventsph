@@ -25,8 +25,8 @@ import { withFieldMessage } from '@/lib/auth/form-errors'
 import { entitlementsKey, getEntitlements } from '@/lib/supplier/api'
 import { billingKey, fetchBilling, plansOpen } from '@/lib/supplier/billing'
 import {
-  albumsKey, deletePortfolioItem, getAlbums, getPortfolio, isPublicPhoto, itemName, pollWhileProcessing, portfolioKey, reorderPortfolio, updatePortfolioItem,
-  type PortfolioItem, type PortfolioItemChanges,
+  albumsKey, createAlbum, deletePortfolioItem, getAlbums, getPortfolio, isPublicPhoto, itemName, pollWhileProcessing, portfolioKey, reorderPortfolio, updatePortfolioItem,
+  type PortfolioAlbum, type PortfolioItem, type PortfolioItemChanges,
 } from '@/lib/supplier/portfolio-api'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
 import { toast } from '@/lib/toast'
@@ -40,6 +40,11 @@ export function SupplierPortfolioPage() {
   const [caption, setCaption] = useState('')
   const [altText, setAltText] = useState('')
   const [rightsAttested, setRightsAttested] = useState(false)
+  // Photos sent together become one album (owner 2026-12-30). An empty `albumId` means a new one, named `albumTitle`.
+  const [oneAlbum, setOneAlbum] = useState(true)
+  const [albumId, setAlbumId] = useState('')
+  const [albumTitle, setAlbumTitle] = useState('')
+  const [albumError, setAlbumError] = useState('')
   const [editing, setEditing] = useState<{ id: string; caption: string; alt: string } | null>(null)
   const [deleting, setDeleting] = useState<PortfolioItem | null>(null)
   const [videoOpen, setVideoOpen] = useState(false)
@@ -68,7 +73,7 @@ export function SupplierPortfolioPage() {
   const catalog = entitlementQuery.data?.limits.catalog_photos
   // "See plans" only when paid plans can be bought, as on the dashboard (UpgradeBand).
   const billingQuery = useQuery({ queryKey: billingKey(active?.id ?? ''), queryFn: () => fetchBilling(active!.id), enabled: !!active?.id && full })
-  const { uploads, uploading, paused, uploaded, error: localError, refresh, add, upload, remove: dropUpload, waiting } = usePhotoUploads(active?.id ?? '', { max, used })
+  const { uploads, uploading, paused, uploaded, error: localError, setError, refresh, add, upload, remove: dropUpload, waiting } = usePhotoUploads(active?.id ?? '', { max, used })
   const edited = editing && items.find((item) => item.id === editing.id)
   const detailsDirty = !!edited && (editing.caption !== (edited.caption ?? '') || editing.alt !== (edited.alt_text ?? ''))
   useLeaveWarning(uploading || waiting.length > 0 || detailsDirty)
@@ -104,7 +109,32 @@ export function SupplierPortfolioPage() {
   const updating = (item: PortfolioItem) => update.isPending && update.variables?.item.id === item.id
 
   async function uploadBatch(batch: Upload[]) {
-    if (await upload(batch, { rights: rightsAttested, caption, altText }) !== waiting.length || waiting.length === 0) return
+    const together = oneAlbum && uploads.length > 1
+    let target = albumId
+    const title = albumTitle.trim()
+    setAlbumError('')
+    if (together && !target && !title) { setError('Give the album a name, or untick "Put these photos in one album".'); return }
+    let left = 0
+    const putInAlbum = async (item: PortfolioItem) => {
+      try {
+        // Made after the first photo is in, so a failed upload leaves no empty album.
+        if (!target) {
+          const made = await createAlbum(active!.id, { title, description: null, event_type: null, location: null, event_month: null, category: null, service: null, visibility: 'visible', layout: 'gallery', tags: [] })
+          target = made.id
+          // A photo tried again later goes to this album too.
+          setAlbumId(made.id)
+          queryClient.setQueryData<PortfolioAlbum[]>(albumsKey(active!.id), (all) => all && [...all, made])
+        }
+        await updatePortfolioItem(active!.id, item.id, { album: target })
+      } catch (reason) {
+        left += 1
+        setAlbumError(`${left === 1 ? '1 photo was' : `${left} photos were`} uploaded but not put in the album. ${withFieldMessage(reason).message} Choose the album under the photo below.`)
+      }
+    }
+    if (await upload(batch, { rights: rightsAttested, caption, altText, onItem: together ? putInAlbum : undefined }) !== waiting.length || waiting.length === 0) return
+    setOneAlbum(true)
+    setAlbumId('')
+    setAlbumTitle('')
     setCaption('')
     setAltText('')
     setRightsAttested(false)
@@ -162,6 +192,29 @@ export function SupplierPortfolioPage() {
               </ul>
             )}
           </div>
+          {uploads.length > 1 && (
+            <div className="grid gap-3 rounded-lg border border-border p-4">
+              <label className="flex min-h-11 items-start gap-3 text-sm">
+                <input type="checkbox" checked={oneAlbum} disabled={uploading} onChange={(event) => setOneAlbum(event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-primary" />
+                <span><span className="font-semibold">Put these photos in one album</span><br />Your profile shows one picture for the album. Opening it shows all its photos.</span>
+              </label>
+              {oneAlbum && albums.length > 0 && (
+                <div className="grid gap-1.5">
+                  <Label htmlFor="upload-album">Which album</Label>
+                  <select id="upload-album" className={selectClass} value={albumId} disabled={uploading} onChange={(event) => setAlbumId(event.target.value)}>
+                    <option value="">New album</option>
+                    {albums.map((album) => <option key={album.id} value={album.id}>{album.title}</option>)}
+                  </select>
+                </div>
+              )}
+              {oneAlbum && !albumId && (
+                <div className="grid gap-1.5">
+                  <Label htmlFor="upload-album-title">Album name</Label>
+                  <Input id="upload-album-title" maxLength={150} value={albumTitle} disabled={uploading} onChange={(event) => setAlbumTitle(event.target.value)} placeholder="e.g. Garden wedding in Kabankalan" />
+                </div>
+              )}
+            </div>
+          )}
           <div className="grid gap-1.5">
             <Label htmlFor="portfolio-caption">Caption (optional)</Label>
             <Input id="portfolio-caption" maxLength={300} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="e.g. Debut at a garden venue" />
@@ -177,6 +230,7 @@ export function SupplierPortfolioPage() {
             {uploaded > 0 && <>{uploaded === 1 ? '1 photo uploaded.' : `${uploaded} photos uploaded.`} <a href="#portfolio-gallery-heading" className="text-brand-strong underline">See your photos</a></>}
           </p>
           {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
+          {albumError && <p role="alert" className="text-sm text-destructive">{albumError}</p>}
           {/* Subscription audit R4: say why the buttons are off and what to do; no countdown or pressure. */}
           {full && (
             <p id="portfolio-limit" className="rounded-md border border-border bg-muted/50 p-3 text-sm">

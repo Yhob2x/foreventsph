@@ -102,7 +102,10 @@ foreach (['desktop', 'phone'] as $project) {
     $organizers[$project] = $supplier(['slug' => "whole-event-{$project}", 'name' => "Sample Organizer {$project}", 'facebook_url' => "https://www.facebook.com/example.organizer.{$project}", 'verification_status' => 'verified'], true);
     // Not photographers: they must not take a place in the event requests of other tests.
     $organizers[$project]->categories()->sync([SupplierCategory::where('slug', 'event-coordinators')->value('id') => ['is_primary' => true, 'sort_order' => 0]]);
-    $photo($organizers[$project], 0);
+    // Enough photos for the album page to have four columns and to scroll (albums.pw.ts).
+    foreach (range(0, 11) as $n) {
+        $photo($organizers[$project], $n);
+    }
     $album = $organizers[$project]->portfolioAlbums()->make()->forceFill(['title' => "Whole event {$project}", 'visibility' => 'visible']);
     $album->save();
     $organizers[$project]->portfolioItems()->update(['portfolio_album_id' => $album->id]);

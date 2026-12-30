@@ -185,7 +185,8 @@ describe('supplier portfolio', () => {
     expect(screen.getByRole('img', { name: 'Preview of a.jpg' })).toHaveAttribute('src', 'blob:a.jpg')
     await user.click(screen.getByRole('button', { name: 'Do not upload b.jpg' }))
     expect(screen.queryByRole('img', { name: 'Preview of b.jpg' })).toBeNull()
-    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('checkbox', { name: /one album/ }))
+    await user.click(screen.getByRole('checkbox', { name: /permission/ }))
     await user.click(screen.getByRole('button', { name: 'Upload 2 photos' }))
     expect(await screen.findByText(/Failed: Server error/)).toBeInTheDocument()
 
@@ -273,7 +274,8 @@ describe('supplier portfolio', () => {
     renderRoute('/supplier/test-supplier/photos')
     const [a, b] = ['a.jpg', 'b.jpg'].map((name) => new File(['image'], name, { type: 'image/jpeg' }))
     await user.upload(await screen.findByLabelText('Image files'), [a, b])
-    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('checkbox', { name: /one album/ }))
+    await user.click(screen.getByRole('checkbox', { name: /permission/ }))
     await user.click(screen.getByRole('button', { name: 'Upload 2 photos' }))
     expect(await screen.findByText('2 photos uploaded.', { exact: false })).toBeInTheDocument()
     expect(portfolio.uploadPortfolioImage.mock.calls.map((call) => call[1])).toEqual([a, a, b])
@@ -300,11 +302,80 @@ describe('supplier portfolio', () => {
     portfolio.uploadPortfolioImage.mockRejectedValue(limited())
     renderRoute('/supplier/test-supplier/photos')
     await user.upload(await screen.findByLabelText('Image files'), ['a.jpg', 'b.jpg'].map((name) => new File(['image'], name, { type: 'image/jpeg' })))
-    await user.click(screen.getByRole('checkbox'))
+    await user.click(screen.getByRole('checkbox', { name: /one album/ }))
+    await user.click(screen.getByRole('checkbox', { name: /permission/ }))
     await user.click(screen.getByRole('button', { name: 'Upload 2 photos' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Wait a minute, then upload the rest.')
     expect(portfolio.uploadPortfolioImage).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('button', { name: 'Upload 2 photos' })).toBeEnabled()
+  })
+
+  const chooseThree = async (user: ReturnType<typeof userEvent.setup>) => {
+    portfolio.uploadPortfolioImage.mockImplementation(async (_id, file) => ({ ...photo, id: `id-${file.name}` }))
+    renderRoute('/supplier/test-supplier/photos')
+    await user.upload(await screen.findByLabelText('Image files'), ['a.jpg', 'b.jpg', 'c.jpg'].map((name) => new File(['image'], name, { type: 'image/jpeg' })))
+    await user.click(screen.getByRole('checkbox', { name: /permission/ }))
+  }
+
+  it('puts photos uploaded together in one new album', async () => {
+    const user = userEvent.setup()
+    await chooseThree(user)
+    expect(screen.getByRole('checkbox', { name: /one album/ })).toBeChecked()
+
+    // The name is public, so it is asked for before anything is sent.
+    await user.click(screen.getByRole('button', { name: 'Upload 3 photos' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Give the album a name')
+    expect(portfolio.uploadPortfolioImage).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText('Album name'), ' Santos wedding ')
+    await user.click(screen.getByRole('button', { name: 'Upload 3 photos' }))
+    expect(await screen.findByText('3 photos uploaded.', { exact: false })).toBeInTheDocument()
+    expect(portfolio.createAlbum).toHaveBeenCalledTimes(1)
+    expect(portfolio.createAlbum).toHaveBeenCalledWith(businessId, expect.objectContaining({ title: 'Santos wedding', layout: 'gallery', visibility: 'visible' }))
+    expect(portfolio.updatePortfolioItem.mock.calls).toEqual(['a.jpg', 'b.jpg', 'c.jpg'].map((name) => [businessId, `id-${name}`, { album: album.id }]))
+  })
+
+  it('puts a photo that is tried again in the same album', async () => {
+    const user = userEvent.setup()
+    await chooseThree(user)
+    portfolio.uploadPortfolioImage.mockResolvedValueOnce(photo).mockRejectedValueOnce(new ApiError({ message: 'Server error.', status: 500, code: 'HTTP_ERROR' }))
+    await user.type(screen.getByLabelText('Album name'), 'Santos wedding')
+    await user.click(screen.getByRole('button', { name: 'Upload 3 photos' }))
+    await user.click(await screen.findByRole('button', { name: 'Try b.jpg again' }))
+    await waitFor(() => expect(portfolio.updatePortfolioItem).toHaveBeenCalledTimes(3))
+    expect(portfolio.updatePortfolioItem).toHaveBeenLastCalledWith(businessId, 'id-b.jpg', { album: album.id })
+    expect(portfolio.createAlbum).toHaveBeenCalledTimes(1)
+  })
+
+  it('adds photos to an album that exists', async () => {
+    const user = userEvent.setup()
+    portfolio.getAlbums.mockResolvedValue([album])
+    await chooseThree(user)
+    await user.selectOptions(await screen.findByLabelText('Which album'), 'Santos wedding')
+    await user.click(screen.getByRole('button', { name: 'Upload 3 photos' }))
+    await waitFor(() => expect(portfolio.updatePortfolioItem).toHaveBeenCalledTimes(3))
+    expect(portfolio.createAlbum).not.toHaveBeenCalled()
+  })
+
+  it('uploads separate photos when one album is not wanted', async () => {
+    const user = userEvent.setup()
+    await chooseThree(user)
+    await user.click(screen.getByRole('checkbox', { name: /one album/ }))
+    await user.click(screen.getByRole('button', { name: 'Upload 3 photos' }))
+    expect(await screen.findByText('3 photos uploaded.', { exact: false })).toBeInTheDocument()
+    expect(portfolio.createAlbum).not.toHaveBeenCalled()
+    expect(portfolio.updatePortfolioItem).not.toHaveBeenCalled()
+  })
+
+  it('says so when photos were uploaded but not put in the album', async () => {
+    const user = userEvent.setup()
+    await chooseThree(user)
+    portfolio.updatePortfolioItem.mockRejectedValueOnce(new ApiError({ message: 'Server error.', status: 500, code: 'HTTP_ERROR' }))
+    await user.type(screen.getByLabelText('Album name'), 'Santos wedding')
+    await user.click(screen.getByRole('button', { name: 'Upload 3 photos' }))
+    expect(await screen.findByText('1 photo was uploaded but not put in the album.', { exact: false })).toHaveTextContent('Server error.')
+    expect(screen.getByText('3 photos uploaded.', { exact: false })).toBeInTheDocument()
+    expect(portfolio.uploadPortfolioImage).toHaveBeenCalledTimes(3)
   })
 
   it('creates an event album in a dialog', async () => {

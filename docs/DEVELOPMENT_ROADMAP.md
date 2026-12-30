@@ -207,6 +207,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.24 | Faster browsing: suppliers open sooner, libraries stay cached after a release, opcache in `composer dev` | Owner request 2026-12-28 | Done in code and tests | WP-9.23 |
 | WP-9.25 | Faster first visit: less script before a page shows, own request client instead of Axios | Owner request 2026-12-28 | Done in code and tests | WP-9.24 |
 | WP-9.26 | Supplier photos on Google Drive: `photos:to-drive` and `photos:from-drive`, same photo addresses | Owner request 2026-12-30, ADR-0010 | Done in code and tests. Tried with the real Drive on 2026-12-30: 9 photos (27 files) moved and shown from the local site. Owner check `progress/HANDOFF.md` step 0z40 | WP-9.25 |
+| WP-9.27 | Photos sent together become one album; an album opens as a masonry page | Owner request 2026-12-30 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z41 | WP-2.10 |
 
 ---
 
