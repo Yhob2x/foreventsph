@@ -1,0 +1,7 @@
+# /etc/cron.d/foreventsph. The server clock is UTC; the Philippines is 8 hours ahead.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+* * * * * www-data cd /var/www/foreventsph/current && php8.4 artisan schedule:run >> /dev/null 2>&1
+# 01:00 in the Philippines: backup of the database and the files.
+0 17 * * * root /usr/local/sbin/foreventsph-backup >> /var/log/foreventsph-backup.log 2>&1
+# 02:00 in the Philippines: supplier photos go to Google Drive (ADR-0010). Does nothing until GOOGLE_DRIVE_* is filled in.
+0 18 * * * www-data cd /var/www/foreventsph/current && php8.4 artisan photos:to-drive >> /dev/null 2>&1

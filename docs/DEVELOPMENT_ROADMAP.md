@@ -217,6 +217,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.34 | Help page with search and links from the pages, waiting times, true texts about emails, errors at the field in the inquiry form | Owner approval 2026-12-31 (`docs/self-service-audit/`, roadmap steps 1 and 2) | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z48 | WP-9.15 |
 | WP-9.35 | Reminders by email, one reminder for an unopened inquiry, email for the first unread reply, preview of the profile | Owner approval 2026-12-31 (`docs/self-service-audit/`, roadmap step 3) | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z49 | WP-9.34 |
 | WP-9.36 | Search list shows the picture, name, business type and place of a supplier | Owner request 2026-12-31 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z49 | WP-9.8 |
+| WP-9.37 | Files for the production server: setup, deploy, rollback, backup, restore test, and a GitHub check that builds a throwaway server | Owner request 2026-12-31 | **Written.** Done when the GitHub check "Server setup" is green. A real server waits for OD-01, OD-09 and OD-16 | WP-9.33 |
 
 ---
 

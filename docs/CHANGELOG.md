@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-31 - Files for the production server (WP-9.37)
+
+Owner request. Nothing is deployed, nothing was bought, and the app itself did not change.
+
+- `infrastructure/` holds everything for one Ubuntu 24.04 server: setup, web server, PHP, database, queue worker, daily jobs, deploy with a way back, encrypted backups and a restore test. The steps for the owner are in `infrastructure/README.md`.
+- A GitHub check, "Server setup", builds a throwaway server from these files whenever they change.
+- `docs/DEPLOYMENT.md` now points to the files instead of repeating them. Its old Nginx text did not work on Ubuntu 24.04.
+
 ## 2026-12-31 - Search shows who a supplier is (WP-9.36)
 
 Owner request. No migration; run `npm run build`.

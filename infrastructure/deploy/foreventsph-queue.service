@@ -1,0 +1,18 @@
+# /etc/systemd/system/foreventsph-queue.service
+[Unit]
+Description=foreventsPh queue worker (photos, emails, matching)
+After=network.target mysql.service
+StartLimitIntervalSec=0
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/foreventsph/current
+ExecStart=/usr/bin/php8.4 artisan queue:work database --sleep=3 --tries=3 --max-time=3600 --max-jobs=500
+Restart=always
+RestartSec=5
+# A photo job may take 120 seconds; let it finish.
+TimeoutStopSec=150
+
+[Install]
+WantedBy=multi-user.target

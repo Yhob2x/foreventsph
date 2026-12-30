@@ -1,0 +1,111 @@
+name: Server setup
+
+# Builds a whole production server from infrastructure/ on a throwaway machine: set up, deploy, back up, restore, go back.
+# No secrets, no real server, no real data. Runs when those files change, or by hand before a real server is set up.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['infrastructure/**', 'database/production/**', '.github/workflows/server-setup.yml']
+  pull_request:
+    paths: ['infrastructure/**', 'database/production/**', '.github/workflows/server-setup.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    name: Set up, deploy, back up, restore
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      HOST: foreventsph.example
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check the scripts
+        run: shellcheck infrastructure/setup-server.sh infrastructure/*/*.sh
+
+      # A new server is empty; GitHub's machine comes with its own MySQL, Apache and Node.
+      - name: Remove what a new server does not have
+        run: |
+          sudo systemctl disable --now apache2 mysql || true
+          sudo apt-get purge -yq 'mysql-server*' 'mysql-client*' 'mysql-common' 'apache2*'
+          sudo rm -rf /var/lib/mysql /etc/mysql /usr/local/bin/node /usr/local/bin/npm /usr/local/bin/npx
+
+      - name: Set up the server
+        run: sudo SELF_SIGNED=1 bash infrastructure/setup-server.sh "$HOST" owner@example.com
+
+      - name: Setting up again keeps the settings
+        run: |
+          before=$(sudo sha256sum /var/www/foreventsph/shared/.env)
+          sudo SELF_SIGNED=1 bash infrastructure/setup-server.sh "$HOST" owner@example.com > /dev/null
+          [ "$before" = "$(sudo sha256sum /var/www/foreventsph/shared/.env)" ]
+
+      - name: Fill in test settings, a backup key and a second place
+        run: |
+          sudo sed -i -e 's/^GOOGLE_CLIENT_ID=.*/GOOGLE_CLIENT_ID=test.apps.googleusercontent.com/' -e 's/^MAIL_HOST=.*/MAIL_HOST=127.0.0.1/' \
+            -e 's/^MAIL_FROM_ADDRESS=.*/MAIL_FROM_ADDRESS=no-reply@foreventsph.example/' /var/www/foreventsph/shared/.env
+          age-keygen -o key.txt
+          age-keygen -y key.txt | sudo tee /etc/foreventsph/backup.pub
+          echo 'REMOTE=/var/second-place' | sudo tee /etc/foreventsph/backup.env
+          git clone -q --bare . /tmp/repo.git
+          sudo chown -R deploy /tmp/repo.git
+
+      - name: First deploy
+        run: sudo REPO=file:///tmp/repo.git YES=1 foreventsph-deploy "$GITHUB_SHA"
+
+      - name: The site answers, and only as it should
+        run: |
+          never() { if "$@"; then echo "Should have failed: $*"; exit 1; fi; }
+          get() { curl -sk --resolve "$HOST:443:127.0.0.1" --resolve "$HOST:80:127.0.0.1" "$@"; }
+          code() { get -o /dev/null -w '%{http_code}' "$1"; }
+          get "https://$HOST/api/v1/health" | grep '"status":"ok"'
+          get "https://$HOST/" | grep -q foreventsPh
+          get "https://$HOST/robots.txt"
+          get -I "https://$HOST/" | tee headers.txt
+          grep -qi '^content-security-policy:' headers.txt
+          grep -qi '^strict-transport-security:' headers.txt
+          never grep -qi '^x-powered-by:' headers.txt
+          [ "$(code "http://$HOST/")" = 301 ]
+          for path in .env .git/config artisan.php storage/../.env; do echo "$path $(code "https://$HOST/$path")"; [[ "$(code "https://$HOST/$path")" =~ ^40[34]$ ]]; done
+          asset=$(basename "$(ls /var/www/foreventsph/current/public/build/assets/app-*.js | head -1)")
+          get -I -H 'Accept-Encoding: gzip' "https://$HOST/build/assets/$asset" | tee asset.txt
+          grep -qi 'content-encoding: gzip' asset.txt
+          grep -qi 'max-age=31536000' asset.txt
+
+      - name: Worker, daily jobs and database rights
+        run: |
+          never() { if "$@"; then echo "Should have failed: $*"; exit 1; fi; }
+          systemctl is-active foreventsph-queue
+          cd /var/www/foreventsph/current
+          sudo -u www-data php8.4 artisan schedule:run
+          sudo -u www-data php8.4 artisan about --only=environment
+          password=$(sudo sed -n 's/^DB_PASSWORD=//p' /var/www/foreventsph/shared/.env)
+          export MYSQL_PWD=$password
+          mysql -u foreventsph_app foreventsph -e 'SELECT COUNT(*) FROM locations'
+          never mysql -u foreventsph_app foreventsph -e 'UPDATE audit_logs SET action = action WHERE 1 = 0'
+          never mysql -u foreventsph_app foreventsph -e 'DROP TABLE locations'
+          sudo ss -ltn > /tmp/ports.txt
+          never grep -E '(0\.0\.0\.0|\*|\[::\]):3306' /tmp/ports.txt
+
+      - name: Back up, restore, second deploy, go back
+        run: |
+          echo photo | sudo -u www-data tee /var/www/foreventsph/shared/storage/app/public/test.txt
+          sudo foreventsph-backup
+          sudo test -f /var/second-place/files/public/test.txt
+          sudo foreventsph-restore-test "$(sudo find /var/second-place/database -name 'db-*.age' | head -1)" key.txt
+          first=$(readlink -f /var/www/foreventsph/current)
+          sudo REPO=file:///tmp/repo.git YES=1 foreventsph-deploy "$GITHUB_SHA"
+          [ "$(readlink -f /var/www/foreventsph/current)" != "$first" ]
+          sudo foreventsph-deploy --rollback
+          [ "$(readlink -f /var/www/foreventsph/current)" = "$first" ]
+
+      - name: Logs
+        if: ${{ failure() }}
+        run: |
+          sudo journalctl -u foreventsph-queue -u nginx -u php8.4-fpm -u mysql --no-pager | tail -60
+          sudo tail -40 /var/www/foreventsph/shared/storage/logs/*.log || true

@@ -8,7 +8,7 @@
 | Status | **Local setup: in use. Staging/production: PLANNED, not provisioned** |
 | Governed by | [`MASTER_BLUEPRINT.md`](../MASTER_BLUEPRINT.md) §16, §17, §21 · [`architecture.md`](./architecture.md) |
 
-> **Draft, not maintained (2026-12-19).** Only the local setup (§2) is kept current. §3 onwards stays a draft until OD-01 (domain) and OD-09 (hosting) are approved; rewrite it then against the chosen host instead of updating it now.
+> **The server files exist (WP-9.37, 2026-12-31):** `infrastructure/`, with the steps for the owner in `infrastructure/README.md`. Those files are the truth; this document explains the choices. They are checked on a throwaway server by GitHub, not on a real one.
 >
 > **Approval gate.** Everything in §3 onwards (servers, domains, TLS, CI deploys, backups, monitoring) is **PLANNED** and **requires explicit owner approval** before anyone acts on it. This includes choosing the VPS/storage provider (OD-09), the domain (OD-01), the mail provider (OD-16), monitoring (OD-12) and the GitHub owner (OD-17). Never deploy, push, create credentials, run destructive database commands or enable paid/external services without that approval.
 > `{domain}` is a placeholder. No production domain exists.
@@ -203,13 +203,13 @@ Market scope is Kabankalan, then Negros-wide only [C]. A single VPS is the inten
 
 ```
 /var/www/foreventsph/
-├── releases/<UTC timestamp>/        code + vendor/ + public/build/ (bootstrap/cache inside each release)
-├── shared/.env                      chmod 640, owner deploy, group www-data
-├── shared/storage/                  logs, framework cache/sessions, private and public files
+├── releases/<UTC timestamp>/        code + vendor/ + public/build/
+├── shared/.env                      chmod 640, owner root, group www-data
+├── shared/storage/                  owner www-data: logs, cache, private and public files
 └── current -> releases/<…>
 ```
 
-Each release symlinks `.env` → `shared/.env` and `storage/` → `shared/storage/`, and needs `php artisan storage:link`. The `deploy` user owns the code. PHP-FPM runs as `www-data`, which may write only to `shared/storage` and the release's `bootstrap/cache`.
+The user `deploy` builds a release and cannot read the secrets. PHP and the worker run as `www-data`, which may write only to `shared/storage` and `bootstrap/cache`.
 
 ### 4.3 Security headers
 
@@ -217,74 +217,7 @@ The app sends them on every page and API answer (`app/Http/Middleware/SecurityHe
 
 ### 4.4 Nginx
 
-```nginx
-server {
-    listen 80;
-    listen [::]:80;
-    server_name {domain};
-    return 301 https://$host$request_uri;
-}
-
-server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
-    http2 on;
-    server_name {domain};
-
-    ssl_certificate     /etc/letsencrypt/live/{domain}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/{domain}/privkey.pem;
-
-    root  /var/www/foreventsph/current/public;
-    index index.php;
-
-    client_max_body_size 55m;          # photos up to 50 MB + form overhead
-    server_tokens off;
-
-    gzip on;
-    gzip_vary on;
-    gzip_comp_level 5;
-    gzip_min_length 1024;
-    # Both names for JavaScript: the one Nginx sends depends on its mime.types
-    gzip_types text/css application/javascript text/javascript application/json application/manifest+json image/svg+xml;
-
-    # Vite output: content-hashed file names → cache for a year
-    location /build/assets/ {
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Cache-Control "public, max-age=31536000, immutable" always;
-        try_files $uri =404;
-    }
-
-    # Uploaded photos: static files, never run as PHP. Signed links to private photos have no file here; Laravel answers them
-    # A new upload always gets a new file name, so browsers may keep a photo for 30 days
-    location ^~ /storage/ {
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header Cache-Control "public, max-age=2592000";
-        try_files $uri /index.php?$query_string;
-    }
-
-    location / {
-        try_files $uri $uri/ /index.php?$query_string;
-    }
-
-    # Only the front controller runs
-    location = /index.php {
-        include snippets/fastcgi-php.conf;
-        fastcgi_pass unix:/run/php/php8.4-fpm-foreventsph.sock;
-        # $realpath_root resolves the "current" symlink, so a new release is picked up atomically
-        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
-        fastcgi_param DOCUMENT_ROOT   $realpath_root;
-        fastcgi_hide_header X-Powered-By;
-    }
-
-    location ~ \.php$ {
-        return 404;
-    }
-
-    location ~ /\.(?!well-known).* {
-        deny all;
-    }
-}
-```
+`infrastructure/nginx/`: one file for HTTP (certificate check and redirect) and one for HTTPS.
 
 ### 4.5 Visitor addresses
 
@@ -294,44 +227,7 @@ Search engines are kept out by `robots.txt` and a `noindex, nofollow` tag, both 
 
 ### 4.6 PHP-FPM and php.ini
 
-Packages: `php8.4-fpm php8.4-cli php8.4-mysql php8.4-mbstring php8.4-xml php8.4-curl php8.4-zip php8.4-gd php8.4-intl php8.4-bcmath php8.4-opcache`.
-
-Dedicated pool, `/etc/php/8.4/fpm/pool.d/foreventsph.conf`:
-
-```ini
-[foreventsph]
-user = www-data
-group = www-data
-listen = /run/php/php8.4-fpm-foreventsph.sock
-listen.owner = www-data
-listen.group = www-data
-pm = dynamic
-pm.max_children = 10          ; ≈ (RAM reserved for PHP) / (~60 MB per worker); measure and adjust
-pm.start_servers = 3
-pm.min_spare_servers = 2
-pm.max_spare_servers = 5
-pm.max_requests = 500
-request_terminate_timeout = 60s
-```
-
-Production `php.ini` overrides for FPM:
-
-```ini
-expose_php = Off
-display_errors = Off
-log_errors = On
-memory_limit = 256M
-upload_max_filesize = 50M
-post_max_size = 55M
-max_execution_time = 60
-opcache.enable = 1
-opcache.memory_consumption = 192
-opcache.interned_strings_buffer = 16
-opcache.max_accelerated_files = 20000   ; app + vendor have about 10,300 PHP files
-opcache.validate_timestamps = 0   ; requires `systemctl reload php8.4-fpm` on every deploy
-realpath_cache_size = 4096K
-realpath_cache_ttl = 600
-```
+`infrastructure/deploy/php-pool.conf` and `php.ini`. PHP 8.4 comes from the `ondrej/php` packages, because Ubuntu 24.04 has 8.3.
 
 ### 4.7 MySQL
 
@@ -350,53 +246,15 @@ realpath_cache_ttl = 600
 
 ### 4.8 Queue worker (systemd)
 
-`/etc/systemd/system/foreventsph-queue.service`:
-
-```ini
-[Unit]
-Description=foreventsPh queue worker
-After=network.target mysql.service
-
-[Service]
-User=www-data
-Group=www-data
-WorkingDirectory=/var/www/foreventsph/current
-ExecStart=/usr/bin/php artisan queue:work database --sleep=3 --tries=3 --max-time=3600 --max-jobs=500
-Restart=always
-RestartSec=5
-
-[Install]
-WantedBy=multi-user.target
-```
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now foreventsph-queue
-```
-
-`--max-time` and `--max-jobs` recycle the worker so memory leaks stay bounded. `php artisan queue:restart` signals the worker to exit after its current job, and systemd starts it again on the new release. Supervisor is an equivalent alternative (`autorestart=true`, `stopwaitsecs=3600`). Failed jobs go to the `failed_jobs` table; check them with `php artisan queue:failed`.
+`infrastructure/deploy/foreventsph-queue.service`. `--max-time` and `--max-jobs` restart the worker so memory stays bounded. `php artisan queue:restart` lets it finish its job and start again on the new release. Failed jobs: `php artisan queue:failed`.
 
 ### 4.9 Scheduler (cron)
 
-`/etc/cron.d/foreventsph`:
-
-```
-* * * * * www-data cd /var/www/foreventsph/current && php artisan schedule:run >> /dev/null 2>&1
-# Only when photos go to Google Drive (ADR-0010). Any time works; 18:00 UTC is 02:00 in the Philippines
-0 18 * * * www-data cd /var/www/foreventsph/current && php artisan photos:to-drive >> /dev/null 2>&1
-```
-
-The Laravel scheduler runs `verification:evidence-purge` daily. This task deletes private verification evidence 90 days after a decision unless the record is marked disputed. Configure the cron entry above in each deployed environment; verify it with `php artisan schedule:list`.
+`infrastructure/deploy/foreventsph.cron`: the Laravel scheduler every minute, the backup at 01:00 and `photos:to-drive` at 02:00 Philippine time. The scheduler also deletes private verification evidence 90 days after a decision unless the record is marked disputed. Check it with `php artisan schedule:list`.
 
 ### 4.10 TLS (Let's Encrypt)
 
-```bash
-sudo apt install certbot python3-certbot-nginx
-sudo certbot --nginx -d {domain}
-sudo certbot renew --dry-run          # verify the automatic renewal timer
-```
-
-Certificate expiry is added to monitoring (§8).
+`setup-server.sh` gets the certificate; certbot renews it by itself. Check with `sudo certbot renew --dry-run`.
 
 ### 4.11 Production `.env` rules
 
@@ -435,53 +293,15 @@ After any `.env` change, run `php artisan config:cache` and reload PHP-FPM.
 
 ### 5.1 Release steps
 
-Run from `/var/www/foreventsph` as `deploy`:
+`sudo foreventsph-deploy <tag, commit or main>` (`infrastructure/deploy/deploy.sh`): download, install, build, backup, migrate, rights for new tables, caches, `deploy:check`, switch, health check. It keeps five releases. The first deploy also loads the starting data: towns, categories, plans and consent texts, no users or suppliers.
 
-1. **Get the code** into `releases/<timestamp>/` (git archive of the approved tag, or a CI artifact).
-2. **Install dependencies:**
-   ```bash
-   composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
-   ```
-3. **Link shared files:** `.env` → `../../shared/.env`, `storage` → `../../shared/storage`; run `php artisan storage:link`. Then build the pages with `npm ci && npm run build` (or copy `public/build` from a build made with the same `VITE_*` values), and make sure `public/hot` does not exist.
-4. **Back up the database** (§7.1, an on-demand run of the nightly script). Confirm the dump file exists and is not empty.
-5. **Migrate, only with approval.** Run `php artisan migrate --force` only when:
-   - the release's migrations were reviewed;
-   - the backup from step 4 succeeded;
-   - the owner approved this deploy.
-
-   If a migration added a table, run `database/production/app-user-grants.sql` right after it (§4.7).
-
-   **Destructive** migrations (dropping or renaming columns or tables, data rewrites) need **separate explicit owner approval**. Prefer backward-compatible "expand → deploy → contract" migrations so the old release keeps working until the symlink switches. For a change that is not backward-compatible, wrap it in `php artisan down --retry=60` … `php artisan up`.
-   **First install only,** right after the first migration: load the starting data and make the first admin. Without them there are no categories, towns, plans or consent texts, and nobody can send an inquiry.
-   ```bash
-   php artisan db:seed --force
-   php artisan app:create-admin you@example.com --super
-   ```
-   Seeding holds no users or suppliers. Running it again is safe: it does not overwrite what an admin changed.
-6. **Warm caches** (they are written into the release's own `bootstrap/cache`):
-   ```bash
-   php artisan config:cache
-   php artisan route:cache
-   php artisan event:cache
-   ```
-   `php artisan optimize` runs these plus `view:cache`. Then run `php artisan deploy:check`; stop the release if it fails.
-7. **Switch atomically:** `ln -sfn releases/<timestamp> current.tmp && mv -T current.tmp current`.
-8. **Reload PHP-FPM** to reset OPcache: `sudo systemctl reload php8.4-fpm`.
-9. **Restart the workers:** `php artisan queue:restart`.
-10. **Smoke test:**
-    ```bash
-    curl -fsS https://{domain}/api/v1/health
-    ```
-    Expect HTTP 200 and `"status":"ok"`. Check that `X-Request-Id` and `Content-Security-Policy` are present, then open the home page and sign in with Google once.
-11. Keep the last 5 releases; delete older ones.
-
-The release directories and symlink give a **zero-downtime** deploy. Nginx uses `$realpath_root`, so requests already in flight finish on the old release. A simpler in-place deploy (`git pull` + steps 2, 5, 6, 8, 9) is acceptable for staging only.
+Deploy only with the owner's approval. **Destructive** migrations (dropping or renaming columns or tables, data rewrites) need **separate explicit owner approval**. Prefer "expand → deploy → contract", so the old release keeps working until the switch.
 
 ### 5.2 Rollback
 
 | Layer | How |
 |---|---|
-| Code | Point `current` back to the previous release (same `ln -sfn … && mv -T` command; its caches are inside its own `bootstrap/cache`), then `sudo systemctl reload php8.4-fpm` and `php artisan queue:restart`. Re-run the health check |
+| Code | `sudo foreventsph-deploy --rollback` |
 | Database | Prefer a **forward fix**. Use `php artisan migrate:rollback --step=<n>` only if the `down()` methods are known to keep data, and only with owner approval. **Last resort:** restore the step-4 backup (§7.3). Anything written after the backup is lost, so this needs owner approval and a note in `CHANGELOG.md` |
 
 Record every production deploy and rollback in `CHANGELOG.md`: version, time, who approved it and the result.
@@ -502,15 +322,8 @@ Targets (NFR-06): **RPO ≤ 24 h, RTO ≤ 8 h.**
 
 ### 7.1 Nightly database backup
 
-- **When:** daily at 02:00 Asia/Manila (18:00 UTC), plus on demand before every migration (§5.1 step 4).
-- **How:**
-  ```bash
-  mysqldump --defaults-extra-file=/etc/foreventsph/backup.cnf \
-    --single-transaction --quick --routines --triggers --events \
-    --no-tablespaces --default-character-set=utf8mb4 foreventsph \
-    | gzip | age -r <backup-public-key> > /var/backups/foreventsph/db-$(date -u +%Y%m%dT%H%M%SZ).sql.gz.age
-  ```
-  `--single-transaction` takes a consistent snapshot of InnoDB without locking tables. Credentials sit in a `chmod 600` options file, never on the command line. Encryption uses `age` or `gpg` with a public key; **the private key is not stored on the server**.
+- **When:** daily at 01:00 Asia/Manila (17:00 UTC), plus on demand before every migration (§5.1 step 4).
+- **How:** `infrastructure/backup/backup.sh`. One consistent dump, compressed and encrypted with `age` for a public key; **the private key is not stored on the server**.
 - **Off-site:** after each run, upload the encrypted file to a separate bucket or provider from the media bucket (OD-09), with versioning or object lock if available.
 - **Retention:** **14 daily + 8 weekly** copies (the Sunday dump is kept as the weekly copy). Older copies are deleted by a lifecycle rule or the backup script.
 - **Media:** copy `shared/storage/app` off-site after each database backup, encrypted like the dumps: it holds the photos and the private proof files. A database backup alone does not bring photos back. Photos moved to Google Drive are not in this folder: copy the Drive folder too. If media moves to object storage (OD-09), enable versioning on the bucket instead.

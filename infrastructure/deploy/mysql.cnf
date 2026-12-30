@@ -1,0 +1,11 @@
+# /etc/mysql/mysql.conf.d/zz-foreventsph.cnf
+[mysqld]
+bind-address = 127.0.0.1
+mysqlx = OFF
+character-set-server = utf8mb4
+collation-server = utf8mb4_unicode_ci
+default-time-zone = '+00:00'
+slow_query_log = ON
+long_query_time = 1
+# About a quarter of the memory of a 4 GB server.
+innodb_buffer_pool_size = 1G
