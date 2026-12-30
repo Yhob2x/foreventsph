@@ -9,6 +9,7 @@ use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -40,7 +41,7 @@ class MediaAsset extends Model
     {
         return collect($this->variants ?? [])
             ->filter(fn ($variant) => is_array($variant) && isset($variant['path']) && ($variant['disk'] ?? 'public') === 'public')
-            ->map(fn (array $variant) => ['url' => Storage::disk('public')->url($variant['path'])] + $variant)
+            ->map(fn (array $variant) => ['url' => Storage::disk('public')->url($variant['path'])] + Arr::except($variant, 'drive_id'))
             ->all();
     }
 

@@ -11,6 +11,7 @@ use App\Enums\PortfolioItemType;
 use App\Enums\PortfolioItemVisibility;
 use App\Enums\SupplierStatus;
 use App\Exceptions\ApiException;
+use App\Jobs\DeleteDriveFiles;
 use App\Jobs\ProcessPortfolioImage;
 use App\Models\MediaAsset;
 use App\Models\PortfolioAlbum;
@@ -19,6 +20,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
 use App\Support\Audit\AuditLogger;
+use App\Support\Media\DrivePhotos;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -406,13 +408,15 @@ final class PortfolioService
 
     public function takeOffline(?MediaAsset $asset): void
     {
+        $this->reloadLocked($asset);
         $variants = $asset?->variants ?? [];
         $public = [];
         foreach ($variants as $name => $variant) {
             if (($variant['disk'] ?? 'public') !== 'public') {
                 continue;
             }
-            $file = Storage::disk('public')->get($variant['path']);
+            // A photo on Google Drive stays there; only who may see it changes.
+            $file = isset($variant['drive_id']) ? null : Storage::disk('public')->get($variant['path']);
             if ($file !== null && ! Storage::disk('local')->put($variant['path'], $file)) {
                 throw new \RuntimeException('Unable to move the removed photo to private storage.');
             }
@@ -445,15 +449,25 @@ final class PortfolioService
         $this->bringOnline($supplier->cover);
     }
 
+    /** Saving variants read before a move to Google Drive would lose the only address of the photo. */
+    private function reloadLocked(?MediaAsset $asset): void
+    {
+        $current = $asset === null ? null : MediaAsset::withTrashed()->whereKey($asset->getKey())->lockForUpdate()->first();
+        if ($current !== null) {
+            $asset->setRawAttributes($current->getAttributes(), true);
+        }
+    }
+
     private function bringOnline(?MediaAsset $asset): void
     {
+        $this->reloadLocked($asset);
         $variants = $asset?->variants ?? [];
         $private = [];
         foreach ($variants as $name => $variant) {
             if (($variant['disk'] ?? 'public') !== 'local') {
                 continue;
             }
-            $file = Storage::disk('local')->get($variant['path']);
+            $file = isset($variant['drive_id']) ? null : Storage::disk('local')->get($variant['path']);
             if ($file !== null && ! Storage::disk('public')->put($variant['path'], $file)) {
                 throw new \RuntimeException('Unable to move the restored photo to public storage.');
             }
@@ -475,6 +489,10 @@ final class PortfolioService
             Storage::disk($asset->disk)->delete($asset->path);
             foreach (($asset->variants ?? []) as $variant) {
                 Storage::disk($variant['disk'] ?? 'public')->delete($variant['path']);
+            }
+            $driveIds = DrivePhotos::ids($asset);
+            if ($driveIds !== []) {
+                DeleteDriveFiles::dispatch($driveIds);
             }
         });
     }

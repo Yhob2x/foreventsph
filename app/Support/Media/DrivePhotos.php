@@ -20,6 +20,12 @@ final class DrivePhotos
 
     public function __construct(private readonly GoogleDrive $drive) {}
 
+    /** @return list<string> */
+    public static function ids(MediaAsset $asset): array
+    {
+        return array_values(array_filter(array_column($asset->variants ?? [], 'drive_id')));
+    }
+
     /** Uploads each local version and deletes the local file once Drive has it and its id is saved. */
     public function move(MediaAsset $asset): void
     {

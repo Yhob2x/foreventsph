@@ -32,6 +32,8 @@ use App\Models\User;
 use App\Services\EventPlans\EventPlanDocumentService;
 use App\Support\Audit\AuditLogger;
 use App\Support\LocalDate;
+use App\Support\Media\DrivePhotos;
+use App\Support\Media\GoogleDrive;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -205,6 +207,15 @@ class PurgeOldPersonalData extends Command
                     return false;
                 }
             }
+        }
+        try {
+            MediaAsset::withTrashed()->where('supplier_id', $supplier->id)->whereIn('collection', $collections)->get()
+                ->flatMap(fn (MediaAsset $asset) => DrivePhotos::ids($asset))->each(fn (string $id) => app(GoogleDrive::class)->delete($id));
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->warn("Could not delete the Google Drive photos of supplier {$supplier->ulid}.");
+
+            return false;
         }
         MediaAsset::query()->where('supplier_id', $supplier->id)->whereIn('collection', $collections)->delete();
         PortfolioItem::withTrashed()->where('supplier_id', $supplier->id)->update(['caption' => null, 'alt_text' => null, 'external_video_url' => null]);

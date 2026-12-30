@@ -8,6 +8,7 @@ use App\Models\PortfolioItem;
 use App\Support\Media\VideoLink;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 
 /** @mixin PortfolioItem */
@@ -49,7 +50,7 @@ class PortfolioItemResource extends JsonResource
         }
         foreach ($this->mediaAsset?->variants ?? [] as $name => $variant) {
             if (is_array($variant) && isset($variant['path']) && ($variant['disk'] ?? 'public') === 'local') {
-                $variants[$name] = ['url' => Storage::disk('local')->temporaryUrl($variant['path'], now()->addHour())] + $variant;
+                $variants[$name] = ['url' => Storage::disk('local')->temporaryUrl($variant['path'], now()->addHour())] + Arr::except($variant, 'drive_id');
             }
         }
 

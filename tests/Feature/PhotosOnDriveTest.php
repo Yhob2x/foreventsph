@@ -5,8 +5,12 @@ namespace Tests\Feature;
 use App\Models\MediaAsset;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
+use App\Models\User;
+use App\Services\Suppliers\PortfolioService;
 use App\Support\Media\DrivePhotos;
 use Closure;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -116,6 +120,106 @@ class PhotosOnDriveTest extends TestCase
             $this->assertArrayHasKey('drive_id', $variant);
             $this->assertNoLocalFile($variant['path']);
         }
+    }
+
+    public function test_hiding_and_showing_a_drive_photo_needs_no_drive_request(): void
+    {
+        $photo = $this->drivePhoto();
+        $path = $photo->mediaAsset->variants['card']['path'];
+        Storage::disk('public')->put($path, 'temporary copy');
+        $this->driveIsDown = true;
+        $sent = Http::recorded()->count();
+        $url = $this->ownerUrl($photo);
+
+        $this->patchJson($url, ['visibility' => 'hidden'])->assertOk();
+        foreach ($photo->mediaAsset->fresh()->variants as $variant) {
+            $this->assertSame('local', $variant['disk']);
+            $this->assertArrayHasKey('drive_id', $variant);
+        }
+        $this->assertNoLocalFile($path);
+
+        $this->patchJson($url, ['visibility' => 'visible'])->assertOk();
+        $this->assertSame(['public'], array_values(array_unique(array_column($photo->mediaAsset->fresh()->variants, 'disk'))));
+        $this->assertSame($sent, Http::recorded()->count());
+    }
+
+    public function test_hiding_with_an_old_model_keeps_the_drive_id(): void
+    {
+        $asset = $this->localPhoto()->mediaAsset;
+        $old = MediaAsset::query()->findOrFail($asset->id);
+        app(DrivePhotos::class)->move($asset);
+
+        app(PortfolioService::class)->takeOffline($old);
+
+        foreach ($asset->fresh()->variants as $variant) {
+            $this->assertSame('local', $variant['disk']);
+            $this->assertArrayHasKey('drive_id', $variant);
+        }
+    }
+
+    public function test_deleting_a_photo_deletes_its_drive_files(): void
+    {
+        $photo = $this->drivePhoto();
+
+        $this->deleteJson($this->ownerUrl($photo))->assertSuccessful();
+
+        $this->assertSame([], $this->drive);
+    }
+
+    public function test_the_drive_id_is_not_in_any_response(): void
+    {
+        $photo = $this->drivePhoto();
+        $this->ownerUrl($photo);
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $owned = "/api/v1/supplier/businesses/{$this->supplier->ulid}/portfolio";
+
+        $answers = [$this->getJson("/api/v1/suppliers/{$this->supplier->slug}")->assertOk()->getContent(), $this->getJson($owned)->assertOk()->getContent()];
+        $this->setDisk($photo->mediaAsset, 'local');
+        $photo->forceFill(['visibility' => 'hidden'])->save();
+        $answers[] = $this->getJson($owned)->assertOk()->assertSee('expiration=')->getContent();
+        $this->setDisk($photo->mediaAsset, 'public');
+        $answers[] = $this->actingAs($admin)->getJson("/api/v1/admin/suppliers/{$this->supplier->ulid}")->assertOk()->assertSee('card.webp')->getContent();
+
+        foreach ($answers as $answer) {
+            $this->assertStringNotContainsString('drive', $answer);
+        }
+    }
+
+    public function test_a_deleted_business_stays_due_until_drive_has_deleted_its_photos(): void
+    {
+        $this->drivePhoto();
+        $this->supplier->delete();
+        Supplier::onlyTrashed()->whereKey($this->supplier->id)->update(['deleted_at' => now()->subDays(60)]);
+        $purgedAt = fn () => Supplier::onlyTrashed()->findOrFail($this->supplier->id)->purged_at;
+
+        $this->driveIsDown = true;
+        $this->artisan('retention:purge');
+        $this->assertNull($purgedAt());
+
+        $this->driveIsDown = false;
+        $this->artisan('retention:purge')->assertSuccessful();
+        $this->assertNotNull($purgedAt());
+        $this->assertSame([], $this->drive);
+    }
+
+    private function drivePhoto(): PortfolioItem
+    {
+        $photo = $this->localPhoto();
+        app(DrivePhotos::class)->move($photo->mediaAsset);
+
+        return $photo->load('mediaAsset');
+    }
+
+    /** Signs in the owner. */
+    private function ownerUrl(PortfolioItem $photo): string
+    {
+        $this->seed([RoleSeeder::class, SubscriptionCatalogueSeeder::class]);
+        $owner = $this->memberOf($this->supplier);
+        $owner->assignRole('supplier');
+        $this->actingAs($owner);
+
+        return "/api/v1/supplier/businesses/{$this->supplier->ulid}/portfolio/{$photo->ulid}";
     }
 
     /** A public photo whose card and large files are on the public disk. */
