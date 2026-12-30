@@ -639,9 +639,9 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
       {openAlbum && (
         <OpenAlbum
           title={openAlbum.title}
-          name={supplier.name}
           photos={albumPhotos(supplier, openAlbum)}
           pairs={openAlbum.layout === 'pairs'}
+          onStep={albums.length > 1 ? (delta) => setViewer({ album: albums[(albums.indexOf(openAlbum) + delta + albums.length) % albums.length].id }) : undefined}
           onClose={() => setViewer(null)}
         />
       )}

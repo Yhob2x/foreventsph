@@ -398,6 +398,30 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
       expect(screen.getByAltText('Work 6')).not.toHaveAttribute('fetchpriority')
     })
 
+    it('steps from one album to the next in the feed', async () => {
+      const id = (n: number) => `01jphoto000000000000000000${n}`
+      const albumId = (n: number) => `01jalbum000000000000000000${n}`
+      const card = (n: number) => ({ ...photo, id: id(n), alt_text: `Cover ${n}`, album: { id: albumId(n), title: `Shoot ${n}` }, photos: 2, supplier: { ...photo.supplier, slug: `studio-${n}` } })
+      vi.mocked(feed.getFeed).mockResolvedValue({ data: [card(1), { ...photo, id: id(9) }, card(2)], meta: { next_cursor: null, per_page: 24 } })
+      vi.mocked(discovery.getSupplier).mockImplementation(async (slug) => {
+        const n = Number(slug.slice(-1))
+        return discovery.supplierSchema.parse({
+          slug, name: `Studio ${n}`, contact: {},
+          portfolio: [n, n + 4].map((i) => ({ id: id(i), caption: null, alt_text: `Player ${i}`, image_url: `https://example.test/${i}.webp`, width: 8, height: 6, album: { id: albumId(n), title: `Shoot ${n}` } })),
+          albums: [{ id: albumId(n), title: `Shoot ${n}`, description: null, event_type: null, location: null, event_month: null, category: null, cover: null, items: [id(n), id(n + 4)], count: 2 }],
+        })
+      })
+      renderRoute('/')
+      await userEvent.click(await screen.findByRole('link', { name: /Cover 1/ }))
+      const album = await screen.findByRole('dialog', { name: 'All photos in Shoot 1' })
+      await userEvent.click(within(album).getByRole('button', { name: 'Next album' }))
+      const next = await screen.findByRole('dialog', { name: 'All photos in Shoot 2' })
+      expect(within(next).getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['Player 2', 'Player 6'])
+      window.history.back()
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(screen.getByRole('link', { name: /Cover 1/ })).toBeInTheDocument()
+    })
+
     it('opens an album over the feed, and steps past it in the photo viewer', async () => {
       const id = (n: number) => `01jphoto000000000000000000${n}`
       const albumId = '01jalbum0000000000000000001'

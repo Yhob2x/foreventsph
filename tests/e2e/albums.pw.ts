@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-// WP-9.27: an album opens as a window over the profile with all its photos, which scroll inside it; a photo opens above it.
-test('an album opens as a masonry window, and Back closes one layer at a time', async ({ page }, info) => {
+// WP-9.27: an album opens over the profile with all its photos, which scroll inside it; a photo opens above it.
+test('an album opens with all its photos, and Back closes one layer at a time', async ({ page }, info) => {
   const project = info.project.name
   // The fixtures have no image files; plain coloured pictures of different heights stand in for them.
   await page.route(/\/portfolio\/[^/]+\/\w+\.webp/, (route) => {
@@ -19,17 +19,11 @@ test('an album opens as a masonry window, and Back closes one layer at a time', 
   const album = page.getByRole('dialog', { name: `All photos in Whole event ${project}` })
   const tiles = album.getByRole('button', { name: 'Sample photo' })
   await expect(tiles).toHaveCount(12)
-  const columns = new Set(await tiles.evaluateAll((all) => all.map((tile) => Math.round(tile.getBoundingClientRect().left))))
-  expect(columns.size).toBe(project === 'phone' ? 2 : 4)
+  // Polled: the columns settle once the pictures are in, because the fixtures have no stored sizes.
+  await expect.poll(() => tiles.evaluateAll((all) => new Set(all.map((tile) => Math.round(tile.getBoundingClientRect().left))).size)).toBe(project === 'phone' ? 2 : 4)
   expect(await album.evaluate((el) => [el.scrollWidth <= el.clientWidth, el.scrollHeight > el.clientHeight])).toEqual([true, true])
-  // A window, not a page: the profile stays visible around it, and pressing there closes it.
-  const box = (await album.boundingBox())!
-  const view = page.viewportSize()!
-  expect(box.x).toBeGreaterThan(0)
-  expect(box.x + box.width).toBeLessThan(view.width)
-  expect(box.y).toBeGreaterThan(0)
-  expect(box.y + box.height).toBeLessThan(view.height)
-  await page.mouse.click(2, 2)
+  // The dark area beside the photos closes it.
+  await page.mouse.click(2, 300)
   await expect(album).toHaveCount(0)
   await expect(card).toBeFocused()
   await card.click()
@@ -40,6 +34,10 @@ test('an album opens as a masonry window, and Back closes one layer at a time', 
   await album.evaluate((el) => el.scrollTo(0, el.scrollHeight))
   const scrolled = await album.evaluate((el) => el.scrollTop)
   expect(scrolled).toBeGreaterThan(0)
+  // The buttons stay on screen however far the photos are scrolled.
+  await expect(album.getByRole('button', { name: 'Appreciate' })).toBeInViewport({ ratio: 1 })
+  await expect(album.getByRole('button', { name: 'Share' })).toBeInViewport({ ratio: 1 })
+  await info.attach('album-end', { body: await page.screenshot(), contentType: 'image/png' })
   await tiles.last().click()
   const viewer = page.getByRole('dialog', { name: `Whole event ${project} by Sample Organizer ${project}` })
   await expect(viewer.getByText('12 of 12')).toBeVisible()

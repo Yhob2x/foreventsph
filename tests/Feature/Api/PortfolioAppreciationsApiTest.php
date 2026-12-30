@@ -3,6 +3,9 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\UserStatus;
+use App\Models\PortfolioAlbum;
+use App\Models\PortfolioItem;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +30,89 @@ class PortfolioAppreciationsApiTest extends TestCase
         $this->actingAs($user)->deleteJson("/api/v1/me/appreciations/{$photo->ulid}")->assertNoContent();
         $this->assertSame(0, $photo->fresh()->appreciations_count);
         $this->assertSame(0, DB::table('portfolio_appreciations')->count());
+    }
+
+    /** @param list<PortfolioItem> $photos */
+    private function album(Supplier $supplier, array $photos, array $attributes = []): PortfolioAlbum
+    {
+        $album = $supplier->portfolioAlbums()->make()->forceFill(['title' => 'Team shoot', 'visibility' => 'visible', ...$attributes]);
+        $album->save();
+        PortfolioItem::whereKey(array_column($photos, 'id'))->update(['portfolio_album_id' => $album->id]);
+
+        return $album;
+    }
+
+    public function test_an_album_is_appreciated_once_whichever_photo_is_pressed(): void
+    {
+        $supplier = $this->publicSupplier();
+        [$first, $cover, $loose] = [$this->publicPhoto($supplier), $this->publicPhoto($supplier), $this->publicPhoto($supplier)];
+        $album = $this->album($supplier, [$first, $cover], ['cover_portfolio_item_id' => $cover->id]);
+        [$user, $other] = [User::factory()->create(), User::factory()->create()];
+
+        foreach ([$first, $cover, $first] as $photo) {
+            $this->actingAs($user)->putJson("/api/v1/me/appreciations/{$photo->ulid}")->assertNoContent();
+        }
+        $this->actingAs($other)->putJson("/api/v1/me/appreciations/{$first->ulid}")->assertNoContent();
+        // Kept on the cover, so an album is one work in the monthly Best of.
+        $this->assertSame([0, 2, 0], [$first->fresh()->appreciations_count, $cover->fresh()->appreciations_count, $loose->fresh()->appreciations_count]);
+
+        // Every photo of the album, on the profile and in the feed, shows the album's count and state.
+        $this->actingAs($user);
+        $profile = collect($this->getJson("/api/v1/suppliers/{$supplier->slug}")->assertOk()->json('data.portfolio'))->keyBy('id');
+        foreach ([[$first, 2, true], [$cover, 2, true], [$loose, 0, false]] as [$photo, $count, $on]) {
+            $this->assertSame([$count, $on], [$profile[$photo->ulid]['appreciations'], $profile[$photo->ulid]['appreciated']]);
+        }
+        // Appreciated before the cover changed: still the album's.
+        $album->forceFill(['cover_portfolio_item_id' => $first->id])->save();
+        $card = collect($this->getJson('/api/v1/portfolio')->assertOk()->json('data'))->firstWhere('id', $first->ulid);
+        $this->assertSame([2, true], [$card['appreciations'], $card['appreciated']]);
+        $first->forceFill(['curated_at' => now()])->save();
+        $pick = $this->getJson('/api/v1/portfolio?curated=1')->assertOk()->json('data.0');
+        $this->assertSame([$first->ulid, 2, true], [$pick['id'], $pick['appreciations'], $pick['appreciated']]);
+
+        $this->actingAs($user)->deleteJson("/api/v1/me/appreciations/{$first->ulid}")->assertNoContent();
+        $this->assertSame(1, $cover->fresh()->appreciations_count);
+        $this->assertSame([$other->id], DB::table('portfolio_appreciations')->pluck('user_id')->all());
+    }
+
+    public function test_taking_an_album_back_removes_every_older_photo_appreciation(): void
+    {
+        $supplier = $this->publicSupplier();
+        $photos = [$this->publicPhoto($supplier), $this->publicPhoto($supplier)];
+        $user = User::factory()->create();
+        foreach ($photos as $photo) { // before they became an album
+            $this->actingAs($user)->putJson("/api/v1/me/appreciations/{$photo->ulid}")->assertNoContent();
+        }
+        $this->album($supplier, $photos);
+
+        $this->actingAs($user)->deleteJson("/api/v1/me/appreciations/{$photos[0]->ulid}")->assertNoContent();
+        $this->assertSame([0, 0], [$photos[0]->fresh()->appreciations_count, $photos[1]->fresh()->appreciations_count]);
+        $this->assertSame(0, DB::table('portfolio_appreciations')->count());
+    }
+
+    public function test_an_appreciation_on_a_photo_hidden_later_does_not_block_the_album(): void
+    {
+        $supplier = $this->publicSupplier();
+        [$first, $second] = [$this->publicPhoto($supplier), $this->publicPhoto($supplier)];
+        $this->album($supplier, [$first, $second]);
+        $user = User::factory()->create();
+        $this->actingAs($user)->putJson("/api/v1/me/appreciations/{$first->ulid}")->assertNoContent();
+        $first->forceFill(['visibility' => 'hidden'])->save();
+
+        $this->actingAs($user)->putJson("/api/v1/me/appreciations/{$second->ulid}")->assertNoContent();
+        $this->assertSame([0, 1], [$first->fresh()->appreciations_count, $second->fresh()->appreciations_count]);
+    }
+
+    public function test_photos_of_a_hidden_album_are_appreciated_one_by_one(): void
+    {
+        $supplier = $this->publicSupplier();
+        $photos = [$this->publicPhoto($supplier), $this->publicPhoto($supplier)];
+        $this->album($supplier, $photos, ['visibility' => 'hidden']);
+        $user = User::factory()->create();
+        foreach ($photos as $photo) {
+            $this->actingAs($user)->putJson("/api/v1/me/appreciations/{$photo->ulid}")->assertNoContent();
+        }
+        $this->assertSame([1, 1], [$photos[0]->fresh()->appreciations_count, $photos[1]->fresh()->appreciations_count]);
     }
 
     public function test_guest_gets_401(): void

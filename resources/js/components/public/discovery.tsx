@@ -276,6 +276,7 @@ function toViewerPhoto(item: FeedItem) {
     caption: item.caption,
     appreciations: item.appreciations,
     appreciated: item.appreciated,
+    album: item.album?.id,
     supplier: { slug: item.supplier.slug, name: item.supplier.name, category: item.supplier.category?.slug ?? null },
   }
 }
@@ -360,6 +361,8 @@ export function WorkGrid({ state, feed, empty }: { state: DiscoveryState; feed: 
   const openItem = items.find((item) => item.id === openId)
   const openAlbum = openItem && cardAlbum(openItem)
   const photos = items.filter((item) => !cardAlbum(item))
+  const albums = items.filter(cardAlbum)
+  const stepAlbum = (delta: number) => setOpenId(albums[(albums.findIndex((item) => item.id === openId) + delta + albums.length) % albums.length].id)
   const openPhoto = openId ? photos.findIndex((item) => item.id === openId) : -1
 
   // A search with nothing found has no results to keep on screen while the next one loads.
@@ -381,7 +384,7 @@ export function WorkGrid({ state, feed, empty }: { state: DiscoveryState; feed: 
         {/* The first row (5 columns at most) loads at once, the rest when it comes near (UI_UX_GUIDELINES §19). */}
         {items.map((item, index) => <FeedCard key={item.id} item={item} eager={index < 5} first={index < 2} onOpen={() => setOpenId(item.id)} />)}
       </Updating>
-      {openAlbum && !updating && <FeedAlbum key={openAlbum.id} item={openItem} albumId={openAlbum.id} onClose={() => setOpenId(null)} />}
+      {openAlbum && !updating && <FeedAlbum item={openItem} albumId={openAlbum.id} onStep={albums.length > 1 ? stepAlbum : undefined} onClose={() => setOpenId(null)} />}
       {openPhoto >= 0 && !updating && (
         <PhotoViewer
           photos={photos.map(toViewerPhoto)}

@@ -169,21 +169,24 @@ class PublicSupplierResource extends JsonResource
     {
         $supplier = $this->resource;
         $albums = $supplier->relationLoaded('portfolioAlbums') ? $supplier->portfolioAlbums->keyBy('id') : collect();
+        $byAlbum = $supplier->portfolioItems->groupBy('portfolio_album_id');
 
-        return $supplier->portfolioItems->mapWithKeys(function ($item) use ($appreciated, $albums) {
+        return $supplier->portfolioItems->mapWithKeys(function ($item) use ($appreciated, $albums, $byAlbum) {
             $variants = $item->mediaAsset?->variants ?? [];
             $variant = $variants['large'] ?? $variants['card'] ?? null;
             $video = $item->item_type === PortfolioItemType::VideoLink ? VideoLink::parse($item->external_video_url) : null;
             $album = $albums->get($item->portfolio_album_id);
+            // An album is appreciated as a whole (owner 2026-12-30): each of its photos carries the album's count and state.
+            $work = $album === null ? collect([$item]) : $byAlbum->get($album->id);
 
             return [$item->id => [
                 'id' => $item->ulid, // same id as the public feed, so a feed card can open this photo
                 'type' => $item->item_type->value,
                 'video' => $video === null ? null : ['provider' => $video['provider'], 'embed_url' => $video['embed_url']],
                 'album' => $album === null ? null : ['id' => $album->ulid, 'title' => $album->title],
-                'appreciations' => (int) $item->appreciations_count,
+                'appreciations' => (int) $work->sum('appreciations_count'),
                 'views' => (int) $item->views_count,
-                'appreciated' => $appreciated->has($item->id),
+                'appreciated' => $work->contains(fn ($photo) => $appreciated->has($photo->id)),
                 'caption' => $item->caption,
                 'alt_text' => $item->alt_text,
                 'image_url' => is_array($variant) && isset($variant['path'])

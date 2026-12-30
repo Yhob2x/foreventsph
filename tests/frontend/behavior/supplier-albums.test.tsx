@@ -2,7 +2,9 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
+import * as appreciations from '@/lib/public/appreciations'
 import * as discovery from '@/lib/public/discovery'
+import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
 vi.mock('@/lib/auth/api', async (importOriginal) => {
@@ -80,7 +82,14 @@ describe('public profile albums and video links (WP-2.10)', () => {
     const { card, gallery } = await openGallery(user)
 
     expect(within(gallery).getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['First dance', 'Cake cutting'])
-    expect(within(gallery).getByText(/Bloom Studio · 2 items/)).toBeInTheDocument()
+    expect(within(gallery).getByRole('link', { name: 'Bloom Studio' })).toBeInTheDocument()
+    expect(within(gallery).getByText('· 2 items')).toBeInTheDocument()
+    // The same buttons as the photo viewer (Behance project window, owner 2026-12-30); reports are per photo.
+    const actions = within(gallery).getByRole('group', { name: 'Supplier actions' })
+    expect(within(actions).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Appreciate', 'Save', 'Share'])
+    expect(within(gallery).getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
+    // One album only: nowhere to step to.
+    expect(within(gallery).queryByRole('button', { name: 'Next album' })).not.toBeInTheDocument()
     expect(document.body.style.overflow).toBe('hidden')
 
     const tile = within(gallery).getByRole('button', { name: 'Cake cutting' })
@@ -100,6 +109,62 @@ describe('public profile albums and video links (WP-2.10)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(card).toHaveFocus()
     expect(document.body.style.overflow).toBe('')
+  })
+
+  it('appreciates the album once, from the window or from any of its photos', async () => {
+    const user = userEvent.setup()
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [] }))
+    // The first answer only: later ones stay pending, so the test sees what the presses changed.
+    vi.mocked(discovery.getSupplier)
+      .mockResolvedValueOnce({ ...supplier, portfolio: supplier.portfolio.map((item) => (item.album ? { ...item, appreciations: 3 } : item)) })
+      .mockImplementation(() => new Promise(() => {}))
+    const { gallery } = await openGallery(user)
+
+    await user.click(within(gallery).getByRole('button', { name: 'Appreciate, 3' }))
+    expect(within(gallery).getByRole('button', { name: 'Appreciated, 4' })).toHaveAttribute('aria-pressed', 'true')
+    expect(appreciations.setAppreciated).toHaveBeenCalledExactlyOnceWith('01jphoto0000000000000000001', true)
+
+    await user.click(within(gallery).getByRole('button', { name: 'Cake cutting' }))
+    const viewer = await screen.findByRole('dialog', { name: 'Santos wedding by Bloom Studio' })
+    await user.click(within(viewer).getByRole('button', { name: 'Appreciated, 4' }))
+    expect(appreciations.setAppreciated).toHaveBeenLastCalledWith('01jphoto0000000000000000002', false)
+    await user.click(within(viewer).getByRole('button', { name: 'Next photo' }))
+    expect(within(viewer).getByRole('button', { name: 'Appreciate, 3' })).toHaveAttribute('aria-pressed', 'false')
+    await user.keyboard('{Escape}')
+    expect(within(gallery).getByRole('button', { name: 'Appreciate, 3' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('steps through the albums, and one Back still closes the window', async () => {
+    const user = userEvent.setup()
+    const second = { ...supplier.albums[0], id: '01jalbum0000000000000000002', title: 'Portraits', items: ['01jphoto0000000000000000003'], count: 1 }
+    vi.mocked(discovery.getSupplier).mockResolvedValue({ ...supplier, albums: [...supplier.albums, second] })
+    const { gallery } = await openGallery(user)
+    await user.click(within(gallery).getByRole('button', { name: 'Next album' }))
+    const next = screen.getByRole('dialog', { name: 'All photos in Portraits' })
+    expect(within(next).getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['Studio portrait'])
+    await user.click(within(next).getByRole('button', { name: 'Previous album' }))
+    expect(screen.getByRole('dialog', { name: 'All photos in Santos wedding' })).toBeInTheDocument()
+    act(() => window.history.back())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('list', { name: 'Albums' })).toBeInTheDocument()
+  })
+
+  it('closes when the dark area beside the photos is pressed', async () => {
+    const user = userEvent.setup()
+    const { card, gallery } = await openGallery(user)
+    await user.click(gallery)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(card).toHaveFocus()
+  })
+
+  it('says so in the album window when the appreciation is not saved', async () => {
+    const user = userEvent.setup()
+    vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [] }))
+    vi.mocked(appreciations.setAppreciated).mockRejectedValueOnce(new Error('down'))
+    const { gallery } = await openGallery(user)
+    await user.click(within(gallery).getByRole('button', { name: 'Appreciate' }))
+    expect(await within(gallery).findByText('Appreciation not saved. Try again.')).toHaveAttribute('role', 'status')
+    expect(within(gallery).getByRole('button', { name: 'Appreciate' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('the Back button closes the photo first, then the album', async () => {

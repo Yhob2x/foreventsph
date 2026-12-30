@@ -13,6 +13,7 @@ export const toViewer = (supplier: PublicSupplier, item: PublicSupplier['portfol
   caption: item.caption ?? null,
   appreciations: item.appreciations,
   appreciated: item.appreciated,
+  album: item.album?.id,
   supplier: { slug: supplier.slug, name: supplier.name, category: supplier.categories[0]?.slug ?? null },
 })
 

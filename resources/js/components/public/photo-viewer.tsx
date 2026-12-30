@@ -3,6 +3,7 @@ import { ChatIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, FlagIcon, Image
 import { useEffect, useRef, useState } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { useBackToClose } from '@/hooks/use-back-to-close'
+import { AlbumGrid } from '@/components/public/album-grid'
 import { AddToPlanButton } from '@/components/planner/add-to-plan-button'
 import { MoreLikeThis } from '@/components/public/more-like-this'
 import { FadeImage } from '@/components/public/fade-image'
@@ -28,18 +29,19 @@ export type ViewerPhoto = {
   // Real counts (WP-2.3); photos without them start at 0, not appreciated.
   appreciations?: number
   appreciated?: boolean
+  /** Its visible album: appreciated as a whole, once per person (owner 2026-12-30). */
+  album?: string
   supplier: { slug: string; name: string; category: string | null }
   /** A video link item (WP-2.10): played in an embed when shown here; `url` is then unused. */
   video?: { provider: string; embed_url: string } | null
 }
 
 type Appreciation = { count: number; on: boolean }
-type FeedLike = { data: { id: string; photos?: number; appreciations: number; appreciated: boolean }[] }
+type FeedLike = { data: { id: string; album?: { id?: string } | null; appreciations: number; appreciated: boolean }[] }
 
 // Keep the feed cards' counts in step with the viewer: infinite feed pages and single preview pages.
-// An album's card adds up all its photos, so it waits for the next load.
-function patchFeed(old: unknown, id: string, next: Appreciation): unknown {
-  const patchPage = (page: FeedLike) => ({ ...page, data: page.data.map((item) => (item.id === id && (item.photos ?? 1) === 1 ? { ...item, appreciations: next.count, appreciated: next.on } : item)) })
+function patchFeed(old: unknown, isSame: (item: FeedLike['data'][number]) => boolean, next: Appreciation): unknown {
+  const patchPage = (page: FeedLike) => ({ ...page, data: page.data.map((item) => (isSame(item) ? { ...item, appreciations: next.count, appreciated: next.on } : item)) })
   if (old && typeof old === 'object' && 'pages' in old) return { ...old, pages: (old as { pages: FeedLike[] }).pages.map(patchPage) }
   if (old && typeof old === 'object' && 'data' in old) return patchPage(old as FeedLike)
   return old
@@ -53,17 +55,20 @@ const navButton = 'absolute top-1/2 flex size-11 -translate-y-1/2 items-center j
 
 /**
  * Behance-style photo viewer (WP-2.2): supplier on top, More Like This and Copy link over the photo,
- * Message, Save and Share on the side, so visitors act without opening the profile.
+ * Message, Save and Share on the side, so visitors act without opening the profile. With `album` it shows all photos
+ * at once and scrolls through them, like a Behance project (owner 2026-12-30).
  */
-export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = false }: {
+export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = false, album }: {
   photos: ViewerPhoto[]; index: number; onIndex: (index: number) => void; onClose: () => void
   /** Album title (WP-2.10). */ title?: string
   /** Before/after album (WP-2.13): items shown two at a time, odd = before, even = after; `index` is the pair's first item. */ pairs?: boolean
+  /** All photos at once. `covered`: a photo is open above it. `plain`: without the links and buttons that need the public profile. */
+  album?: { covered: boolean; onOpen?: (index: number) => void; onStep?: (delta: number) => void; plain: boolean }
 }) {
   const photo = photos[index]
   // The pair's "after"; an odd trailing item is shown alone. Rail actions stay with the pair's first item.
   const partner = pairs ? photos[index + 1] : undefined
-  const stops = pairs ? Math.ceil(photos.length / 2) : photos.length
+  const stops = album ? 1 : pairs ? Math.ceil(photos.length / 2) : photos.length
   const { slug, name, category } = photo.supplier
   const [moreOpen, setMoreOpen] = useState(false)
   const [inquiryOpen, setInquiryOpen] = useState(false)
@@ -73,27 +78,28 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
   // The API refuses an inquiry to your own business.
   const own = me.data?.suppliers.some((s) => s.slug === slug) ?? false
   const queryClient = useQueryClient()
-  // Appreciations changed in this viewer, by photo id; the photo's own counts otherwise.
-  const [changed, setChanged] = useState<Record<string, Appreciation>>({})
-  const appreciation: Appreciation = (photo.id && changed[photo.id]) || { count: photo.appreciations ?? 0, on: photo.appreciated ?? false }
+  // Kept in the cached feed and profile, so an album window and the photo above it always show the same.
+  const appreciation: Appreciation = { count: photo.appreciations ?? 0, on: photo.appreciated ?? false }
   // One view per photo while this viewer is open; the server also de-duplicates per visitor per day.
   const viewed = useRef(new Set<string>())
   useEffect(() => {
-    if (!photo.id || viewed.current.has(photo.id)) return
+    if (album || !photo.id || viewed.current.has(photo.id)) return
     viewed.current.add(photo.id)
     void recordView(photo.id)
-  }, [photo.id])
+  }, [album, photo.id])
   // The full profile carries the Messenger link; on a profile page it is already cached.
-  const supplier = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug) })
+  const supplier = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug), enabled: !album?.plain })
   const dialogRef = useRef<HTMLDivElement>(null)
   // The page behind must not scroll; on close, focus goes back to the photo that opened the viewer.
   // Read during the first render, before autoFocus moves focus to Close.
   const [opener] = useState(() => document.activeElement as HTMLElement | null)
+  // Set again when a photo above the album closes, because that one lets the page scroll.
+  const covered = album?.covered ?? false
   useEffect(() => {
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = ''
-    }
+    if (!covered) document.body.style.overflow = 'hidden'
+  }, [covered])
+  useEffect(() => () => {
+    document.body.style.overflow = ''
   }, [])
   // Restore focus here, not in an effect cleanup: StrictMode's test unmount would steal focus on open.
   const dismiss = () => {
@@ -120,12 +126,18 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
   const step = (delta: number) => {
     setMoreOpen(false)
     setCopyNote('')
+    if (album) {
+      album.onStep?.(delta)
+      dialogRef.current?.scrollTo?.(0, 0)
+      return
+    }
     onIndex(pairs ? ((Math.floor(index / 2) + delta + stops) % stops) * 2 : (index + delta + photos.length) % photos.length)
   }
   // Neighbours load in the background, so stepping shows the next photo at once (UX_UI_AUDIT G-2).
   // Once per URL: the viewer re-renders on every swipe move.
   const preloaded = useRef(new Set<string>())
   useEffect(() => {
+    if (album) return
     const width = pairs ? 2 : 1
     for (const i of [index - width, index + width, index + width + 1]) {
       const item = photos[(i + photos.length) % photos.length]
@@ -136,7 +148,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
       if (item.srcset) img.srcset = item.srcset
       img.src = item.url
     }
-  }, [index, pairs, photos, photo])
+  }, [album, index, pairs, photos, photo])
   // Swipe on touch screens (UX_UI_AUDIT G-1): the photo follows the finger sideways; 50 px or more steps.
   // Mostly vertical moves are left to scrolling. Under reduced motion the CSS rule removes the settle.
   const swipe = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null)
@@ -174,13 +186,13 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
   // The supplier's logo when it has one; its initial otherwise.
   const logo = supplier.data?.logo_url
   const avatar = logo ? <img src={logo} alt="" className="size-full object-cover" /> : name.charAt(0).toUpperCase()
-  const showAppreciation = (id: string, next: Appreciation) => {
-    setChanged((all) => ({ ...all, [id]: next }))
-    queryClient.setQueriesData({ queryKey: ['public-feed'] }, (old: unknown) => patchFeed(old, id, next))
+  const showAppreciation = (next: Appreciation) => {
+    const isSame = (item: { id?: string; album?: { id?: string } | null }) => (photo.album ? item.album?.id === photo.album : item.id === photo.id)
+    queryClient.setQueriesData({ queryKey: ['public-feed'] }, (old: unknown) => patchFeed(old, isSame, next))
     // The profile page builds its viewer photos from the cached profile; keep it in step too.
     queryClient.setQueryData<PublicSupplier>(discoveryKeys.detail(slug), (old) => old && {
       ...old,
-      portfolio: old.portfolio.map((item) => (item.id === id ? { ...item, appreciations: next.count, appreciated: next.on } : item)),
+      portfolio: old.portfolio.map((item) => (isSame(item) ? { ...item, appreciations: next.count, appreciated: next.on } : item)),
     })
   }
   const appreciate = async () => {
@@ -194,12 +206,15 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
     }
     const before = appreciation
     const next = { on: !before.on, count: Math.max(0, before.count + (before.on ? -1 : 1)) }
-    showAppreciation(id, next)
+    showAppreciation(next)
     setCopyNote('')
     try {
       await setAppreciated(id, next.on)
+      // A profile that was loading meanwhile may still hold the old count.
+      showAppreciation(next)
+      if (queryClient.isFetching({ queryKey: discoveryKeys.detail(slug) })) void queryClient.invalidateQueries({ queryKey: discoveryKeys.detail(slug) })
     } catch {
-      showAppreciation(id, before)
+      showAppreciation(before)
       setCopyNote('Appreciation not saved. Try again.')
     }
   }
@@ -237,30 +252,62 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
     />
   )
 
+  const moreId = album ? 'more-like-this-album' : 'more-like-this'
+  const more = moreOpen && category && (
+    <section id={moreId} aria-label="More Like This" className="w-full max-w-6xl">
+      <h2 className="mb-2 text-sm font-semibold">More Like This</h2>
+      <MoreLikeThis category={category} excludeSlug={slug} />
+    </section>
+  )
+  const tools = (
+    // Over the photo from `lg`; outside it on smaller screens, so the photo is seen whole (UX_UI_AUDIT G-5).
+    <div role="group" aria-label="Photo actions" className={`${album ? 'mb-3' : 'mt-3'} flex flex-wrap justify-center gap-2 lg:absolute lg:top-3 lg:left-3 lg:my-0 lg:justify-start`}>
+      {category && (
+        <button type="button" className={pill} aria-expanded={moreOpen} aria-controls={moreId} onClick={() => setMoreOpen((open) => !open)}>
+          <ImagesIcon aria-hidden="true" className="size-4" /> More Like This
+        </button>
+      )}
+      <button type="button" className={pill} onClick={() => void copy()}>
+        <LinkIcon aria-hidden="true" className="size-4" /> Copy link
+      </button>
+      {/* Always mounted so screen readers announce the text when it changes. */}
+      <span role="status" className={copyNote ? `${pill} pointer-events-none` : 'sr-only'}>{copyNote}</span>
+    </div>
+  )
+  const stepButton = 'flex min-w-14 flex-col items-center gap-1 rounded text-xs font-semibold focus-visible:outline-2 focus-visible:outline-white lg:fixed lg:bottom-6'
+  const stepIcon = 'flex size-11 items-center justify-center rounded-full bg-white/20'
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={title ? `${title} by ${name}` : `${photo.video ? 'Video' : 'Photo'} by ${name}`}
+      aria-label={album ? `All photos in ${title}` : title ? `${title} by ${name}` : `${photo.video ? 'Video' : 'Photo'} by ${name}`}
       tabIndex={-1}
       ref={dialogRef}
-      className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-black text-white animate-in fade-in-0 duration-150"
+      // An album is a sheet over the page, which stays faintly visible; pressing beside it closes it.
+      className={`fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain text-white outline-none animate-in fade-in-0 duration-150 ${album ? 'bg-black/90' : 'bg-black'}`}
+      onClick={(e) => {
+        if (album && e.target instanceof HTMLElement && (e.target === e.currentTarget || 'backdrop' in e.target.dataset)) close()
+      }}
       onKeyDown={(e) => {
         if (!e.currentTarget.contains(e.target as Node)) return // from a dialog opened over the viewer
         if (e.key === 'Tab') trapTab(e)
         if (e.key === 'Escape') close()
-        if (e.key === 'ArrowRight' && stops > 1) step(1)
-        if (e.key === 'ArrowLeft' && stops > 1) step(-1)
+        if (e.key === 'ArrowRight' && (stops > 1 || album?.onStep)) step(1)
+        if (e.key === 'ArrowLeft' && (stops > 1 || album?.onStep)) step(-1)
       }}
     >
       <header className="flex items-center gap-3 px-4 py-3 sm:px-6">
-        <Link replace href={`/suppliers/${slug}`} aria-hidden="true" tabIndex={-1} className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white font-bold text-foreground">
-          {avatar}
-        </Link>
+        {!album?.plain && (
+          <Link replace href={`/suppliers/${slug}`} aria-hidden="true" tabIndex={-1} className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white font-bold text-foreground">
+            {avatar}
+          </Link>
+        )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-bold">{title || photo.caption || name}</p>
+          <h2 className="truncate text-base font-bold">{title || photo.caption || name}</h2>
           <p className="truncate text-sm text-white/80">
-            <Link replace href={`/suppliers/${slug}`} className="font-semibold text-white hover:underline">{name}</Link>
+            {album?.plain ? name : <Link replace href={`/suppliers/${slug}`} className="font-semibold text-white hover:underline">{name}</Link>}
+            {album && <span>{` · ${photos.length} ${photos.length === 1 ? 'item' : 'items'}`}</span>}
             {stops > 1 && <span aria-live="polite"> · {position} of {stops}</span>}
           </p>
         </div>
@@ -270,8 +317,29 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
       </header>
 
       {/* Photo and actions sit side by side and are centred together, as on Behance. */}
-      <div className="flex flex-1 flex-col gap-4 px-4 pb-6 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
-        <div className="relative flex min-w-0 flex-col items-center gap-4">
+      <div data-backdrop className={`flex flex-1 flex-col gap-4 px-4 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:gap-6 ${album ? 'lg:pb-6 lg:pl-24' : 'pb-6'}`}>
+        {album && (
+          <div className="flex w-full min-w-0 max-w-[90rem] flex-col gap-4 lg:flex-1">
+            {more}
+            <div className="relative">
+              {!album.plain && tools}
+              <AlbumGrid photos={photos} name={name} onOpen={album.onOpen} />
+            </div>
+            {album.onStep && (
+              <div className="flex justify-between lg:contents">
+                <button type="button" aria-label="Previous album" onClick={() => step(-1)} className={`${stepButton} lg:left-5`}>
+                  <span className={stepIcon}><ChevronLeftIcon aria-hidden="true" /></span>
+                  <span aria-hidden="true">Previous</span>
+                </button>
+                <button type="button" aria-label="Next album" onClick={() => step(1)} className={`${stepButton} lg:right-9`}>
+                  <span className={stepIcon}><ChevronRightIcon aria-hidden="true" /></span>
+                  <span aria-hidden="true">Next</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {!album && <div className="relative flex min-w-0 flex-col items-center gap-4">
           <div
             className={`relative w-fit max-w-full touch-pan-y overflow-hidden rounded ${dragX ? '' : 'transition-transform duration-200 ease-out'}`}
             style={dragX ? { transform: `translateX(${dragX}px)` } : undefined}
@@ -290,19 +358,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
                 </figure>
               </div>
             ) : media(photo, false)}
-            {/* Over the photo from `lg`; below it on smaller screens, so the photo is seen whole (UX_UI_AUDIT G-5). */}
-            <div role="group" aria-label="Photo actions" className="mt-3 flex flex-wrap justify-center gap-2 lg:absolute lg:top-3 lg:left-3 lg:mt-0 lg:justify-start">
-              {category && (
-                <button type="button" className={pill} aria-expanded={moreOpen} aria-controls="more-like-this" onClick={() => setMoreOpen((open) => !open)}>
-                  <ImagesIcon aria-hidden="true" className="size-4" /> More Like This
-                </button>
-              )}
-              <button type="button" className={pill} onClick={() => void copy()}>
-                <LinkIcon aria-hidden="true" className="size-4" /> Copy link
-              </button>
-              {/* Always mounted so screen readers announce the text when it changes. */}
-              <span role="status" className={copyNote ? `${pill} pointer-events-none` : 'sr-only'}>{copyNote}</span>
-            </div>
+            {tools}
             {stops > 1 && (
               <>
                 <button type="button" aria-label="Previous photo" onClick={() => step(-1)} className={`${navButton} left-3`}>
@@ -315,15 +371,11 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
             )}
           </div>
           {title && photo.caption && <p className="max-w-6xl text-sm text-white/85">{photo.caption}</p>}
-          {moreOpen && category && (
-            <section id="more-like-this" aria-label="More Like This" className="w-full max-w-6xl">
-              <h2 className="mb-2 text-sm font-semibold">More Like This</h2>
-              <MoreLikeThis category={category} excludeSlug={slug} />
-            </section>
-          )}
-        </div>
+          {more}
+        </div>}
 
-        <div role="group" aria-label="Supplier actions" className="grid grid-cols-4 justify-items-center gap-y-4 sm:flex sm:justify-center sm:gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center">
+        {/* Beside a long album the buttons stay on screen: at the bottom on phones, at the right from `lg`. */}
+        {!album?.plain && <div role="group" aria-label="Supplier actions" className={`grid justify-items-center gap-y-4 sm:flex sm:justify-center sm:gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center ${album ? 'sticky bottom-0 z-10 -mx-4 grid-cols-5 bg-black px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:-mx-6 lg:bottom-auto lg:mx-0 lg:bg-transparent lg:p-0' : 'grid-cols-4'}`}>
           <div className="flex flex-col items-center gap-1 text-xs font-semibold">
             <Link replace href={`/suppliers/${slug}`} aria-label={`View ${name}`} className={`${railButton} overflow-hidden font-bold`}>
               {avatar}
@@ -347,14 +399,14 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
             </div>
           )}
           <SaveButton slug={slug} variant="rail" onNote={setCopyNote} />
-          {photo.id && !photo.video && <AddToPlanButton target={{ supplier: { slug, name }, photo: photo.id }} variant="rail" />}
+          {!album && photo.id && !photo.video && <AddToPlanButton target={{ supplier: { slug, name }, photo: photo.id }} variant="rail" />}
           <div className="flex flex-col items-center gap-1 text-xs font-semibold">
             <button type="button" aria-label="Share" onClick={() => void share()} className={railButton}>
               <ShareIcon aria-hidden="true" />
             </button>
             <span aria-hidden="true">Share</span>
           </div>
-          {photo.id && (
+          {!album && photo.id && (
             <div className="flex flex-col items-center gap-1 text-xs font-semibold">
               <button type="button" aria-label={photo.video ? 'Report this video' : 'Report this photo'} onClick={() => setReportOpen(true)} className={railButton}>
                 <FlagIcon aria-hidden="true" />
@@ -362,7 +414,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
               <span aria-hidden="true">Report</span>
             </div>
           )}
-        </div>
+        </div>}
       </div>
       {/* Radix Dialog returns focus to Message when it closes. */}
       {inquiryOpen && supplier.data && <SupplierInquiryDialog supplier={supplier.data} onClose={() => setInquiryOpen(false)} />}

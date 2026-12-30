@@ -89,7 +89,8 @@ class PortfolioFeedController extends Controller
             }))
             ->with([
                 'mediaAsset',
-                'album' => fn ($q) => $q->where('visibility', 'visible')->with('publicCollaborators'), // credits, WP-2.17
+                'album' => fn ($q) => $q->where('visibility', 'visible')->with('publicCollaborators') // credits, WP-2.17
+                    ->withSum(['items as public_appreciations' => fn ($i) => $i->publicWork()], 'appreciations_count'),
                 'supplier' => fn ($q) => $q->with([
                     'logo',
                     'categories' => fn ($c) => $c->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order'),
@@ -112,12 +113,16 @@ class PortfolioFeedController extends Controller
             $about = $search === null ? null : app(SearchGuide::class)->describe($search, $log, (int) $log?->result_count);
         }
 
-        // Which of these photos the signed-in visitor appreciated: one query per page (WP-2.3).
+        // Which of these the signed-in visitor appreciated, by photo and by album: one query per page (WP-2.3).
         $user = $request->user('sanctum');
-        $appreciated = $user ? DB::table('portfolio_appreciations')->where('user_id', $user->id)
-            ->whereIn('portfolio_item_id', collect($page->items())->pluck('id'))->pluck('portfolio_item_id')->flip() : collect();
+        $mine = $user ? PortfolioItem::query()->publicWork()
+            ->whereIn('id', DB::table('portfolio_appreciations')->where('user_id', $user->id)->select('portfolio_item_id'))
+            ->where(fn (Builder $q) => $q->whereIn('id', collect($page->items())->pluck('id'))
+                ->orWhereIn('portfolio_album_id', collect($page->items())->pluck('album.id')->filter()->unique()))
+            ->get(['id', 'portfolio_album_id']) : collect();
+        [$appreciated, $appreciatedAlbums] = [$mine->pluck('id')->flip(), $mine->pluck('portfolio_album_id')->filter()->flip()];
 
-        $data = collect($page->items())->map(function (PortfolioItem $item) use ($appreciated): ?array {
+        $data = collect($page->items())->map(function (PortfolioItem $item) use ($appreciated, $appreciatedAlbums): ?array {
             $variants = $item->mediaAsset?->variants ?? [];
             $card = $variants['card'] ?? null;
             $large = $variants['large'] ?? $card;
@@ -140,11 +145,11 @@ class PortfolioFeedController extends Controller
                     'srcset' => ImageSrcset::from($variants),
                 ],
                 // Real counts, display only; the default order never reads them (WP-2.3).
-                // An album's card adds up its photos; admin picks (`curated`) are always single photos.
-                'appreciations' => (int) ($item->card_appreciations ?? $item->appreciations_count),
+                // An album is appreciated as a whole, also from an admin pick (`curated`), which is a single photo.
+                'appreciations' => (int) ($item->album ? $item->album->public_appreciations : $item->appreciations_count),
                 'views' => (int) ($item->card_views ?? $item->views_count),
                 'photos' => (int) ($item->card_photos ?? 1),
-                'appreciated' => $appreciated->has($item->id),
+                'appreciated' => $item->album ? $appreciatedAlbums->has($item->album->id) : $appreciated->has($item->id),
                 'album' => $item->album ? ['id' => $item->album->ulid, 'title' => $item->album->title] : null,
                 // Accepted, publicly eligible credits on the photo's album (WP-2.17); display only, never ranking.
                 'collaborators' => $item->album ? PublicSupplierResource::collaborators($item->album->publicCollaborators) : [],
