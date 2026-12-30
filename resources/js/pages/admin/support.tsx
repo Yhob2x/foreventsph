@@ -89,7 +89,7 @@ export function AdminSupportPage() {
   )
 
   return (
-    <AdminPage title="Customer support" intro="Tickets from customers and suppliers, and questions visitors sent through Help. Visitors get your answer in Help, and by email once a mail provider is set up.">
+    <AdminPage title="Customer support" intro="Tickets from customers and suppliers, and questions visitors sent through Help. Visitors get your answer in Help, and by email.">
       <Overview />
       <StatusChips label="Show" value={status} options={VIEWS} onChange={(value) => filter({ status: value === 'needs_answer' ? '' : value })} />
       <FilterBar className="grid-cols-2">

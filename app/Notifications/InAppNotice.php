@@ -16,14 +16,11 @@ use Illuminate\Support\Facades\Notification as Notifier;
  */
 class InAppNotice extends Notification
 {
-    /** What somebody waits for or has to act on. One new-message notice covers a burst (InquiryMessageService). */
+    /** Only a sale, money, or an answer somebody waits for: the mail goes through one Gmail account with a daily limit (WP-9.28). */
     public const EMAILED = [
-        'inquiry.received', 'inquiry.message', 'offer.message', 'lead.new', 'lead.contact_shared', 'proposal.accepted', // suppliers
-        'supplier.published', 'supplier.rejected', 'verification.verified', 'verification.needs_info', 'verification.rejected',
-        'supplier.reminder_go_live', 'verification.reminder', // one per step (WP-9.20)
-        'proposal.received', 'proposal.backed_out', 'event_request.no_match', 'event_request.all_declined', // customers
-        'support.reply', 'support.update', // anyone with an account (WP-9.15, WP-9.18)
-        'support.new', 'support.message', 'support.reopened', // admins (WP-9.18)
+        'inquiry.received', 'lead.new', 'proposal.accepted', 'payment_confirmed', 'supplier.published', // suppliers
+        'proposal.received', // customers
+        'support.reply', // anyone with an account
     ];
 
     public function __construct(

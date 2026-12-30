@@ -29,6 +29,6 @@ class NoticeMail extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)->subject("{$this->title} | foreventsPh")->view(['mail.supplier-message', 'mail.supplier-message-text'],
-            ['subject' => $this->title, 'paragraphs' => [$this->body, 'Sign in to see it: '.url($this->link)]]);
+            ['subject' => $this->title, 'paragraphs' => [$this->body], 'action' => ['label' => 'Open foreventsPh', 'url' => url($this->link)]]);
     }
 }

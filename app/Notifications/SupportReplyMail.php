@@ -29,6 +29,7 @@ class SupportReplyMail extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)->subject('Answer to your question | foreventsPh')->view(['mail.supplier-message', 'mail.supplier-message-text'],
-            ['subject' => 'Answer to your question', 'paragraphs' => [$this->body, 'You get this email because this address was left in the Help chat. To write again, open Help: '.url('/contact')]]);
+            ['subject' => 'Answer to your question', 'paragraphs' => [$this->body, 'You get this email because this address was left in the Help chat. To write again, open Help.'],
+                'action' => ['label' => 'Open Help', 'url' => url('/contact')]]);
     }
 }
