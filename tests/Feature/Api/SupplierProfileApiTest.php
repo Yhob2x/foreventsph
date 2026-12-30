@@ -378,6 +378,7 @@ class SupplierProfileApiTest extends TestCase
     {
         $this->actingAs($this->owner)->postJson('/api/v1/supplier/businesses', ['name' => 'Test Supplier Second Brand'])
             ->assertCreated()
+            ->assertJsonPath('data.show_address', false)
             ->assertJsonPath('data.slug', 'test-supplier-second-brand')
             ->assertJsonPath('data.status', 'draft')
             ->assertJsonPath('data.role', 'owner');

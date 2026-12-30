@@ -90,7 +90,8 @@ class SupplierProfileService
             $this->audit->record('supplier.created', $user, $supplier, changes: ['fields' => array_keys($data)]);
             $this->completeness->refresh($supplier);
 
-            return $supplier;
+            // Read again: columns left to their database default (show_address) are null on the new model.
+            return $supplier->refresh();
         });
     }
 
