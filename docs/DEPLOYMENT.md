@@ -382,6 +382,8 @@ sudo systemctl enable --now foreventsph-queue
 
 ```
 * * * * * www-data cd /var/www/foreventsph/current && php artisan schedule:run >> /dev/null 2>&1
+# Only when photos go to Google Drive (ADR-0010). Any time works; 18:00 UTC is 02:00 in the Philippines
+0 18 * * * www-data cd /var/www/foreventsph/current && php artisan photos:to-drive >> /dev/null 2>&1
 ```
 
 The Laravel scheduler runs `verification:evidence-purge` daily. This task deletes private verification evidence 90 days after a decision unless the record is marked disputed. Configure the cron entry above in each deployed environment; verify it with `php artisan schedule:list`.
@@ -420,6 +422,7 @@ Create the file on the server (`shared/.env`, mode 640). Never commit it, and ne
 | `LOG_STACK` / `LOG_LEVEL` | `daily` / `warning` [R] |
 | `DB_*` | the least-privilege runtime user (§4.7) |
 | `FILESYSTEM_DISK`, `AWS_*` | leave as in `.env.example`: they do nothing for photos yet. Photos and proof files are always written to `storage/app` on the server, so that folder must be on a disk that survives a release and a restart (`shared/storage`, §5.1). Object storage needs a code change first (OD-09) |
+| `GOOGLE_DRIVE_*` | client id, secret and refresh token for `photos:to-drive` (ADR-0010); empty: photos stay on the server |
 | `MAIL_*` | approved provider (OD-16). `MAIL_FROM_NAME=foreventsPh`, sender on the approved domain |
 
 After any `.env` change, run `php artisan config:cache` and reload PHP-FPM.
@@ -510,7 +513,7 @@ Targets (NFR-06): **RPO ≤ 24 h, RTO ≤ 8 h.**
   `--single-transaction` takes a consistent snapshot of InnoDB without locking tables. Credentials sit in a `chmod 600` options file, never on the command line. Encryption uses `age` or `gpg` with a public key; **the private key is not stored on the server**.
 - **Off-site:** after each run, upload the encrypted file to a separate bucket or provider from the media bucket (OD-09), with versioning or object lock if available.
 - **Retention:** **14 daily + 8 weekly** copies (the Sunday dump is kept as the weekly copy). Older copies are deleted by a lifecycle rule or the backup script.
-- **Media:** copy `shared/storage/app` off-site after each database backup, encrypted like the dumps: it holds the photos and the private proof files. A database backup alone does not bring photos back. If media moves to object storage (OD-09), enable versioning on the bucket instead.
+- **Media:** copy `shared/storage/app` off-site after each database backup, encrypted like the dumps: it holds the photos and the private proof files. A database backup alone does not bring photos back. Photos moved to Google Drive are not in this folder: copy the Drive folder too. If media moves to object storage (OD-09), enable versioning on the bucket instead.
 - **Secrets:** the production `.env`/`APP_KEY` and the backup decryption key go in the owner's password manager, **not** next to the dumps.
 
 ### 7.2 Restore drill

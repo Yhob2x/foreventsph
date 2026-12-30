@@ -34,7 +34,7 @@ foreventsph/                    one git repo → github.com/Yhob2x/foreventsph (
 - Page loads get their data as Inertia props from web routes (`routes/web.php`); in-page actions call the same app's JSON API (`/api/v1`, same origin). Page access (signed in, role) is enforced by web middleware, not by React.
 - Admin sign-in and password reset go through **Laravel Fortify** (`app/Providers/FortifyServiceProvider.php`); suppliers sign in with Google.
 - Laravel owns all business logic, validation (Form Requests), authorization (Policies/Gates) and data access. Never rely on frontend-only permission checks.
-- MySQL 8 InnoDB with foreign keys, indexes and transactions for critical operations. No image binaries in MySQL; store files via Laravel Filesystem (local → S3-compatible).
+- MySQL 8 InnoDB with foreign keys, indexes and transactions for critical operations. No image binaries in MySQL; store files via Laravel Filesystem; supplier photos move to Google Drive with `photos:to-drive` (ADR-0010).
 - Session-cookie auth (Sanctum stateful API on the same origin). No secrets in `VITE_*` variables.
 - Subscription prices, limits and entitlements live in the database, never hard-coded.
 

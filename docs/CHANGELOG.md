@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-30 - Photos on Google Drive (WP-9.26)
+
+- **Owner request:** photos are uploaded to local storage first, then moved to Google Drive, and the site shows them from there (ADR-0010). No migration and no new package.
+- **`php artisan photos:to-drive`** moves portfolio photos, logos and covers, and deletes each local file only after Drive confirms it is complete. It runs only when called, by hand or by a Hostinger cron job. Photos that fail stay local and are tried in the next run.
+- **Photo addresses stay the same.** Google is never contacted by the visitor's browser. A photo without a local copy is fetched from the private Drive folder and kept for up to 7 days.
+- **`php artisan photos:from-drive`** brings every photo back.
+- Verification proofs and other private documents stay on the server.
+
 ## 2026-12-28 - Faster first visit (WP-9.25)
 
 - **Owner request:** make the first visit faster too. No migration; run `npm install` and `npm run build`.
