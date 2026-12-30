@@ -11,6 +11,7 @@ import { StatusPill } from '@/components/admin/status-badge'
 import { StatusChips } from '@/components/admin/status-chips'
 import { QueueSearch } from '@/components/admin/queue-search'
 import { FormAlert } from '@/components/auth/form-alert'
+import { ReceiptButton } from '@/components/receipt-button'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -21,7 +22,7 @@ import { publicationReviewUrl } from '@/lib/admin/review-api'
 import { toApiError, type ApiError } from '@/lib/api'
 import { formatDate, formatDateTime, humanize } from '@/lib/admin/format'
 import {
-  adminIncomeKey, adminPaymentsKey, adminPlansKey, adminSubscriptionsKey, changeSubscription, confirmPayment, endSubscription, extendSubscription, getPaymentSummary, getPlans, grantSubscription,
+  adminIncomeKey, adminPaymentsKey, adminPlansKey, adminReceiptUrl, adminSubscriptionsKey, changeSubscription, confirmPayment, endSubscription, extendSubscription, getPaymentSummary, getPlans, grantSubscription,
   listPayments, listSubscriptions, METHOD_LABEL, peso, refundPayment, rejectPayment, type AdminPayment, type AdminSubscription, type PaymentFilter, type SubscriptionFilter,
 } from '@/lib/admin/billing'
 import { useListParams } from '@/lib/admin/use-list-params'
@@ -189,6 +190,7 @@ function PaymentsSection({ canAdjust }: SectionProps) {
                 <Cell label="Reference">
                   <span className="grid min-w-0 gap-1">
                     <span className="break-all">{payment.payer_reference ?? '—'}</span>
+                    {payment.has_receipt && <ReceiptButton src={adminReceiptUrl(payment.id)} about={`${payment.supplier.name}, ${bought(payment)}, ${peso(payment.amount)}`} className={rowButtonClass} />}
                     <SameReference payments={payment.same_reference} />
                   </span>
                 </Cell>

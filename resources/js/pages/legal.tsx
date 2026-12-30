@@ -124,6 +124,7 @@ export function PrivacyPage() {
         <ul>
           <li><strong>Suppliers:</strong> your name, email and Google account ID when you sign in with Google; the business details, contact links, photos, services and packages you enter.</li>
           <li><strong>Verification:</strong> the proof that your business is active, which you choose to send. We never ask for government ID.</li>
+          <li><strong>Payments:</strong> the receipt picture you send for a plan or a featured week, and its reference number if you enter it.</li>
           <li><strong>Customers sending an inquiry:</strong> your name, an optional email or mobile number, your preferred contact method, event details and message, plus your consent with its time and wording version.</li>
           <li><strong>Event plans:</strong> what you and the people you invite write in a plan, and the email addresses you invite.</li>
           <li><strong>Security:</strong> a scrambled (hashed) form of your IP address to stop spam and abuse, and records of admin actions.</li>
@@ -144,6 +145,7 @@ export function PrivacyPage() {
           <li>Supplier business profiles are public, showing only what the supplier chooses to publish.</li>
           <li>A customer's contact and event details are never public. They are shared only with the supplier the customer sends an inquiry to.</li>
           <li>An event plan is private to you and the people you invite. If you publish it, others see and may copy the version you previewed, under the name you chose. It never includes your event date, notes, spending or people. If you unpublish it, copies already made stay with their owners.</li>
+          <li>A payment receipt is private: only the business owner and foreventsPh administrators can open it.</li>
           <li>Google handles sign-in. Messenger is run by Meta: what you send there follows Meta's privacy policy.</li>
           <li>We do not sell personal data, show ads, or use outside analytics tools.</li>
         </ul>
@@ -158,7 +160,7 @@ export function PrivacyPage() {
           <li>Account and contact details: while the account exists, plus 30 days after a deletion request.</li>
           <li>Inquiries, messages and event requests: 12 months after the event date, then made anonymous. This also applies to inquiries sent without an account, and to those a supplier keeps after you delete your account. An inquiry without an event date: 12 months after it was sent.</li>
           <li>Event plans: while your account exists. A deleted plan is erased after 30 days.</li>
-          <li>Deleted businesses: contact details, texts, services, packages and photo files are erased after 30 days. The business name and payment records stay.</li>
+          <li>Deleted businesses: contact details, texts, services, packages and photo files are erased after 30 days. The business name and payment records, with their receipts, stay.</li>
           <li>Verification proof: deleted 90 days after the decision, unless the decision is disputed.</li>
           <li>Raw IP addresses in logs: 30 days or less.</li>
         </ul>

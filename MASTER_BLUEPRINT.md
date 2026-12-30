@@ -107,9 +107,9 @@ Photography, Videography, Catering, Venues, Event Styling & Florists, Event Coor
 | Plan | Monthly | Portfolio photos |
 |---|---:|---:|
 | Free | ₱0 | 12 |
-| Pro | ₱399 (₱3,990 a year) | 60 |
+| Pro | ₱299 (₱2,990 a year) | 60 |
 
-Owner decision 2026-12-25: two plans. Premium is retired; a business that has it keeps it until its end date. These values are **seed data, not constants**. Tax treatment is [TBD] (BR-234).
+Owner decision 2026-12-25: two plans; prices of 2026-12-30. Premium is retired; a business that has it keeps it until its end date. These values are **seed data, not constants**. Tax treatment is [TBD] (BR-234).
 
 ---
 
@@ -394,7 +394,7 @@ Direct inquiries are not a plan feature: they are open on every plan (§2.2). Th
 | Refunds | Recorded in `subscription_payments` / `payment_transactions` with reason and admin |
 | Admin adjustment | Manual extension or comp plan, audited |
 
-Payment gateway: [TBD] (OD-06). Phase 4 may start with **manual payment confirmation** by an admin (GCash or bank-transfer reference) before any gateway integration [R].
+Payment gateway: [TBD] (OD-06). Phase 4 may start with **manual payment confirmation** by an admin (QR code and receipt, WP-4.10, owner 2026-12-30) before any gateway integration [R].
 
 ---
 
@@ -586,7 +586,7 @@ Free → paid conversion · MRR (monthly recurring revenue, not presented as pro
 | OD-01 | Production domain(s) (e.g. app/api subdomains) | Sanctum cookies, CORS, SEO, email | Local only |
 | OD-02 | **Approved 2026-12-19:** supplier submits flexible evidence that demonstrates the business is real and actively operating; an administrator manually reviews and accepts or rejects it. No government ID or personal identity document is required or collected. | Phase 1 verification | Flexible business-activity evidence; manual admin review |
 | OD-03 | Guest inquiry and Messenger handoff | Phase 1 | Yes. No customer email/OTP verification. Customer submits an inquiry form; ForeventsPH stores it, copies a formatted message to clipboard, then opens the supplier's Messenger link. Customer manually pastes and sends. Consent, rate limits and spam controls apply. A guest must leave a mobile number or an email (owner 2026-12-26). |
-| OD-04 | **Approved 2026-12-25:** Free ₱0 and Pro ₱399 a month or ₱3,990 a year. No other discounts. | Phase 4 | As approved |
+| OD-04 | **Approved 2026-12-25, prices changed 2026-12-30:** Free ₱0 and Pro ₱299 a month or ₱2,990 a year (before: ₱399 and ₱3,990). No other discounts. | Phase 4 | As approved |
 | OD-05 | **Approved 2026-12-25:** two plans, as in §10.2 and `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`. | Phase 4 | As approved |
 | OD-06 | Payment gateway (e.g. PayMongo, Xendit) or manual payments first | Phase 4 | Manual confirmation first |
 | OD-07 | **Approved 2026-12-25:** up to 3 places above the results for a category and town, labeled "Featured". A business on Pro buys a week (Monday to Sunday) for ₱99 (owner 2026-12-26; ₱199 before), as in `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`. Never mixed with organic ranking. | Phase 4 | As approved |

@@ -12,8 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * A payment for a subscription period (WP-4.2) or a featured week (WP-4.9, no subscription). Manual (OD-06): the supplier submits a GCash or bank reference,
- * an admin confirms or rejects it. `notes` are admin only. Never deleted.
+ * A payment for a subscription period (WP-4.2) or a featured week (WP-4.9, no subscription). Manual (OD-06): the supplier sends the receipt (WP-4.10) and
+ * may add its reference, an admin confirms or rejects it. `notes` are admin only. Never deleted.
  */
 class SubscriptionPayment extends Model
 {
@@ -24,8 +24,8 @@ class SubscriptionPayment extends Model
     /** Allowed between the letters and digits of a payer reference, and left out when references are compared. */
     public const REFERENCE_SEPARATORS = [' ', '-', '.', '/', '#', ':', '_'];
 
-    /** At least four letters or digits, and plain characters only: a look-alike space or dash would hide that a reference was used before. */
-    public const REFERENCE_RULES = ['bail', 'required', 'string', 'min:4', 'max:100', 'regex:~^(?:[ \\-./#:_]*[A-Za-z0-9]){4}[A-Za-z0-9 \\-./#:_]*$~D'];
+    /** Optional: the receipt is the proof (WP-4.10). At least four letters or digits, and plain characters only: a look-alike space or dash would hide that a reference was used before. */
+    public const REFERENCE_RULES = ['bail', 'nullable', 'string', 'min:4', 'max:100', 'regex:~^(?:[ \\-./#:_]*[A-Za-z0-9]){4}[A-Za-z0-9 \\-./#:_]*$~D'];
 
     public const REFERENCE_MESSAGES = ['payer_reference.regex' => 'Enter the reference number of the receipt: at least 4 letters or numbers, without other signs than spaces and hyphens.'];
 

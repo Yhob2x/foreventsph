@@ -18,7 +18,7 @@ class PaymentResource extends JsonResource
     /** Admin view: adds the business and the admin-only notes. */
     public bool $forAdmin = false;
 
-    /** False for team members who are not the owner: the receipt number is the owner's. */
+    /** False for team members who are not the owner: the receipt and its number are the owner's. */
     public bool $showReference = true;
 
     /** @var Collection<int, SubscriptionPayment>|null Admin list only: other payments with the same method and reference. */
@@ -39,6 +39,7 @@ class PaymentResource extends JsonResource
             'status' => $this->status->value,
             'method' => $this->method->value,
             'payer_reference' => $this->showReference ? $this->payer_reference : null,
+            'has_receipt' => $this->showReference && $this->receipt_path !== null,
             'period_start' => $this->period_start?->toDateString(),
             'period_end' => $this->period_end?->toDateString(),
             'reject_reason' => $this->status_reason,

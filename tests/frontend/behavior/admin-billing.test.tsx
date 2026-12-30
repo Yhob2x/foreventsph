@@ -12,7 +12,7 @@ import { renderRoute } from '../support/render-with-providers'
 vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
 vi.mock('@/lib/admin/billing', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/billing')>()),
-  getPlans: vi.fn(), updatePlan: vi.fn(), updateBillingSettings: vi.fn(),
+  getPlans: vi.fn(), updatePlan: vi.fn(), updateBillingSettings: vi.fn(), savePaymentQr: vi.fn(), removePaymentQr: vi.fn(),
   listPayments: vi.fn(), confirmPayment: vi.fn(), rejectPayment: vi.fn(), refundPayment: vi.fn(), getPaymentSummary: vi.fn(),
   listSubscriptions: vi.fn(), extendSubscription: vi.fn(), endSubscription: vi.fn(), grantSubscription: vi.fn(), changeSubscription: vi.fn(),
   listFeatured: vi.fn(), createFeatured: vi.fn(), endFeatured: vi.fn(),
@@ -137,6 +137,28 @@ describe('admin plans', () => {
     await waitFor(() => expect(api.updatePlan).toHaveBeenCalledWith('pro', { limits: { 'portfolio.max_photos': '20' } }))
   })
 
+  it('uploads, shows and removes the QR code suppliers pay with', async () => {
+    const user = userEvent.setup()
+    api.savePaymentQr.mockResolvedValue({ ...catalogue, settings: { ...catalogue.settings, payment_qr: 'abc123' } })
+    api.removePaymentQr.mockResolvedValue(catalogue)
+    renderRoute('/admin/plans')
+    const file = new File(['x'], 'qr.png', { type: 'image/png' })
+    await user.upload(await screen.findByLabelText('Upload the QR code'), file)
+    expect(await screen.findByRole('img', { name: 'The QR code suppliers pay with now' })).toHaveAttribute('src', '/api/v1/admin/billing-settings/payment-qr?v=abc123')
+    expect(api.savePaymentQr.mock.calls[0][0]).toBe(file)
+    await user.click(screen.getByRole('button', { name: 'Remove QR code' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Remove the QR code?' })).getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByLabelText('Upload the QR code')).toBeInTheDocument()
+  })
+
+  it('opens the receipt of a waiting payment', async () => {
+    const user = userEvent.setup()
+    api.listPayments.mockResolvedValue(page([{ ...payment('01jpay00000000000000000001', 'pending'), has_receipt: true }]))
+    renderRoute('/admin/payments')
+    await user.click(await screen.findByRole('button', { name: 'View receipt: Bloom Studio, Pro, ₱199' }))
+    expect(within(screen.getByRole('dialog', { name: 'Receipt' })).getByRole('img')).toHaveAttribute('src', '/api/v1/admin/payments/01jpay00000000000000000001/receipt')
+  })
+
   it('saves the payment instructions the admin enters', async () => {
     const user = userEvent.setup()
     api.updateBillingSettings.mockResolvedValue(catalogue)
@@ -156,7 +178,7 @@ describe('admin plans', () => {
     api.updateBillingSettings.mockResolvedValue(catalogue)
     renderRoute('/admin/plans')
     const box = await screen.findByLabelText('Payment instructions')
-    expect(box).toHaveAttribute('placeholder', expect.stringContaining('Send the exact amount shown to [business name].\nGCash: [number]'))
+    expect(box).toHaveAttribute('placeholder', expect.stringContaining('Send the exact amount shown to [business name].\nScan the QR code, or send to GCash [number].'))
     expect(box).toHaveAttribute('placeholder', expect.stringContaining('Need an invoice? [how to ask]'))
     await user.click(screen.getByRole('button', { name: 'Save payments setup' }))
     expect(api.updateBillingSettings).toHaveBeenCalledWith({ payment_instructions: '', subscription_grace_days: 7, featured_week_price: '199.00', featured_week_min_businesses: 8 })

@@ -58,6 +58,7 @@ export const AUDIT_ACTION_LABEL: Partial<Record<string, string>> = {
   'moderation.review_refused': 'Review request answered, decision kept',
   'moderation.review_requested': 'Review of a decision requested',
   'payment.confirmed': 'Payment confirmed',
+  'payment.receipt_viewed': 'Payment receipt opened',
   'payment.refunded': 'Payment refunded',
   'payment.rejected': 'Payment rejected',
   'payment.submitted': 'Payment sent',

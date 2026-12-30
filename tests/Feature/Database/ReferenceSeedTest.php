@@ -55,7 +55,7 @@ class ReferenceSeedTest extends TestCase
         // Two plans (owner 2026-12-25). Pro is not offered until an admin turns it on (P4-1).
         $this->assertSame(['free', 'pro'], SubscriptionPlan::orderBy('sort_order')->pluck('code')->all());
         $pro = SubscriptionPlan::where('code', 'pro')->sole();
-        $this->assertSame(['399.00', '3990.00', true, false], [$pro->price_monthly, $pro->price_annual, $pro->is_active, $pro->is_public]);
+        $this->assertSame(['299.00', '2990.00', true, false], [$pro->price_monthly, $pro->price_annual, $pro->is_active, $pro->is_public]);
 
         $limits = fn (SubscriptionPlan $plan): array => SubscriptionLimit::with('feature')->where('subscription_plan_id', $plan->id)->get()
             ->mapWithKeys(fn ($l) => [$l->feature->feature_key => $l->value])->sortKeys()->all();

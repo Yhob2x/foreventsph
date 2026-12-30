@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { toApiError } from '@/lib/api'
-import { adminPlansKey, getPlans, peso, updateBillingSettings, updatePlan, type AdminPlan, type PlanCatalogue, type PlanFeature } from '@/lib/admin/billing'
+import { adminPaymentQrUrl, adminPlansKey, getPlans, peso, removePaymentQr, savePaymentQr, updateBillingSettings, updatePlan, type AdminPlan, type PlanCatalogue, type PlanFeature } from '@/lib/admin/billing'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { toast } from '@/lib/toast'
 
@@ -183,8 +183,7 @@ function PlanCard({ plan, features, open, onToggle, onSaved }: PlanCardProps) {
 
 /** Only a hint in the empty field: the owner writes the real details, and an untouched field stays empty. */
 const INSTRUCTIONS_START = `Send the exact amount shown to [business name].
-GCash: [number] · Bank: [bank, account name, account number]
-Then enter the reference number here. We check payments within one working day and tell you in foreventsPh.
+Scan the QR code, or send to GCash [number]. Then attach your receipt here. We check payments within one working day and tell you in foreventsPh.
 Need an invoice? [how to ask]`
 
 function PaymentsSetup({ settings, onSaved }: { settings: PlanCatalogue['settings']; onSaved: (data: PlanCatalogue) => void }) {
@@ -202,7 +201,7 @@ function PaymentsSetup({ settings, onSaved }: { settings: PlanCatalogue['setting
         <h2 id="payments-setup" className="text-lg font-semibold">Payments setup</h2>
         <div className={field}>
           <label htmlFor="payment-instructions" className="font-medium">Payment instructions</label>
-          <span id="instructions-hint" className="text-muted-foreground">Your GCash or bank details. Suppliers cannot pay without them.</span>
+          <span id="instructions-hint" className="text-muted-foreground">Shown with the QR code. Suppliers cannot pay while this is empty.</span>
           <textarea id="payment-instructions" value={instructions} maxLength={2000} rows={6} placeholder={INSTRUCTIONS_START} aria-describedby="instructions-hint" onChange={(event) => setInstructions(event.target.value)} className={textareaClass} />
         </div>
         <label className={`${field} sm:w-52`}>
@@ -222,6 +221,37 @@ function PaymentsSetup({ settings, onSaved }: { settings: PlanCatalogue['setting
         <FormAlert error={save.isError ? withFieldMessage(save.error) : null} />
         <div><Button type="submit" size="lg" className="h-11" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save payments setup'}</Button></div>
       </form>
+    </section>
+  )
+}
+
+/** The QR picture suppliers scan (WP-4.10). Saved at once, apart from the form above it. */
+function PaymentQr({ version, onSaved }: { version: string | null; onSaved: (data: PlanCatalogue, message: string) => void }) {
+  const [asking, setAsking] = useState(false)
+  const save = useMutation({ mutationFn: savePaymentQr, onSuccess: (data) => onSaved(data, 'QR code saved.') })
+  const remove = useMutation({ mutationFn: removePaymentQr, onSuccess: (data) => onSaved(data, 'QR code removed.') })
+  const busy = save.isPending || remove.isPending
+  const failure = save.error ?? remove.error
+  return (
+    <section aria-labelledby="payment-qr" className="grid gap-4 rounded-lg border border-border p-4 sm:p-5">
+      <div>
+        <h2 id="payment-qr" className="text-lg font-semibold">Payment QR code</h2>
+        <p id="payment-qr-hint" className="text-sm text-muted-foreground">The picture from GCash that suppliers scan to pay you. A JPG, PNG or WebP picture, up to 10 MB. Check that the name on it is yours.</p>
+      </div>
+      {version ? <img src={adminPaymentQrUrl(version)} alt="The QR code suppliers pay with now" className="w-52 rounded-lg border border-border" /> : <p className="text-sm">No QR code yet. Suppliers see only the payment instructions.</p>}
+      <label className={field}>
+        <span className="font-medium">{version ? 'Replace the QR code' : 'Upload the QR code'}</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="payment-qr-hint" disabled={busy} className="min-h-11 text-sm" onChange={(event) => {
+          const file = event.target.files?.[0]
+          remove.reset()
+          if (file) save.mutate(file)
+          event.target.value = ''
+        }} />
+      </label>
+      <p role="status" className="text-sm empty:hidden">{save.isPending && 'Uploading…'}</p>
+      <FormAlert error={failure ? withFieldMessage(failure) : null} />
+      {version && <div><Button type="button" variant="outline" size="lg" className="h-11" disabled={busy} onClick={() => { save.reset(); setAsking(true) }}>Remove QR code</Button></div>}
+      <ConfirmDialog open={asking} title="Remove the QR code?" description="Suppliers then see only the payment instructions." confirmLabel="Remove" onConfirm={() => { setAsking(false); remove.mutate() }} onClose={() => setAsking(false)} />
     </section>
   )
 }
@@ -251,7 +281,8 @@ export function AdminPlansPage() {
                 open={!!open[plan.code]} onToggle={(value) => setOpen((current) => ({ ...current, [plan.code]: value }))} onSaved={(data, name) => saved(`${name} saved.`)(data)} />
             ))}
           </div>
-          <PaymentsSetup key={JSON.stringify(query.data.settings)} settings={query.data.settings} onSaved={saved('Payments setup saved.')} />
+          <PaymentQr version={query.data.settings.payment_qr ?? null} onSaved={(data, message) => saved(message)(data)} />
+          <PaymentsSetup key={JSON.stringify({ ...query.data.settings, payment_qr: null })} settings={query.data.settings} onSaved={saved('Payments setup saved.')} />
         </>
       )}
     </AdminPage>

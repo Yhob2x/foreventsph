@@ -1,6 +1,6 @@
 import { peso as formatPeso } from '@/lib/format/price'
 import { z } from 'zod'
-import { api, toApiError } from '@/lib/api'
+import { api, API_BASE, toApiError, UPLOAD_TIMEOUT } from '@/lib/api'
 
 /** Mirrors App\Http\Controllers\Api\Admin\{Plan,Payment,Subscription,FeaturedPlacement}Controller (WP-4.1, 4.2, 4.4). */
 const money = z.union([z.string(), z.number()]).transform(String)
@@ -19,7 +19,7 @@ const catalogueSchema = z.object({
   data: z.object({
     plans: z.array(planSchema),
     features: z.array(featureSchema),
-    settings: z.object({ payment_instructions: z.string().nullable(), subscription_grace_days: z.number(), featured_week_price: money, featured_week_min_businesses: z.number() }),
+    settings: z.object({ payment_instructions: z.string().nullable(), /** Changes with the QR picture (WP-4.10). */ payment_qr: z.string().nullish(), subscription_grace_days: z.number(), featured_week_price: money, featured_week_min_businesses: z.number() }),
   }),
 })
 
@@ -30,7 +30,7 @@ const paymentSchema = z.object({
   id: z.string(), plan: planRef.nullable(), billing_interval: z.enum(['monthly', 'annual']).nullable(),
   week: z.object({ category: nameSlug, location: nameSlug, starts_on: z.string(), ends_on: z.string(), state: weekState, refund_requested: z.boolean(), suggested_refund: money }).nullable(), amount: money,
   status: z.enum(['pending', 'confirmed', 'failed', 'refunded', 'partially_refunded', 'void']),
-  method: z.enum(['gcash_manual', 'bank_transfer_manual']), payer_reference: z.string().nullable(),
+  method: z.enum(['gcash_manual', 'bank_transfer_manual']), payer_reference: z.string().nullable(), has_receipt: z.boolean().optional(),
   period_start: z.string().nullable(), period_end: z.string().nullable(),
   reject_reason: z.string().nullable(), refunded_amount: money.nullable(), refund_reason: z.string().nullable(),
   created_at: z.string(), confirmed_at: z.string().nullable(),
@@ -90,6 +90,16 @@ export const updatePlan = (code: string, input: PlanInput) => send(api.patch(`/a
 export const updateBillingSettings = (input: { payment_instructions?: string; subscription_grace_days?: number; featured_week_price?: string; featured_week_min_businesses?: number }) =>
   send(api.patch('/admin/billing-settings', input), catalogueSchema).then((body) => body.data)
 
+const QR = '/admin/billing-settings/payment-qr'
+export const adminPaymentQrUrl = (version: string) => `${API_BASE}${QR}?v=${version}`
+export function savePaymentQr(image: File) {
+  const form = new FormData()
+  form.append('image', image)
+  return send(api.post(QR, form, { timeout: UPLOAD_TIMEOUT }), catalogueSchema).then((body) => body.data)
+}
+export const removePaymentQr = () => send(api.delete(QR), catalogueSchema).then((body) => body.data)
+
+export const adminReceiptUrl = (paymentId: string) => `${API_BASE}/admin/payments/${id(paymentId)}/receipt`
 export const listPayments = (status: PaymentFilter, q = '', page = 1) => send(api.get('/admin/payments', { params: { status, q: q || undefined, page } }), z.object({ data: z.array(paymentSchema), meta }))
 export const confirmPayment = (paymentId: string, note: string) => send(api.post(`/admin/payments/${id(paymentId)}/confirm`, { note: note || null }), one(paymentSchema))
 export const rejectPayment = (paymentId: string, reason: string) => send(api.post(`/admin/payments/${id(paymentId)}/reject`, { reason }), one(paymentSchema))

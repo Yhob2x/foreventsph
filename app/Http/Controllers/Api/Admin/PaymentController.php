@@ -6,15 +6,18 @@ use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Billing\PaymentResource;
 use App\Models\SubscriptionPayment;
+use App\Services\Billing\PaymentFiles;
 use App\Services\Billing\SubscriptionService;
+use App\Support\Audit\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** Manual payment queue (WP-4.2, OD-06): an admin checks the GCash or bank reference, then confirms or rejects. */
+/** Manual payment queue (WP-4.2, OD-06): an admin checks the receipt, then confirms or rejects. */
 class PaymentController extends Controller
 {
     public function __construct(private readonly SubscriptionService $billing) {}
@@ -94,6 +97,15 @@ class PaymentController extends Controller
     private static function referenceKey(SubscriptionPayment $payment): string
     {
         return $payment->method->value.'|'.self::reference($payment);
+    }
+
+    /** The receipt the supplier sent (WP-4.10). Who opened it is recorded. */
+    public function receipt(Request $request, SubscriptionPayment $payment, AuditLogger $audit): StreamedResponse
+    {
+        $response = PaymentFiles::show($payment->receipt_path);
+        $audit->record('payment.receipt_viewed', $request->user(), $payment);
+
+        return $response;
     }
 
     public function confirm(Request $request, SubscriptionPayment $payment): PaymentResource

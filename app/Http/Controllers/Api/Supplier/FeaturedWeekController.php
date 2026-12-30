@@ -10,6 +10,7 @@ use App\Models\Location;
 use App\Models\SubscriptionPayment;
 use App\Models\Supplier;
 use App\Services\Billing\FeaturedWeekService;
+use App\Services\Billing\PaymentFiles;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
 use Illuminate\Http\JsonResponse;
@@ -66,8 +67,9 @@ class FeaturedWeekController extends Controller
             'starts_on' => ['bail', 'required', 'string', 'date_format:Y-m-d'],
             'method' => ['required', Rule::enum(PaymentMethod::class)],
             'payer_reference' => SubscriptionPayment::REFERENCE_RULES,
+            'receipt' => PaymentFiles::RULES,
             'idempotency_key' => ['required', 'string', 'min:16', 'max:64'],
-        ], SubscriptionPayment::REFERENCE_MESSAGES);
+        ], SubscriptionPayment::REFERENCE_MESSAGES + PaymentFiles::messages('receipt'));
         [$payment, $created] = $this->weeks->book($supplier, $request->user(), $data);
 
         return (new PaymentResource($payment->load(PaymentResource::WITH)))->response()->setStatusCode($created ? 201 : 200);

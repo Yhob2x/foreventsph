@@ -5,6 +5,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { ConfirmButton } from '@/components/supplier/confirm-button'
 import { FeaturedWeeks } from '@/components/supplier/featured-weeks'
+import { ReceiptButton } from '@/components/receipt-button'
 import { PaymentFields } from '@/components/supplier/payment-fields'
 import { PlanGroups, PlanRowList, PlanTable } from '@/components/supplier/plan-compare'
 import { TrialButton } from '@/components/supplier/trial-button'
@@ -17,7 +18,7 @@ import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { cn } from '@/lib/utils'
 import {
-  annualOffer, billingKey, cancelPlan, checkout, fetchBilling, manilaDate, METHOD_LABEL, PAYMENT_STATUS_LABEL, pesoExact, planRows, resumePlan, withdrawPayment,
+  annualOffer, billingKey, cancelPlan, checkout, fetchBilling, manilaDate, METHOD_LABEL, PAYMENT_STATUS_LABEL, paymentQrUrl, pesoExact, planRows, receiptUrl, resumePlan, withdrawPayment,
   type Billing, type CheckoutBody, type PlanOffer, type Subscription,
 } from '@/lib/supplier/billing'
 
@@ -83,15 +84,15 @@ function CurrentPlan({ billing, headingRef }: { billing: Billing; headingRef: Re
   )
 }
 
-function CheckoutDialog({ businessId, plan, current, instructions, onClose, onSent, headingRef }: { businessId: string; plan: PlanOffer; current: Subscription | null; instructions: string; onClose: () => void; onSent: () => void; headingRef: RefObject<HTMLHeadingElement | null> }) {
+function CheckoutDialog({ businessId, plan, current, instructions, qr, onClose, onSent, headingRef }: { businessId: string; plan: PlanOffer; current: Subscription | null; instructions: string; qr: string | null; onClose: () => void; onSent: () => void; headingRef: RefObject<HTMLHeadingElement | null> }) {
   // One key per open dialog: a retry or double submit returns the same payment instead of a second one.
   const [key] = useState(() => crypto.randomUUID())
   const [interval, setBillingInterval] = useState(() => startInterval(plan, current))
-  const [method, setMethod] = useState<CheckoutBody['method']>('gcash_manual')
+  const [receipt, setReceipt] = useState<File | null>(null)
   const [reference, setReference] = useState('')
   const sent = useRef(false)
   const submit = useMutation({
-    mutationFn: () => checkout(businessId, { plan_code: plan.code, billing_interval: interval, method, payer_reference: reference.trim(), idempotency_key: key }),
+    mutationFn: (picture: File) => checkout(businessId, { plan_code: plan.code, billing_interval: interval, receipt: picture, payer_reference: reference.trim(), idempotency_key: key }),
     onSuccess: () => { sent.current = true; onSent() },
   })
   const renewal = isRenewal(plan, interval, current)
@@ -101,12 +102,12 @@ function CheckoutDialog({ businessId, plan, current, instructions, onClose, onSe
   const periodEnd = current?.current_period_end ? manilaDate(current.current_period_end) : null
   const [openedAt] = useState(() => new Date())
   const timeLeft = !!current?.current_period_end && new Date(current.current_period_end) > openedAt
-  const onSubmit = (event: FormEvent) => { event.preventDefault(); if (!submit.isPending) submit.mutate() }
+  const onSubmit = (event: FormEvent) => { event.preventDefault(); if (receipt && !submit.isPending) submit.mutate(receipt) }
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       {/* Once sent, the focus and the page move to the message above the plans, not back to the button that opened this. */}
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" onCloseAutoFocus={(event) => { if (sent.current) { event.preventDefault(); headingRef.current?.focus() } }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl" onCloseAutoFocus={(event) => { if (sent.current) { event.preventDefault(); headingRef.current?.focus() } }}>
         <DialogHeader>
           <DialogTitle>{renewal ? 'Renew' : 'Pay for'} {plan.name}</DialogTitle>
           {/* Announced again when another period changes it. */}
@@ -130,12 +131,11 @@ function CheckoutDialog({ businessId, plan, current, instructions, onClose, onSe
               ))}
             </fieldset>
           )}
-          <p className="text-sm">Amount to pay: <span className="font-semibold tabular-nums">{pesoExact(priceOf(interval))}</span></p>
-          <PaymentFields instructions={instructions} method={method} onMethod={setMethod} reference={reference} onReference={setReference} />
+          <PaymentFields amount={priceOf(interval)} instructions={instructions} qr={qr} receipt={receipt} onReceipt={setReceipt} reference={reference} onReference={setReference} />
           <FormAlert error={submit.isError ? withFieldMessage(submit.error) : null} />
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" size="lg" onClick={onClose}>Close</Button>
-            <Button type="submit" size="lg" disabled={submit.isPending}>{submit.isPending ? 'Sending…' : 'Send payment details'}</Button>
+            <Button type="submit" size="lg" disabled={!receipt || submit.isPending}>{submit.isPending ? 'Sending…' : 'Send for approval'}</Button>
           </div>
         </form>
       </DialogContent>
@@ -189,11 +189,12 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
           <dl className="mt-2 grid gap-1 text-sm">
             <div><dt className="inline text-muted-foreground">Plan: </dt><dd className="inline">{pending.plan?.name}</dd></div>
             <div><dt className="inline text-muted-foreground">Amount: </dt><dd className="inline tabular-nums">{pesoExact(pending.amount)}</dd></div>
-            <div><dt className="inline text-muted-foreground">Paid with: </dt><dd className="inline">{METHOD_LABEL[pending.method] ?? pending.method}</dd></div>
+            <div><dt className="inline text-muted-foreground">Paid to: </dt><dd className="inline">{METHOD_LABEL[pending.method] ?? pending.method}</dd></div>
             {pending.payer_reference && <div><dt className="inline text-muted-foreground">Reference: </dt><dd className="inline">{pending.payer_reference}</dd></div>}
           </dl>
           {owner && (
-            <div className="mt-4">
+            <div className="mt-4 flex flex-wrap items-start gap-3">
+              {pending.has_receipt && <ReceiptButton src={receiptUrl(businessId, pending.id)} about={`${pending.plan?.name}, ${pesoExact(pending.amount)}`} className="h-11" />}
               <ConfirmButton label="Withdraw" question={`Withdraw this payment? foreventsPh will not check it. If you already sent the money, keep it.${billing.plan_held && sub?.grace_ends_at && new Date(sub.grace_ends_at) < openedAt ? ' Your plan ends now if you withdraw.' : ''}`} confirmLabel="Yes, withdraw it" pending={withdraw.isPending} onConfirm={() => { clear(); withdraw.mutate(pending.id) }} />
             </div>
           )}
@@ -210,7 +211,7 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
       <section aria-labelledby="plans-heading">
         <h3 id="plans-heading" className="text-lg font-medium">Plans</h3>
         {!billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">{NOT_OPEN}</p>}
-        {billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">foreventsPh confirms each payment by hand after checking your reference number.</p>}
+        {billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">foreventsPh confirms each payment by hand after checking your receipt.</p>}
         {owner && suspended && billing.payment_instructions && <p className="mt-1 text-sm font-medium">You cannot pay for a plan while your business is suspended. Do not send money now.</p>}
         {owner && pending && billing.payment_instructions && <p className="mt-1 text-sm text-muted-foreground">Withdraw the payment that is waiting to choose another plan.</p>}
         <ul className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -254,6 +255,7 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
                   <span>{PAYMENT_STATUS_LABEL[payment.status] ?? payment.status}</span>
                 </p>
                 <p className="text-muted-foreground">{manilaDate(payment.created_at)} · {METHOD_LABEL[payment.method] ?? payment.method}</p>
+                {payment.has_receipt && payment.id !== pending?.id && <ReceiptButton src={receiptUrl(businessId, payment.id)} about={`${payment.week ? 'Featured week' : payment.plan?.name}, ${pesoExact(payment.amount)}, ${manilaDate(payment.created_at)}`} className="mt-2 h-11" />}
                 {payment.status === 'failed' && payment.reject_reason && <p className="mt-1">Reason: {payment.reject_reason}</p>}
                 {payment.refunded_amount && Number(payment.refunded_amount) > 0 && <p className="mt-1">Refunded {pesoExact(payment.refunded_amount)}{payment.refund_reason ? `: ${payment.refund_reason}` : ''}</p>}
               </li>
@@ -263,8 +265,8 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
       )}
 
       {choosing && billing.payment_instructions && (
-        <CheckoutDialog businessId={businessId} plan={choosing} current={sub} instructions={billing.payment_instructions} onClose={() => setChoosing(null)} headingRef={heading}
-          onSent={() => { setChoosing(null); void done('Payment details sent. foreventsPh checks them and tells you when your plan starts.')() }} />
+        <CheckoutDialog businessId={businessId} plan={choosing} current={sub} instructions={billing.payment_instructions} qr={paymentQrUrl(businessId, billing)} onClose={() => setChoosing(null)} headingRef={heading}
+          onSent={() => { setChoosing(null); void done('Receipt sent. foreventsPh checks it and tells you when your plan starts.')() }} />
       )}
     </div>
   )

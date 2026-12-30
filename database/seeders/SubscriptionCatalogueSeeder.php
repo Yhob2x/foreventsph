@@ -40,11 +40,11 @@ class SubscriptionCatalogueSeeder extends Seeder
     ];
 
     /**
-     * Pro is the only paid plan (WP-4.7, owner 2026-12-25; it took the limits of the retired Premium). Admins edit the
+     * Pro is the only paid plan (WP-4.7, owner 2026-12-25; it took the limits of the retired Premium; price: owner 2026-12-30). Admins edit the
      * values. Not offered until turned on.
      */
     public const PAID_PLANS = [
-        ['code' => 'pro', 'name' => 'Pro', 'price_monthly' => 399, 'price_annual' => 3990, 'sort_order' => 20, 'limits' => [
+        ['code' => 'pro', 'name' => 'Pro', 'price_monthly' => 299, 'price_annual' => 2990, 'sort_order' => 20, 'limits' => [
             'portfolio.max_photos' => '60', 'service_areas.max' => 'unlimited', 'analytics.level' => 'advanced',
             'featured.eligible' => 'true', 'leads.matching' => 'true', 'promo.premium_templates' => 'true',
             'catalog.max_photos' => '60', 'team.max_members' => '5', 'replies.saved' => 'true', 'quotations.branded' => 'true',

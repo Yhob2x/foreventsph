@@ -11,13 +11,16 @@ use App\Models\SubscriptionFeature;
 use App\Models\SubscriptionLimit;
 use App\Models\SubscriptionPlan;
 use App\Services\Billing\FeaturedWeekService;
+use App\Services\Billing\PaymentFiles;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
 use App\Support\Audit\AuditLogger;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Admin plan editor (WP-4.1, §10.1): prices, offering and limits live in the database. Every change is audited. */
 class PlanController extends Controller
@@ -47,6 +50,7 @@ class PlanController extends Controller
             ]),
             'settings' => [
                 'payment_instructions' => SubscriptionService::paymentInstructions(),
+                'payment_qr' => PaymentFiles::qrVersion(),
                 'subscription_grace_days' => SubscriptionService::graceDays(),
                 'featured_week_price' => FeaturedWeekService::price(),
                 'featured_week_min_businesses' => FeaturedWeekService::minBusinesses(),
@@ -163,5 +167,44 @@ class PlanController extends Controller
         });
 
         return $this->index();
+    }
+
+    public function qr(): StreamedResponse
+    {
+        return PaymentFiles::show(PaymentFiles::qrPath());
+    }
+
+    /** The QR picture suppliers scan to pay (WP-4.10). */
+    public function storeQr(Request $request, AuditLogger $audit): JsonResponse
+    {
+        $request->validate(['image' => PaymentFiles::RULES], PaymentFiles::messages('image'));
+        $this->changeQr($request, $audit, fn () => PaymentFiles::keepQr($request->file('image')));
+
+        return $this->index();
+    }
+
+    public function destroyQr(Request $request, AuditLogger $audit): JsonResponse
+    {
+        $this->changeQr($request, $audit, fn () => '');
+
+        return $this->index();
+    }
+
+    /** Money goes where this picture points, so every change is audited. @param  Closure(): string  $path */
+    private function changeQr(Request $request, AuditLogger $audit, Closure $path): void
+    {
+        DB::transaction(function () use ($request, $audit, $path): void {
+            $before = PaymentFiles::qrPath();
+            $after = $path();
+            if ($before === null && $after === '') {
+                return;
+            }
+            PlatformSetting::query()->firstOrNew(['setting_key' => PaymentFiles::QR_KEY])
+                ->forceFill(['value' => $after, 'value_type' => SettingValueType::String, 'updated_by_user_id' => $request->user()->id])->save();
+            $audit->record('billing.settings_updated', $request->user(), changes: ['payment_qr' => ['before' => $before, 'after' => $after ?: null]]);
+            if ($before !== null) {
+                DB::afterCommit(fn () => PaymentFiles::delete($before));
+            }
+        });
     }
 }

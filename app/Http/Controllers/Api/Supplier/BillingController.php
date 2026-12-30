@@ -13,6 +13,7 @@ use App\Http\Resources\Billing\SubscriptionResource;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
+use App\Services\Billing\PaymentFiles;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Entitlements\EntitlementService;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** The business's plan, offers and manual payments (WP-4.2). Members see it; only the owner pays or cancels. */
 class BillingController extends Controller
@@ -49,6 +51,8 @@ class BillingController extends Controller
             'pending_payment' => ($pending = $payments->where('purpose', SubscriptionPayment::PURPOSE_PLAN)->firstWhere('status', PaymentStatus::Pending)) ? $resource($pending) : null,
             'plans' => $plans->map(fn (SubscriptionPlan $plan) => self::offer($plan, $currentPlan->id === $plan->id))->values(),
             'payment_instructions' => $instructions === '' ? null : $instructions,
+            // Changes with the picture; null without one or for who cannot pay.
+            'payment_qr' => $canManage ? PaymentFiles::qrVersion() : null,
             'payments' => $payments->map($resource)->values(),
             'can_manage' => $canManage,
             // Only for the owner (WP-4.8): the free trial they can start, and whether the window about the paid plan may open by itself.
@@ -67,11 +71,26 @@ class BillingController extends Controller
             'billing_interval' => ['required', Rule::enum(BillingInterval::class)],
             'method' => ['required', Rule::enum(PaymentMethod::class)],
             'payer_reference' => SubscriptionPayment::REFERENCE_RULES,
+            'receipt' => PaymentFiles::RULES,
             'idempotency_key' => ['required', 'string', 'min:16', 'max:64'],
-        ], SubscriptionPayment::REFERENCE_MESSAGES);
+        ], SubscriptionPayment::REFERENCE_MESSAGES + PaymentFiles::messages('receipt'));
         [$payment, $created] = $this->billing->checkout($supplier, $request->user(), $data);
 
         return (new PaymentResource($payment->load(PaymentResource::WITH)))->response()->setStatusCode($created ? 201 : 200);
+    }
+
+    public function qr(Supplier $supplier): StreamedResponse
+    {
+        Gate::authorize('billing', $supplier);
+
+        return PaymentFiles::show(PaymentFiles::qrPath());
+    }
+
+    public function receipt(Supplier $supplier, string $payment): StreamedResponse
+    {
+        Gate::authorize('billing', $supplier);
+
+        return PaymentFiles::show(SubscriptionPayment::query()->where('ulid', $payment)->where('supplier_id', $supplier->id)->firstOrFail()->receipt_path);
     }
 
     public function withdraw(Request $request, Supplier $supplier, string $payment): PaymentResource

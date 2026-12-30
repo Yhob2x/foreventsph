@@ -18,6 +18,7 @@ use App\Models\SupportAttachment;
 use App\Models\SupportThread;
 use App\Models\User;
 use App\Services\Billing\FeaturedWeekService;
+use App\Services\Billing\PaymentFiles;
 use App\Services\Billing\SubscriptionService;
 use App\Services\EventPlans\EventPlanService;
 use App\Services\Suppliers\SupplierVerificationService;
@@ -77,6 +78,7 @@ class EveryRouteOwnershipTest extends TestCase
         Storage::fake('public');
         $this->setUpMatching();
         PlatformSetting::query()->firstOrNew(['setting_key' => SubscriptionService::INSTRUCTIONS_KEY])->forceFill(['value' => 'GCash 0900 000 0000 (test)', 'value_type' => 'string'])->save();
+        PlatformSetting::query()->firstOrNew(['setting_key' => PaymentFiles::QR_KEY])->forceFill(['value' => PaymentFiles::keepQr(UploadedFile::fake()->image('qr.png')), 'value_type' => 'string'])->save();
         PlatformSetting::query()->firstOrNew(['setting_key' => FeaturedWeekService::MIN_BUSINESSES_KEY])->forceFill(['value' => 1, 'value_type' => 'integer'])->save();
 
         $this->theirs = $this->supplier('Their Studio');
@@ -202,8 +204,8 @@ class EveryRouteOwnershipTest extends TestCase
             'businesses.categories' => ['categories' => ['photography']], 'service-areas' => ['service_areas' => ['kabankalan-city']], 'businesses.event-types' => ['event_types' => ['wedding']],
             'promo-consent.update' => ['agree' => true],
             'attributes.update' => ['category' => 'photography', 'values' => []],
-            'billing.checkout' => ['plan_code' => 'pro', 'billing_interval' => 'monthly', 'method' => 'gcash_manual', 'payer_reference' => 'REF-123456', 'idempotency_key' => (string) Str::uuid()],
-            'featured-weeks' => $week = ['category' => 'photography', 'location' => 'kabankalan-city', 'starts_on' => '2027-01-11', 'method' => 'gcash_manual', 'payer_reference' => 'REF-WEEK-1', 'idempotency_key' => (string) Str::uuid()],
+            'billing.checkout' => ['plan_code' => 'pro', 'billing_interval' => 'monthly', 'method' => 'gcash_manual', 'payer_reference' => 'REF-123456', 'receipt' => UploadedFile::fake()->image('receipt.png', 60, 120), 'idempotency_key' => (string) Str::uuid()],
+            'featured-weeks' => $week = ['category' => 'photography', 'location' => 'kabankalan-city', 'starts_on' => '2027-01-11', 'method' => 'gcash_manual', 'payer_reference' => 'REF-WEEK-1', 'receipt' => UploadedFile::fake()->image('receipt.png', 60, 120), 'idempotency_key' => (string) Str::uuid()],
             'featured-weeks.store' => $week, 'featured-weeks.options' => ['category' => 'photography', 'location' => 'kabankalan-city'], 'featured-weeks.move' => ['starts_on' => '2027-01-18'],
             'inquiries.update' => ['status' => 'viewed'], 'jobs.apply' => ['category' => 'photography'],
             'proposal.save' => ['title' => 'Offer', 'valid_until' => '2027-01-20', 'items' => $lines],

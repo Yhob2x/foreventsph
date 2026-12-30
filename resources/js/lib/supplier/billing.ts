@@ -1,6 +1,6 @@
 import { peso } from '@/lib/format/price'
 import { z } from 'zod'
-import { api, toApiError } from '@/lib/api'
+import { api, API_BASE, toApiError, UPLOAD_TIMEOUT } from '@/lib/api'
 
 // Laravel decimal casts arrive as strings ("199.00").
 const money = z.union([z.string(), z.number()])
@@ -48,6 +48,8 @@ export const paymentSchema = z.object({
   status: z.string(),
   method: z.string(),
   payer_reference: z.string().nullable(),
+  /** A receipt this person may open (WP-4.10). */
+  has_receipt: z.boolean().optional(),
   period_start: z.string().nullable(),
   period_end: z.string().nullable(),
   reject_reason: z.string().nullable(),
@@ -90,6 +92,8 @@ const billingSchema = z.object({
   plan_held: z.boolean(),
   plans: z.array(offerSchema),
   payment_instructions: z.string().nullable(),
+  /** Changes with the QR picture; null without one (WP-4.10). */
+  payment_qr: z.string().nullish(),
   payments: z.array(paymentSchema),
   can_manage: z.boolean(),
   /** The free trial this owner can start now, or null. */
@@ -106,7 +110,7 @@ export type Subscription = z.infer<typeof subscriptionSchema>
 export type CheckoutBody = {
   plan_code: string
   billing_interval: 'monthly' | 'annual'
-  method: 'gcash_manual' | 'bank_transfer_manual'
+  receipt: File
   payer_reference: string
   idempotency_key: string
 }
@@ -127,7 +131,16 @@ export async function call<T>(request: Promise<{ data: unknown }>, schema: z.Zod
 }
 
 export const fetchBilling = (businessId: string) => call(api.get(base(businessId)), billingSchema)
-export const checkout = (businessId: string, body: CheckoutBody) => call(api.post(`${base(businessId)}/checkout`, body), paymentSchema)
+export const PAYMENT_PICTURE_ACCEPT = 'image/jpeg,image/png,image/webp'
+/** Every payment goes to the GCash account of the QR code, also from Maya or a bank. An empty reference is left out by the server. */
+export function paymentForm(fields: Record<string, string | File>): FormData {
+  const form = new FormData()
+  for (const [name, value] of Object.entries({ ...fields, method: 'gcash_manual' })) form.append(name, value)
+  return form
+}
+export const paymentQrUrl = (businessId: string, billing: Pick<Billing, 'payment_qr'>) => (billing.payment_qr ? `${API_BASE}${base(businessId)}/payment-qr?v=${billing.payment_qr}` : null)
+export const receiptUrl = (businessId: string, paymentId: string) => `${API_BASE}${base(businessId)}/payments/${encodeURIComponent(paymentId)}/receipt`
+export const checkout = (businessId: string, body: CheckoutBody) => call(api.post(`${base(businessId)}/checkout`, paymentForm(body), { timeout: UPLOAD_TIMEOUT }), paymentSchema)
 export const withdrawPayment = (businessId: string, paymentId: string) =>
   call(api.post(`${base(businessId)}/payments/${encodeURIComponent(paymentId)}/withdraw`), paymentSchema)
 export const cancelPlan = (businessId: string) => call(api.post(`${base(businessId)}/cancel`), subscriptionSchema)

@@ -23,6 +23,7 @@ use App\Support\Audit\AuditLogger;
 use App\Support\LocalDate;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -90,7 +91,7 @@ class FeaturedWeekService
     }
 
     /**
-     * @param  array{category: string, location: string, starts_on: string, method: string, payer_reference: string, idempotency_key: string}  $data
+     * @param  array{category: string, location: string, starts_on: string, method: string, payer_reference?: ?string, receipt?: UploadedFile, idempotency_key: string}  $data
      * @return array{0: SubscriptionPayment, 1: bool} the payment and whether it was created now
      */
     public function book(Supplier $supplier, User $user, array $data): array
@@ -131,7 +132,8 @@ class FeaturedWeekService
                 'amount' => self::price(),
                 'status' => PaymentStatus::Pending,
                 'method' => PaymentMethod::from($data['method']),
-                'payer_reference' => trim($data['payer_reference']),
+                'payer_reference' => $data['payer_reference'] ?? null,
+                'receipt_path' => isset($data['receipt']) ? PaymentFiles::keepReceipt($data['receipt'], $locked) : null,
                 'period_start' => self::date($monday),
                 'period_end' => self::date($monday->copy()->addDays(6)),
                 'submitted_by_user_id' => $user->id,

@@ -51,7 +51,7 @@ class BillingApiTest extends TestCase
         ] as [$method, $path, $body]) {
             $this->assertSame(403, $this->actingAs($admin)->json($method, "/api/v1/admin/{$path}", $body)->status(), "{$method} {$path}");
         }
-        $this->assertSame('399.00', SubscriptionPlan::where('code', 'pro')->value('price_monthly'));
+        $this->assertSame('299.00', SubscriptionPlan::where('code', 'pro')->value('price_monthly'));
         $this->assertSame('GCash 0900 000 0000 (test)', SubscriptionService::paymentInstructions());
 
         $this->actingAs($admin)->getJson('/api/v1/admin/subscriptions')->assertOk();
@@ -97,7 +97,7 @@ class BillingApiTest extends TestCase
 
         $key = (string) Str::uuid();
         $first = $this->checkout('pro', ['idempotency_key' => $key])->assertCreated()
-            ->assertJsonPath('data.amount', '399.00')->assertJsonPath('data.status', 'pending');
+            ->assertJsonPath('data.amount', '299.00')->assertJsonPath('data.status', 'pending');
         $this->checkout('pro', ['idempotency_key' => $key])->assertOk()->assertJsonPath('data.id', $first->json('data.id'));
         $this->checkout('pro')->assertStatus(409)->assertJsonPath('error.code', 'PAYMENT_PENDING');
         $this->assertSame(1, SubscriptionPayment::count());
@@ -200,10 +200,10 @@ class BillingApiTest extends TestCase
 
         $refund('100.00', 'refund-key-000001')->assertOk()->assertJsonPath('data.status', 'partially_refunded')->assertJsonPath('data.refunded_amount', '100.00');
         $refund('100.00', 'refund-key-000001')->assertOk()->assertJsonPath('data.refunded_amount', '100.00');
-        $refund('300.00', 'refund-key-000002')->assertUnprocessable();
-        $refund('299.00', 'refund-key-000003')->assertOk()->assertJsonPath('data.status', 'refunded');
+        $refund('200.00', 'refund-key-000002')->assertUnprocessable();
+        $refund('199.00', 'refund-key-000003')->assertOk()->assertJsonPath('data.status', 'refunded');
         $this->assertSame(['charge' => 1, 'refund' => 2], PaymentTransaction::query()->get()->countBy(fn ($t) => $t->transaction_type->value)->all());
-        $this->assertSame(['foreventsPh recorded a refund of ₱299. A refund does not end your plan by itself. Reason: Supplier asked', 'foreventsPh recorded a refund of ₱100. A refund does not end your plan by itself. Reason: Supplier asked'],
+        $this->assertSame(['foreventsPh recorded a refund of ₱199. A refund does not end your plan by itself. Reason: Supplier asked', 'foreventsPh recorded a refund of ₱100. A refund does not end your plan by itself. Reason: Supplier asked'],
             $this->owner->notifications()->get()->where('data.type', 'payment_refunded')->pluck('data.body')->sortDesc()->values()->all());
         // A refund does not end the plan by itself.
         $this->assertSame('active', SupplierSubscription::sole()->status->value);
@@ -604,7 +604,7 @@ class BillingApiTest extends TestCase
         $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/pro', ['price_monthly' => 449, 'limits' => ['portfolio.max_photos' => '10']])->assertOk();
         $this->assertSame(10, $this->visible());
         $this->assertSame('449.00', SubscriptionPlan::where('code', 'pro')->value('price_monthly'));
-        $this->assertSame('399.00', SupplierSubscription::sole()->price_amount); // Price snapshot kept.
+        $this->assertSame('299.00', SupplierSubscription::sole()->price_amount); // Price snapshot kept.
         $this->assertTrue(AuditLog::where('action', 'plan.updated')->exists());
 
         $this->actingAs($this->admin)->patchJson('/api/v1/admin/plans/pro', ['limits' => ['analytics.level' => 'gold']])->assertUnprocessable();
@@ -672,7 +672,7 @@ class BillingApiTest extends TestCase
         $this->assertTrue($offer['limits']['leads_matching']);
         $this->assertArrayNotHasKey('service_areas', $offer['limits']);
         $this->assertSame(60, $offer['limits']['portfolio_photos']);
-        $this->assertSame('3990.00', $offer['price_annual']);
+        $this->assertSame('2990.00', $offer['price_annual']);
     }
 
     public function test_photo_and_annual_price_migration_only_changes_untouched_seed_values(): void

@@ -1,5 +1,5 @@
-import { expect } from '@playwright/test'
-import { signIn, stubExternal, test } from './support/browser'
+import { expect, type Locator } from '@playwright/test'
+import { RECEIPT, signIn, stubExternal, test } from './support/browser'
 
 // Phase 4 browser checks E2E-11 and E2E-12 (DEVELOPMENT_ROADMAP): manual payment, then a labeled featured place.
 // Each browser project has its own paying business (support/fixtures.php), so parallel runs never share it.
@@ -10,19 +10,30 @@ test('E2E-11 and E2E-12 a supplier pays for Pro, an admin confirms it, then feat
   const slug = `billing-${project}`
   await stubExternal(page)
 
-  // E2E-11: the owner sends the payment reference from the Plan tab.
+  // E2E-11: the owner pays with the QR code and sends the receipt from the Plan tab.
   await signIn(page, 'payer')
   await page.goto(`/supplier/${slug}/plan`)
   await page.getByRole('button', { name: 'Choose Pro' }).click()
   const dialog = page.getByRole('dialog', { name: 'Pay for Pro' })
   await expect(dialog.getByText('Test only: send to GCash')).toBeVisible()
-  await dialog.getByLabel('Reference number').fill(`E2E-${project}-0001`)
-  await dialog.getByRole('button', { name: 'Send payment details' }).click()
+  // The browser may load the picture: signed in, private, and allowed by the page's rules.
+  const loaded = (image: Locator) => expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0)
+  await loaded(dialog.getByRole('img', { name: 'QR code to pay foreventsPh' }))
+  const saved = page.waitForEvent('download')
+  await dialog.getByRole('link', { name: 'Save QR picture' }).click()
+  expect((await (await saved).createReadStream()).readable).toBe(true)
+  await expect(dialog.getByRole('button', { name: 'Send for approval' })).toBeDisabled()
+  await dialog.getByLabel('Attach receipt').setInputFiles(RECEIPT)
+  await dialog.getByLabel('Reference number (optional)').fill(`E2E-${project}-0001`)
+  await dialog.getByRole('button', { name: 'Send for approval' }).click()
   await expect(page.getByText('Waiting for confirmation').first()).toBeVisible()
 
-  // The admin confirms it in the payment queue.
+  // The admin opens the receipt and confirms it in the payment queue.
   await signIn(page, 'admin')
   await page.goto('/admin/payments')
+  await page.getByRole('button', { name: `View receipt: ${name}, Pro, ₱299` }).click()
+  await loaded(page.getByRole('dialog', { name: 'Receipt' }).getByRole('img'))
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: `Confirm payment from ${name}` }).click()
   await page.getByRole('dialog').getByRole('button', { name: /^Confirm/ }).click()
   await expect(page.getByText(`Confirmed the Pro payment from ${name}.`)).toBeVisible()
@@ -38,8 +49,9 @@ test('E2E-11 and E2E-12 a supplier pays for Pro, an admin confirms it, then feat
   await page.getByRole('radio', { name: /^1 year/ }).check()
   const year = page.getByRole('dialog', { name: 'Pay for Pro' })
   await expect(year.getByText(/^You keep the time you have\. The new 1 year is added after /)).toBeVisible()
-  await year.getByLabel('Reference number').fill(`E2E-${project}-0002`)
-  await year.getByRole('button', { name: 'Send payment details' }).click()
+  await year.getByLabel('Attach receipt').setInputFiles(RECEIPT)
+  await year.getByLabel('Reference number (optional)').fill(`E2E-${project}-0002`)
+  await year.getByRole('button', { name: 'Send for approval' }).click()
   await expect(page.getByText('Waiting for confirmation').first()).toBeVisible()
 
   await signIn(page, 'admin')

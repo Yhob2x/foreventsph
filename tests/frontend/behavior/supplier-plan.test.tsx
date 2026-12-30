@@ -67,7 +67,7 @@ describe('Plan tab (WP-4.2)', () => {
     expect(within(proCard).getByText('₱199')).toBeInTheDocument()
     // The year first, with what it saves; without a yearly price only the month.
     expect(proCard).toHaveTextContent('Pro₱1,990 per year, 2 months freeAbout ₱6 a day, paid once a year. Paying monthly for a year costs ₱2,388.or ₱199 per month')
-    expect(screen.getByText('foreventsPh confirms each payment by hand after checking your reference number.')).toBeInTheDocument()
+    expect(screen.getByText('foreventsPh confirms each payment by hand after checking your receipt.')).toBeInTheDocument()
     expect(within(proCard).queryByText(/Portfolio photos/)).not.toBeInTheDocument()
     const featured = within(screen.getByRole('table', { name: 'Compare plans' })).getByRole('rowheader', { name: 'Can buy featured weeks (paid separately)' }).closest('tr')!
     expect(within(featured).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Not included', 'Not included', 'Included'])
@@ -104,8 +104,8 @@ describe('Plan tab (WP-4.2)', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('shows the instructions verbatim and sends the same idempotency key on a retry', async () => {
-    billing.fetchBilling.mockResolvedValue(data())
+  it('shows the QR code and the instructions verbatim, needs a receipt, and sends the same idempotency key on a retry', async () => {
+    billing.fetchBilling.mockResolvedValue(data({ payment_qr: 'abc123' }))
     billing.checkout
       .mockRejectedValueOnce(new ApiError({ message: 'Network error. Check your connection.', status: 0, code: 'NETWORK_ERROR' }))
       .mockResolvedValueOnce(payment())
@@ -118,21 +118,34 @@ describe('Plan tab (WP-4.2)', () => {
     const instructions = within(dialog).getByText((_, el) => el?.textContent === 'GCash 09XX XXX XXXX\n  Name: Test Payee')
     expect(instructions).toHaveClass('whitespace-pre-wrap')
     await user.click(within(dialog).getByLabelText('1 year, ₱1,990'))
-    expect(within(dialog).getByText('₱1,990', { selector: 'span' })).toBeInTheDocument()
-    await user.click(within(dialog).getByLabelText('Bank transfer'))
-    await user.type(within(dialog).getByLabelText('Reference number'), 'BT-778899')
-    await user.click(within(dialog).getByRole('button', { name: 'Send payment details' }))
+    expect(within(dialog).getByRole('heading', { name: '1. Pay ₱1,990 with this QR code' })).toBeInTheDocument()
+    const qr = `/api/v1/supplier/businesses/${ID}/billing/payment-qr?v=abc123`
+    expect(within(dialog).getByRole('img', { name: 'QR code to pay foreventsPh' })).toHaveAttribute('src', qr)
+    expect(within(dialog).getByRole('link', { name: 'Save QR picture' })).toHaveAttribute('href', qr)
+    // Nothing can be sent without a receipt.
+    const send = within(dialog).getByRole('button', { name: 'Send for approval' })
+    expect(send).toBeDisabled()
+    const attach = within(dialog).getByLabelText('Attach receipt')
+    const huge = new File(['x'], 'huge.png', { type: 'image/png' })
+    Object.defineProperty(huge, 'size', { value: 11 * 1024 * 1024 })
+    await user.upload(attach, huge)
+    expect(within(dialog).getByText('This picture is larger than 10 MB. Choose a smaller one.')).toBeInTheDocument()
+    expect(send).toBeDisabled()
+    const receipt = new File(['x'], 'receipt.png', { type: 'image/png' })
+    await user.upload(attach, receipt)
+    expect(within(dialog).getByText('receipt.png')).toBeInTheDocument()
+    await user.click(send)
     expect(await within(dialog).findByText('Network error. Check your connection.')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Send payment details' }))
+    await user.click(send)
 
     await waitFor(() => expect(billing.checkout).toHaveBeenCalledTimes(2))
     const [first, second] = billing.checkout.mock.calls
     expect(first[0]).toBe(ID)
-    expect(first[1]).toMatchObject({ plan_code: 'pro', billing_interval: 'annual', method: 'bank_transfer_manual', payer_reference: 'BT-778899' })
+    expect(first[1]).toMatchObject({ plan_code: 'pro', billing_interval: 'annual', receipt, payer_reference: '' })
     expect(first[1].idempotency_key.length).toBeGreaterThanOrEqual(16)
     expect(second[1].idempotency_key).toBe(first[1].idempotency_key)
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(await screen.findByText('Payment details sent. foreventsPh checks them and tells you when your plan starts.')).toBeInTheDocument()
+    expect(await screen.findByText('Receipt sent. foreventsPh checks it and tells you when your plan starts.')).toBeInTheDocument()
     // The message is above the plans; the focus must not go back to the button far below it.
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Current plan: Free' })).toHaveFocus())
   })
@@ -144,6 +157,14 @@ describe('Plan tab (WP-4.2)', () => {
     expect(await screen.findByText('Paid plans are not open for payment yet.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Choose/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/confirms each payment by hand/)).not.toBeInTheDocument()
+  })
+
+  it('lets the owner open the receipt that was sent', async () => {
+    billing.fetchBilling.mockResolvedValue(data({ pending_payment: payment({ has_receipt: true }), payments: [payment({ has_receipt: true })] }))
+    const user = userEvent.setup()
+    renderRoute('/supplier/test-supplier/plan')
+    await user.click(await screen.findByRole('button', { name: 'View receipt: Pro, ₱199' }))
+    expect(within(screen.getByRole('dialog', { name: 'Receipt' })).getByRole('img')).toHaveAttribute('src', `/api/v1/supplier/businesses/${ID}/billing/payments/01jpay00000000000000000001/receipt`)
   })
 
   it('shows staff everything read-only', async () => {
@@ -258,14 +279,14 @@ describe('Plan tab (WP-4.2)', () => {
     await user.click(await screen.findByRole('button', { name: 'Pay to renew' }))
     const dialog = screen.getByRole('dialog', { name: 'Renew Pro' })
     expect(within(dialog).getByLabelText('1 year, ₱1,500')).toBeChecked()
-    expect(within(dialog).getByText('₱1,500', { selector: 'span' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: '1. Pay ₱1,500' })).toBeInTheDocument()
     expect(within(dialog).getByText('When foreventsPh confirms your payment, your plan is extended from 20 Jan 2027.')).toBeInTheDocument()
 
     await user.click(within(dialog).getByLabelText('1 month, ₱199'))
     expect(screen.getByRole('dialog', { name: 'Pay for Pro' })).toBeInTheDocument()
     expect(within(dialog).getByText('You keep the time you have. The new 1 month is added after 20 Jan 2027.')).toBeInTheDocument()
     expect(dialog).not.toHaveTextContent(/is lost|not credited|replaces your current plan/)
-    expect(within(dialog).getByText('₱199', { selector: 'span' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: '1. Pay ₱199' })).toBeInTheDocument()
   })
 
   it('does not call paying for a plan given by foreventsPh a renewal', async () => {
@@ -278,7 +299,7 @@ describe('Plan tab (WP-4.2)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Pay for Pro' }))
     const dialog = screen.getByRole('dialog', { name: 'Pay for Pro' })
-    expect(within(dialog).getByText('₱1,990', { selector: 'span' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: '1. Pay ₱1,990' })).toBeInTheDocument()
     expect(within(dialog).getByText('You keep the time you have. The new 1 year is added after 20 Jan 2027.')).toBeInTheDocument()
   })
 
@@ -338,11 +359,11 @@ describe('Plan tab (WP-4.2)', () => {
     const user = userEvent.setup()
     renderRoute('/supplier/test-supplier/plan')
     await user.click(await screen.findByRole('button', { name: 'Choose Pro' }))
-    await user.type(screen.getByLabelText('Reference number'), 'REF-1')
+    await user.type(screen.getByLabelText('Reference number (optional)'), 'REF-1')
     window.dispatchEvent(new Event('visibilitychange'))
     await waitFor(() => expect(billing.fetchBilling).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(screen.queryByText('Server error.')).not.toBeInTheDocument())
-    expect(screen.getByLabelText('Reference number')).toHaveValue('REF-1')
+    expect(screen.getByLabelText('Reference number (optional)')).toHaveValue('REF-1')
   })
 
   it('says when a granted plan or a renewal deadline applies', async () => {

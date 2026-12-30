@@ -24,6 +24,7 @@ use App\Support\Audit\AuditLogger;
 use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -118,11 +119,11 @@ class SubscriptionService
     }
 
     /**
-     * The supplier paid outside the platform and sends the reference (P4-3). Same plan as the current paid
+     * The supplier paid outside the platform and sends the receipt (P4-3, WP-4.10). Same plan as the current paid
      * subscription = renewal (P4-5); another plan or period = a new subscription that starts on confirmation and keeps the
      * time left (BR-233).
      *
-     * @param  array{plan_code: string, billing_interval: string, method: string, payer_reference: string, idempotency_key: string}  $data
+     * @param  array{plan_code: string, billing_interval: string, method: string, payer_reference?: ?string, receipt?: UploadedFile, idempotency_key: string}  $data
      * @return array{0: SubscriptionPayment, 1: bool} the payment and whether it was created now
      */
     public function checkout(Supplier $supplier, User $user, array $data): array
@@ -171,7 +172,8 @@ class SubscriptionService
                 'amount' => $renewal ? $current->price_amount : $price,
                 'status' => PaymentStatus::Pending,
                 'method' => PaymentMethod::from($data['method']),
-                'payer_reference' => trim($data['payer_reference']),
+                'payer_reference' => $data['payer_reference'] ?? null,
+                'receipt_path' => isset($data['receipt']) ? PaymentFiles::keepReceipt($data['receipt'], $locked) : null,
                 'submitted_by_user_id' => $user->id,
                 'idempotency_key' => $data['idempotency_key'],
             ]);

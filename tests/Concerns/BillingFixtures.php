@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Services\Billing\SubscriptionService;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
@@ -26,6 +28,7 @@ trait BillingFixtures
     /** Laravel runs this for every test class that uses the trait, after the database is ready. */
     protected function setUpBillingFixtures(): void
     {
+        Storage::fake('local');
         $this->seed([RoleSeeder::class, SubscriptionCatalogueSeeder::class]);
         SubscriptionPlan::where('code', 'pro')->update(['is_public' => true]);
         PlatformSetting::forceCreate(['setting_key' => SubscriptionService::INSTRUCTIONS_KEY, 'value' => 'GCash 0900 000 0000 (test)', 'value_type' => 'string']);
@@ -66,7 +69,7 @@ trait BillingFixtures
 
     private function body(string $plan, array $overrides = []): array
     {
-        return [...['plan_code' => $plan, 'billing_interval' => 'monthly', 'method' => 'gcash_manual', 'payer_reference' => 'REF-123456', 'idempotency_key' => (string) Str::uuid()], ...$overrides];
+        return [...['plan_code' => $plan, 'billing_interval' => 'monthly', 'method' => 'gcash_manual', 'payer_reference' => 'REF-123456', 'receipt' => UploadedFile::fake()->image('receipt.png', 60, 120), 'idempotency_key' => (string) Str::uuid()], ...$overrides];
     }
 
     private function url(string $path): string

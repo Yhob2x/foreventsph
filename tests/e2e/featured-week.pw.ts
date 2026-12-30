@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { signIn, stubExternal, test } from './support/browser'
+import { RECEIPT, signIn, stubExternal, test } from './support/browser'
 
 // WP-4.9: a week that runs now, as a visitor and its owner see it, and buying the next one.
 test('E2E-26 a featured week shows with its label, counts its visits, and the next one is bought and booked', async ({ page }) => {
@@ -31,9 +31,10 @@ test('E2E-26 a featured week shows with its label, counts its visits, and the ne
   await expect(section.getByText(/1 profile view came from it/)).toBeVisible()
   await expect(section.getByText('1 business is listed here.')).toBeVisible() // its one category and one town are chosen already
   await section.getByRole('radio', { name: /3 places free/ }).first().check()
-  await section.getByLabel('Reference number').fill(`E2E-${project}-WEEK-2`)
+  await section.getByLabel('Attach receipt').setInputFiles(RECEIPT)
+  await section.getByLabel('Reference number (optional)').fill(`E2E-${project}-WEEK-2`)
   await noSideScroll()
-  await section.getByRole('button', { name: 'Send payment details' }).click()
+  await section.getByRole('button', { name: 'Send for approval' }).click()
   await expect(section.getByText('Waiting for our check')).toBeVisible()
 
   // The admin checks the payment, which names the week.

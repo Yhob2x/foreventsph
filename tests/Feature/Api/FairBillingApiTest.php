@@ -110,7 +110,7 @@ class FairBillingApiTest extends TestCase
         $this->travelTo('2029-04-11');
         $id = $this->confirmed('pro', ['billing_interval' => 'annual']);
         $now = SupplierSubscription::query()->current()->sole();
-        $this->assertSame(['2030-05-01', '3990.00', 'annual'], [$now->current_period_end->toDateString(), $now->price_amount, $now->billing_interval->value]);
+        $this->assertSame(['2030-05-01', '2990.00', 'annual'], [$now->current_period_end->toDateString(), $now->price_amount, $now->billing_interval->value]);
         $payment = SubscriptionPayment::where('ulid', $id)->sole();
         $this->assertSame(['2029-05-01', '2030-05-01'], [$payment->period_start->toDateString(), $payment->period_end->toDateString()]);
     }
@@ -176,12 +176,12 @@ class FairBillingApiTest extends TestCase
         $this->travelTo('2029-04-11');
         $this->assertSame('2029-04-01', substr($this->takeBackEndsAt($id), 0, 10));
 
-        $this->refund($id, '399.00', true)->assertOk()->assertJsonPath('data.status', 'refunded')->assertJsonPath('data.take_back_ends_at', null);
+        $this->refund($id, '299.00', true)->assertOk()->assertJsonPath('data.status', 'refunded')->assertJsonPath('data.take_back_ends_at', null);
 
         $this->assertSame('expired', SupplierSubscription::sole()->status->value);
         $this->assertSame('free', (new EntitlementService)->planFor($this->supplier)->code);
         $this->assertSame(12, $this->supplier->portfolioItems()->where('visibility', 'visible')->count());
-        $this->assertSame(['foreventsPh recorded a refund of ₱399. Your plan has ended. Reason: Supplier asked'], $this->refundNotices());
+        $this->assertSame(['foreventsPh recorded a refund of ₱299. Your plan has ended. Reason: Supplier asked'], $this->refundNotices());
         $this->assertSame(0, $this->owner->notifications()->get()->where('data.type', 'subscription_ended')->count());
         $this->assertNotNull(AuditLog::where('action', 'payment.refunded')->sole()->changes['ends_at']);
         $this->assertSame('Supplier asked', AuditLog::where('action', 'subscription.ended')->sole()->reason);
@@ -195,11 +195,11 @@ class FairBillingApiTest extends TestCase
         $id = $this->confirmed('pro');
         $this->assertSame('2029-05-01T09:30:00+00:00', $this->takeBackEndsAt($id));
 
-        $this->refund($id, '399', true)->assertOk();
+        $this->refund($id, '299', true)->assertOk();
 
         $plan = SupplierSubscription::sole();
         $this->assertSame(['active', '2029-05-01 09:30:00'], [$plan->status->value, $plan->current_period_end->toDateTimeString()]);
-        $this->assertSame(['foreventsPh recorded a refund of ₱399. Your plan now ends on May 1, 2029. Reason: Supplier asked'], $this->refundNotices());
+        $this->assertSame(['foreventsPh recorded a refund of ₱299. Your plan now ends on May 1, 2029. Reason: Supplier asked'], $this->refundNotices());
     }
 
     public function test_a_refund_of_a_renewal_paid_in_the_grace_days_gives_those_days_back(): void
@@ -211,12 +211,12 @@ class FairBillingApiTest extends TestCase
         $id = $this->confirmed('pro');
         $this->assertSame('2029-05-08T09:30:00+00:00', $this->takeBackEndsAt($id));
 
-        $this->refund($id, '399', true)->assertOk();
+        $this->refund($id, '299', true)->assertOk();
 
         $plan = SupplierSubscription::sole();
         $this->assertSame(['past_due', '2029-05-01 09:30:00', '2029-05-08 09:30:00'], [$plan->status->value, $plan->current_period_end->toDateTimeString(), $plan->grace_ends_at?->toDateTimeString()]);
         $this->assertSame('pro', (new EntitlementService)->planFor($this->supplier)->code);
-        $this->assertSame(['foreventsPh recorded a refund of ₱399. Your plan now ends on May 8, 2029. Reason: Supplier asked'], $this->refundNotices());
+        $this->assertSame(['foreventsPh recorded a refund of ₱299. Your plan now ends on May 8, 2029. Reason: Supplier asked'], $this->refundNotices());
 
         $this->travelTo('2029-05-09');
         app(SubscriptionService::class)->advance();
@@ -232,7 +232,7 @@ class FairBillingApiTest extends TestCase
         $this->assertSame('2029-05-08T09:30:00+00:00', $this->takeBackEndsAt($id));
 
         $this->travelTo('2029-05-10');
-        $this->refund($id, '399', true)->assertOk();
+        $this->refund($id, '299', true)->assertOk();
         $this->assertSame('expired', SupplierSubscription::sole()->status->value);
     }
 
@@ -244,7 +244,7 @@ class FairBillingApiTest extends TestCase
         $id = $this->confirmed('pro');
         SupplierSubscription::sole()->forceFill(['cancel_at_period_end' => true])->save();
 
-        $this->refund($id, '399', true)->assertOk();
+        $this->refund($id, '299', true)->assertOk();
         $this->assertSame('expired', SupplierSubscription::sole()->status->value);
     }
 
@@ -255,7 +255,7 @@ class FairBillingApiTest extends TestCase
         $this->travelTo('2029-04-11');
         $id = $this->confirmed('pro');
 
-        $this->refund($id, '399', true)->assertOk();
+        $this->refund($id, '299', true)->assertOk();
 
         $plan = SupplierSubscription::query()->current()->sole();
         $this->assertSame(['active', '2029-05-01'], [$plan->status->value, $plan->current_period_end->toDateString()]);
@@ -269,12 +269,12 @@ class FairBillingApiTest extends TestCase
         $second = $this->confirmed('pro');
 
         $this->assertNull($this->takeBackEndsAt($first));
-        $this->refund($first, '399', true)->assertUnprocessable()->assertJsonValidationErrors('take_back', 'error.details');
+        $this->refund($first, '299', true)->assertUnprocessable()->assertJsonValidationErrors('take_back', 'error.details');
 
         // An extension by an admin follows the second payment.
         app(SubscriptionService::class)->extend(SupplierSubscription::sole(), $this->admin, 10, 'Site outage');
         $this->assertNull($this->takeBackEndsAt($second));
-        $this->refund($second, '399', true)->assertUnprocessable()->assertJsonValidationErrors('take_back', 'error.details');
+        $this->refund($second, '299', true)->assertUnprocessable()->assertJsonValidationErrors('take_back', 'error.details');
 
         $this->assertSame('2029-06-11', SupplierSubscription::sole()->current_period_end->toDateString());
         $this->assertSame(0, PaymentTransaction::where('transaction_type', 'refund')->count());
@@ -289,7 +289,7 @@ class FairBillingApiTest extends TestCase
 
         $this->refund($id, '100')->assertOk()->assertJsonPath('data.status', 'partially_refunded');
         $this->assertSame('active', SupplierSubscription::sole()->status->value);
-        $this->refund($id, '299', true)->assertOk()->assertJsonPath('data.status', 'refunded');
+        $this->refund($id, '199', true)->assertOk()->assertJsonPath('data.status', 'refunded');
         $this->assertSame('expired', SupplierSubscription::sole()->status->value);
     }
 
@@ -299,7 +299,7 @@ class FairBillingApiTest extends TestCase
         app(SubscriptionService::class)->end(SupplierSubscription::sole(), $this->admin, 'Test');
 
         $this->assertNull($this->takeBackEndsAt($id));
-        $this->refund($id, '399')->assertOk()->assertJsonPath('data.status', 'refunded');
+        $this->refund($id, '299')->assertOk()->assertJsonPath('data.status', 'refunded');
     }
 
     public function test_the_same_refund_sent_twice_takes_the_time_once(): void
@@ -308,8 +308,8 @@ class FairBillingApiTest extends TestCase
         $this->confirmed('pro');
         $id = $this->confirmed('pro');
 
-        $this->refund($id, '399', true, 'refund-key-000001')->assertOk();
-        $this->refund($id, '399', true, 'refund-key-000001')->assertOk();
+        $this->refund($id, '299', true, 'refund-key-000001')->assertOk();
+        $this->refund($id, '299', true, 'refund-key-000001')->assertOk();
 
         $this->assertSame('2029-05-01', SupplierSubscription::sole()->current_period_end->toDateString());
         $this->assertSame(1, PaymentTransaction::where('transaction_type', 'refund')->count());
@@ -322,7 +322,7 @@ class FairBillingApiTest extends TestCase
         $id = $this->confirmed('pro');
         $this->confirmed('pro');
         $this->travelTo('2029-06-10');
-        $this->refund($id, '399')->assertOk();
+        $this->refund($id, '299')->assertOk();
 
         $this->actingAs($this->owner)->getJson('/api/v1/admin/payments/summary')->assertForbidden();
         $plain = User::factory()->create();
@@ -330,8 +330,8 @@ class FairBillingApiTest extends TestCase
         $months = $this->actingAs($plain)->getJson('/api/v1/admin/payments/summary')->assertOk()->json('data');
 
         $this->assertSame([
-            ['month' => '2029-06', 'paid' => '0.00', 'refunded' => '399.00', 'total' => '-399.00', 'featured' => '0.00'],
-            ['month' => '2029-05', 'paid' => '798.00', 'refunded' => '0.00', 'total' => '798.00', 'featured' => '0.00'],
+            ['month' => '2029-06', 'paid' => '0.00', 'refunded' => '299.00', 'total' => '-299.00', 'featured' => '0.00'],
+            ['month' => '2029-05', 'paid' => '598.00', 'refunded' => '0.00', 'total' => '598.00', 'featured' => '0.00'],
             ['month' => '2029-04', 'paid' => '0.00', 'refunded' => '0.00', 'total' => '0.00', 'featured' => '0.00'],
         ], array_slice($months, 0, 3));
         $this->assertCount(12, $months);

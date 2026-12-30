@@ -21,6 +21,7 @@ use App\Services\Billing\FeaturedWeekService;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Suppliers\SupplierProfileService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -588,7 +589,7 @@ class FeaturedWeeksApiTest extends TestCase
     private function weekBody(array $overrides = []): array
     {
         return ['category' => 'photography', 'location' => 'kabankalan-city', 'starts_on' => self::MONDAY, 'method' => 'gcash_manual',
-            'payer_reference' => 'REF-WEEK-1', 'idempotency_key' => (string) Str::uuid(), ...$overrides];
+            'payer_reference' => 'REF-WEEK-1', 'receipt' => UploadedFile::fake()->image('receipt.png', 60, 120), 'idempotency_key' => (string) Str::uuid(), ...$overrides];
     }
 
     private function book(array $overrides = []): TestResponse

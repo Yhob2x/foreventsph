@@ -166,7 +166,7 @@ class ProTrialApiTest extends TestCase
         $this->confirmed('pro');
         $current = SubscriptionService::current($this->supplier);
         $this->assertSame('2029-04-15 08:00:00', $current->current_period_end->toDateTimeString());
-        $this->assertSame([false, '399.00'], [$current->isTrial(), $current->price_amount]);
+        $this->assertSame([false, '299.00'], [$current->isTrial(), $current->price_amount]);
         $this->travelTo('2029-03-14 09:00');
         $this->advance();
         $this->assertNotContains('Your free trial of Pro ends soon', $this->notices());

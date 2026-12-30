@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
-import { billingKey, manilaDate, pesoExact, withdrawPayment, type Billing, type CheckoutBody } from '@/lib/supplier/billing'
+import { billingKey, manilaDate, paymentQrUrl, pesoExact, withdrawPayment, type Billing } from '@/lib/supplier/billing'
 import {
   askWeekRefund, bookWeek, featuredWeeksKey, getFeaturedWeeks, getWeekChoices, moveWeek, type FeaturedWeek, type FeaturedWeeksOverview, type WeekChoice,
 } from '@/lib/supplier/featured-weeks'
@@ -43,23 +43,23 @@ const useChoices = (businessId: string, category: string, location: string) => u
   queryKey: [...featuredWeeksKey(businessId), category, location], queryFn: () => getWeekChoices(businessId, category, location), enabled: !!category && !!location,
 })
 
-function BuyWeek({ businessId, data, instructions, onSent }: { businessId: string; data: FeaturedWeeksOverview; instructions: string; onSent: () => void }) {
+function BuyWeek({ businessId, data, instructions, qr, onSent }: { businessId: string; data: FeaturedWeeksOverview; instructions: string; qr: string | null; onSent: () => void }) {
   const id = useId()
   const client = useQueryClient()
   const only = (items: { slug: string }[]) => (items.length === 1 ? items[0].slug : '')
   const [category, setCategory] = useState(() => only(data.categories))
   const [town, setTown] = useState(() => only(data.towns))
   const [startsOn, setStartsOn] = useState('')
-  const [method, setMethod] = useState<CheckoutBody['method']>('gcash_manual')
+  const [receipt, setReceipt] = useState<File | null>(null)
   const [reference, setReference] = useState('')
   // One key per choice: a retry returns the same payment instead of a second one.
   const [key, setKey] = useState(() => crypto.randomUUID())
   const [openedAt] = useState(() => Date.now())
   const choices = useChoices(businessId, category, town)
   const book = useMutation({
-    mutationFn: () => bookWeek(businessId, { category, location: town, starts_on: startsOn, method, payer_reference: reference.trim(), idempotency_key: key }),
+    mutationFn: (picture: File) => bookWeek(businessId, { category, location: town, starts_on: startsOn, receipt: picture, payer_reference: reference.trim(), idempotency_key: key }),
     onSuccess: onSent,
-    // Show the weeks as they are now. Only a week that was taken is cleared; the reference always stays.
+    // Show the weeks as they are now. Only a week that was taken is cleared; the receipt and reference always stay.
     onError: (error) => {
       if (toApiError(error).code === 'WEEK_TAKEN') setStartsOn('')
       void client.invalidateQueries({ queryKey: [...featuredWeeksKey(businessId), category, town] })
@@ -67,7 +67,7 @@ function BuyWeek({ businessId, data, instructions, onSent }: { businessId: strin
   })
   const choose = (change: () => void) => { book.reset(); setKey(crypto.randomUUID()); change() }
   const enough = !!choices.data && choices.data.listed >= data.min_businesses
-  const submit = (event: FormEvent) => { event.preventDefault(); if (!book.isPending) book.mutate() }
+  const submit = (event: FormEvent) => { event.preventDefault(); if (receipt && !book.isPending) book.mutate(receipt) }
 
   return (
     <form onSubmit={submit} aria-label="Buy a featured week" className="mt-4 grid gap-5 rounded-lg border border-border p-5">
@@ -96,13 +96,12 @@ function BuyWeek({ businessId, data, instructions, onSent }: { businessId: strin
       {enough && <WeekChoices choices={choices.data!.weeks} value={startsOn} onChange={(value) => choose(() => setStartsOn(value))} />}
       {startsOn && (
         <>
-          <p className="text-sm">Amount to pay: <span className="font-semibold tabular-nums">{pesoExact(data.price)}</span></p>
           {monday(startsOn) - openedAt < 2 * DAY && <p className="text-sm">This week starts soon. We check payments within one working day. If we are late, you choose another week or get a refund.</p>}
-          <PaymentFields instructions={instructions} method={method} onMethod={setMethod} reference={reference} onReference={setReference} />
+          <PaymentFields amount={data.price} instructions={instructions} qr={qr} receipt={receipt} onReceipt={setReceipt} reference={reference} onReference={setReference} />
         </>
       )}
       <FormAlert error={book.isError ? withFieldMessage(book.error) : null} />
-      {startsOn && <Button type="submit" size="lg" className="justify-self-start" disabled={book.isPending}>{book.isPending ? 'Sending…' : 'Send payment details'}</Button>}
+      {startsOn && <Button type="submit" size="lg" className="justify-self-start" disabled={!receipt || book.isPending}>{book.isPending ? 'Sending…' : 'Send for approval'}</Button>}
     </form>
   )
 }
@@ -188,7 +187,7 @@ export function FeaturedWeeks({ businessId, billing, suspended }: { businessId: 
           : (
             <>
               {closed ? <p className="mt-2 text-sm font-medium">{closed}</p>
-                : billing.payment_instructions && <BuyWeek businessId={businessId} data={data} instructions={billing.payment_instructions} onSent={() => done('Payment details sent. The place is held while we check them.')} />}
+                : billing.payment_instructions && <BuyWeek businessId={businessId} data={data} instructions={billing.payment_instructions} qr={paymentQrUrl(businessId, billing)} onSent={() => done('Receipt sent. The place is held while we check it.')} />}
               {data.weeks.length > 0 && (
                 <>
                   <h4 className="mt-6 text-sm font-medium">Your weeks</h4>

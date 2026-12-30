@@ -34,3 +34,6 @@ export async function stubExternal(page: Page) {
   await page.context().route('https://m.me/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Messenger stub</h1>' }))
   await page.route('https://accounts.google.com/**', (route) => route.abort())
 }
+
+/** A receipt picture to attach to a payment (WP-4.10): one pixel. */
+export const RECEIPT = { name: 'receipt.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') }

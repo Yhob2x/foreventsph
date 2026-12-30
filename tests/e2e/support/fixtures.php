@@ -22,6 +22,7 @@ use App\Models\SupplierCategory;
 use App\Models\SupplierInquiry;
 use App\Models\User;
 use App\Services\Billing\FeaturedWeekService;
+use App\Services\Billing\PaymentFiles;
 use App\Services\Billing\SubscriptionService;
 use App\Services\Promo\PromoStudioService;
 use App\Support\LocalDate;
@@ -29,10 +30,12 @@ use Carbon\CarbonInterface;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 $root = dirname(__DIR__, 3);
@@ -217,6 +220,9 @@ foreach (['desktop', 'phone'] as $project) {
 // Pro offered and payment instructions entered (E2E-11). Clearly synthetic, never a real account.
 SubscriptionPlan::where('code', 'pro')->update(['is_public' => true]);
 PlatformSetting::query()->updateOrCreate(['setting_key' => 'payment_instructions'], ['value' => 'Test only: send to GCash 0000 000 0000 (not a real account).', 'value_type' => 'string']);
+// The QR picture to pay with (WP-4.10): a plain picture, no real account.
+Storage::disk('local')->put('payment-qr/e2e.png', UploadedFile::fake()->image('qr.png', 200, 260)->getContent());
+PlatformSetting::query()->updateOrCreate(['setting_key' => PaymentFiles::QR_KEY], ['value' => 'payment-qr/e2e.png', 'value_type' => 'string']);
 // Weeks open with one listed business here, so the test needs no eight sample businesses (E2E-26).
 PlatformSetting::query()->updateOrCreate(['setting_key' => FeaturedWeekService::MIN_BUSINESSES_KEY], ['value' => '1', 'value_type' => 'integer']);
 

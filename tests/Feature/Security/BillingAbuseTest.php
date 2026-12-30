@@ -21,7 +21,7 @@ class BillingAbuseTest extends TestCase
         ])->assertCreated()->assertJsonPath('data.status', 'pending')->json('data.id');
 
         $payment = SubscriptionPayment::where('ulid', $id)->sole();
-        $this->assertSame('399.00', (string) $payment->amount);
+        $this->assertSame('299.00', (string) $payment->amount);
         $this->assertSame($this->supplier->id, $payment->supplier_id);
         $this->assertSame('pending_payment', SupplierSubscription::sole()->status->value);
         $this->getJson($this->url('stats?days=90'))->assertUnprocessable();
@@ -48,7 +48,7 @@ class BillingAbuseTest extends TestCase
     public function test_odd_refund_amounts_are_refused(): void
     {
         $payment = $this->confirmed('pro');
-        foreach (['0', '-1', '-399.00', '1e2', '0.001', 'NaN', 'INF', '399.01', '99999999999999'] as $i => $amount) {
+        foreach (['0', '-1', '-299.00', '1e2', '0.001', 'NaN', 'INF', '299.01', '99999999999999'] as $i => $amount) {
             $status = $this->postJson("/api/v1/admin/payments/{$payment}/refund", ['amount' => $amount, 'reason' => 'Probe refund', 'idempotency_key' => "refund-probe-00000{$i}"])->status();
             $this->assertSame(422, $status, "Refund of {$amount}");
         }

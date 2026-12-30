@@ -315,6 +315,8 @@ Route::prefix('v1')
                 // Plan and manual payments (WP-4.2).
                 Route::get('/{supplier:ulid}/billing', [BillingController::class, 'show'])->name('billing.show');
                 Route::post('/{supplier:ulid}/billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1')->name('billing.checkout');
+                Route::get('/{supplier:ulid}/billing/payment-qr', [BillingController::class, 'qr'])->name('billing.qr');
+                Route::get('/{supplier:ulid}/billing/payments/{payment}/receipt', [BillingController::class, 'receipt'])->name('billing.receipt');
                 Route::post('/{supplier:ulid}/billing/payments/{payment}/withdraw', [BillingController::class, 'withdraw'])->name('billing.withdraw');
                 Route::post('/{supplier:ulid}/billing/trial', [BillingController::class, 'trial'])->middleware('throttle:10,1')->name('billing.trial');
                 Route::post('/{supplier:ulid}/billing/pro-window', [BillingController::class, 'proWindow'])->name('billing.pro-window');
@@ -490,10 +492,15 @@ Route::prefix('v1')
             Route::get('/plans', [AdminPlanController::class, 'index'])->name('plans.index');
             Route::patch('/plans/{plan:code}', [AdminPlanController::class, 'update'])->name('plans.update');
             Route::patch('/billing-settings', [AdminPlanController::class, 'updateSettings'])->name('billing-settings.update');
+            // The QR picture suppliers pay with (WP-4.10).
+            Route::get('/billing-settings/payment-qr', [AdminPlanController::class, 'qr'])->name('billing-settings.qr.show');
+            Route::post('/billing-settings/payment-qr', [AdminPlanController::class, 'storeQr'])->middleware('throttle:uploads')->name('billing-settings.qr.store');
+            Route::delete('/billing-settings/payment-qr', [AdminPlanController::class, 'destroyQr'])->name('billing-settings.qr.destroy');
         });
         Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'can:payments.manage'])->group(function () {
             Route::get('/payments', [AdminPaymentController::class, 'index'])->name('payments.index');
             Route::get('/payments/summary', [AdminPaymentController::class, 'summary'])->name('payments.summary');
+            Route::get('/payments/{payment:ulid}/receipt', [AdminPaymentController::class, 'receipt'])->name('payments.receipt');
             Route::post('/payments/{payment:ulid}/confirm', [AdminPaymentController::class, 'confirm'])->name('payments.confirm');
             Route::post('/payments/{payment:ulid}/reject', [AdminPaymentController::class, 'reject'])->name('payments.reject');
             Route::get('/subscriptions', [AdminSubscriptionController::class, 'index'])->name('subscriptions.index');
