@@ -6,7 +6,7 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { SkeletonPanel } from '@/components/skeletons'
 import { CategoriesSection, ServiceAreasSection } from '@/components/supplier/category-area-sections'
 import { ContactStep } from '@/components/supplier/contact-step'
-import { PhotosStep } from '@/components/supplier/photos-step'
+import { hasImage, ImagesSection } from '@/components/supplier/images-section'
 import { ResendLink } from '@/components/supplier/resend-link'
 import { SectionCard } from '@/components/supplier/section-card'
 import { StepNav, type FormStep } from '@/components/supplier/step-nav'
@@ -16,8 +16,6 @@ import { toApiError } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { businessKey, type Business } from '@/lib/supplier/api'
-import { MIN_PHOTOS, stepPhotos } from '@/lib/supplier/go-live'
-import { getPortfolio, isPublicPhoto, pollWhileProcessing, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { canSubmitForReview } from '@/lib/supplier/status'
 import { submitBusinessForReview } from '@/lib/supplier/verification-api'
 import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
@@ -35,15 +33,7 @@ export function PublishSteps({ business }: { business: Business }) {
   const owner = business.role === 'owner'
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, staleTime: 300_000 })
   const places = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, staleTime: 300_000 })
-  // Photos count once the server has prepared them, so the list is asked again until it has.
-  const portfolio = useQuery({ queryKey: portfolioKey(business.id), queryFn: () => getPortfolio(business.id), retryOnMount: false, refetchInterval: (query) => pollWhileProcessing(query.state.data) })
-  const photos = stepPhotos(portfolio.data ?? [])
-  const photosDone = !business.completeness.missing.some((item) => item.key === 'photos')
-  const photosReady = photos.filter(isPublicPhoto).length >= MIN_PHOTOS
-  const client = useQueryClient()
-  useEffect(() => {
-    if (photosReady && !photosDone) void client.invalidateQueries({ queryKey: businessKey(business.id), exact: true })
-  }, [business.id, client, photosDone, photosReady])
+  const images = [business.logo, business.cover]
   const [chosen, setChosen] = useState<string | null>(null)
   const [unsaved] = useState(() => new Set<string>())
   const body = useRef<HTMLDivElement>(null)
@@ -76,9 +66,13 @@ export function PublishSteps({ business }: { business: Business }) {
       body: (step) => loaded(places, (data) => <ContactStep business={business} places={data} step={step} />),
     },
     {
-      key: 'photos', label: 'Photos', value: photos.length > 0 ? `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}` : undefined,
-      waiting: photos.length >= MIN_PHOTOS ? 'Your photos are being prepared. This takes a moment.' : undefined, done: photosDone,
-      body: (step) => loaded(portfolio, (items) => <PhotosStep business={business} items={items} step={step} />),
+      key: 'photos', label: 'Photos', value: 'Profile picture and cover photo',
+      waiting: images.every(hasImage) ? 'Your photos are being prepared. This takes a moment.' : undefined, done: images.every((image) => image?.processing_status === 'ready'),
+      body: (step) => (
+        <SectionCard plain id="go-live-photos" title="Profile picture and cover photo" description="Customers see these first. You can add photos of your work at any time.">
+          <ImagesSection business={business} step={step} />
+        </SectionCard>
+      ),
     },
   ]
   const steps: Step[] = [...required, {
@@ -141,7 +135,7 @@ function ReviewStep({ business, steps, back, onStep }: { business: Business; ste
   const extras = [
     { key: 'offerings', label: 'Add a service or package with your price', to: '/services' },
     { key: 'description', label: 'Describe your business', to: '?edit=details' },
-    { key: 'logo', label: 'Add your logo', to: '?edit=logo' },
+    { key: 'photos', label: 'Add photos of your work', to: '/photos' },
   ].filter(({ key }) => business.completeness.missing.some((item) => item.key === key))
   const owner = business.role === 'owner'
 

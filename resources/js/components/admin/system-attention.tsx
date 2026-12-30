@@ -57,7 +57,7 @@ export function AutomaticPublication() {
         <h2 id="automatic-heading" className="font-semibold">Automatic publishing is {automatic ? 'on' : 'off'}</h2>
         <p className="mt-1 text-muted-foreground">
           {automatic
-            ? `A first profile with a category, area, Facebook link and 3 photos goes online by itself. You get those that look like another business, were refused before or lost their verification. ${count} went online by itself in the last 7 days.`
+            ? `A first profile with a category, area, Facebook link, profile picture and cover photo goes online by itself. You get those that look like another business, were refused before or lost their verification. ${count} went online by itself in the last 7 days.`
             : 'Every profile waits here for you. When it is on, complete first profiles go online by themselves, and you get only those with a warning.'}
         </p>
       </div>

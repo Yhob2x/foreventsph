@@ -101,7 +101,7 @@ describe('supplier Google sign-in', () => {
     api.fetchMe.mockResolvedValue(createMe())
     renderRoute('/supplier/register')
     expect(screen.getByRole('heading', { name: 'List your business for free' })).toBeInTheDocument()
-    expect(screen.getByText('At least 3 photos of your own work')).toBeInTheDocument()
+    expect(screen.getByText('A profile picture and a cover photo')).toBeInTheDocument()
     expect(screen.getByText('The link of your Facebook Page or personal profile')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Continue with Google' }))

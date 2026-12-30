@@ -72,9 +72,7 @@ class SelfServiceApiTest extends TestCase
     private function draft(string $name): array
     {
         $supplier = $this->supplier($name, ['status' => 'draft', 'published_at' => null, 'verification_status' => 'not_submitted', 'facebook_url' => 'https://www.facebook.com/'.Str::slug($name, '.')]);
-        foreach (['a', 'b', 'c'] as $i) {
-            $this->publicPhoto($supplier)->mediaAsset->forceFill(['checksum_sha256' => hash('sha256', $name.$i)])->save();
-        }
+        $this->profileImages($supplier);
 
         return [$supplier, $this->member($supplier, Str::slug($name).'@example.test')];
     }
@@ -107,8 +105,8 @@ class SelfServiceApiTest extends TestCase
     {
         $this->automatic();
         [$copy, $copyOwner] = $this->draft('Copy Studio');
-        // The same photo file as another business.
-        $this->publicPhoto($this->studio)->mediaAsset->forceFill(['checksum_sha256' => hash('sha256', 'Copy Studioa')])->save();
+        // Its cover is a photo of another business.
+        $this->publicPhoto($this->studio)->mediaAsset->forceFill(['checksum_sha256' => $copy->cover()->sole()->checksum_sha256])->save();
         $this->as($copyOwner)->postJson($this->base($copy).'/submit-for-review')->assertOk()->assertJsonPath('data.status', 'pending_review');
         $this->assertSame(['it looks like another business'], AuditLog::query()->where('action', 'supplier.publication.submitted')->where('auditable_id', $copy->id)->sole()->changes['held_for']);
         $hints = app(SupplierVerificationService::class)->sharedContacts($copy->fresh());
@@ -128,7 +126,7 @@ class SelfServiceApiTest extends TestCase
         $draft->fresh()->forceFill(['name' => 'Another Name'])->save();
         $this->as($this->admin)->postJson($url, ['seen' => $seen])->assertUnprocessable()->assertJsonValidationErrors('status', 'error.details');
 
-        $draft->portfolioItems()->first()->delete();
+        $draft->cover()->sole()->forceFill(['processing_status' => 'failed'])->save();
         $this->postJson($url, ['seen' => ['name' => 'Another Name'] + $seen])->assertUnprocessable()->assertJsonValidationErrors('supplier', 'error.details');
         $this->assertSame('pending_review', $draft->fresh()->status->value);
     }

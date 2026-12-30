@@ -2,6 +2,7 @@
 
 namespace App\Services\Suppliers;
 
+use App\Enums\MediaProcessingStatus;
 use App\Enums\PortfolioItemType;
 use App\Models\CategoryAttribute;
 use App\Models\Supplier;
@@ -79,6 +80,13 @@ final class ProfileCompleteness
     public function hasEnoughPhotos(Supplier $supplier): bool
     {
         return $supplier->portfolioItems()->publicWork()->where('item_type', PortfolioItemType::Image)->count() >= self::MIN_PHOTOS;
+    }
+
+    /** The profile picture and the cover photo, both processed: what a profile needs to go live. */
+    public function hasProfileImages(Supplier $supplier): bool
+    {
+        return $supplier->logo()->where('processing_status', MediaProcessingStatus::Ready)->exists()
+            && $supplier->cover()->where('processing_status', MediaProcessingStatus::Ready)->exists();
     }
 
     /** Recomputes and stores `completeness_score`; returns the evaluation. */

@@ -463,10 +463,10 @@ class SupplierVerificationApiTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('facebook_url', 'error.details');
         $this->supplier->forceFill(['facebook_url' => 'https://www.facebook.com/test.event.page'])->save();
 
-        // Owner decision 2026-12-26 (WP-9.12): 3 photos customers can see. One still processing does not count.
-        $this->publicPhoto($this->supplier);
-        $this->publicPhoto($this->supplier);
-        $processing = $this->publicPhoto($this->supplier)->mediaAsset;
+        // Owner decision 2026-12-30: a profile picture and a cover photo. One still processing does not count.
+        $this->actingAs($this->owner)->postJson($this->supplierUrl('/submit-for-review'))
+            ->assertUnprocessable()->assertJsonValidationErrors('photos', 'error.details');
+        $processing = $this->profileImages($this->supplier)->cover()->sole();
         $processing->forceFill(['processing_status' => 'processing'])->save();
         $this->actingAs($this->owner)->postJson($this->supplierUrl('/submit-for-review'))
             ->assertUnprocessable()->assertJsonValidationErrors('photos', 'error.details');

@@ -2,6 +2,17 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-30 - Going live needs a profile picture and a cover photo (WP-9.31)
+
+- **Owner decision:** the Photos step of Go live asks only for a profile picture and a cover photo. It replaces the 3 photos of work of 2026-12-26 (WP-9.12). Photos of work are optional and offered on the Review step. The server checks the same two images. No migration; run `npm run build`.
+- Until the profile is submitted, the Work tab shows only the Go live card; photos of work are on the Add photos page. A picture may be chosen before the permission box is ticked; ticking it starts the upload.
+- "Logo" is now called "Profile picture" where the supplier uploads it.
+- The check for a photo another business already uses now also covers profile pictures and cover photos, so automatic publishing still holds such a profile for an admin.
+
+## 2026-12-30 - Fix: "Unexpected error." when adding another business
+
+- The business was saved, but the answer sent `show_address` as null and the page refused it. The new business is now read again from the database before it is sent. No migration.
+
 ## 2026-12-30 - Edit profile info shows one section at a time (WP-9.30)
 
 - **Owner request:** the window is no longer one long page. Its sections are tabs: a list at the left on a computer, a row that scrolls sideways on a phone. Pause, add another business and delete business stand together under Manage business. No migration; run `npm run build`.

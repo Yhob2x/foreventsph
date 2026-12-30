@@ -76,13 +76,13 @@ describe('supplier business profile', () => {
     const user = userEvent.setup()
     supplier.uploadBusinessImage.mockResolvedValue(createBusiness({ logo: { processing_status: 'pending', url: null } }))
     renderRoute('/supplier/profile')
-    await user.click(await screen.findByRole('button', { name: 'Change logo' }))
+    await user.click(await screen.findByRole('button', { name: 'Change profile picture' }))
 
-    const input = await screen.findByLabelText('Logo')
-    expect(input).toBeDisabled()
-    await user.click(screen.getByRole('checkbox', { name: /own these images/ }))
+    const input = await screen.findByLabelText('Profile picture')
     const file = new File(['x'], 'logo.png', { type: 'image/png' })
     await user.upload(input, file)
+    expect(supplier.uploadBusinessImage).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('checkbox', { name: /own these images/ }))
 
     await waitFor(() => expect(supplier.uploadBusinessImage).toHaveBeenCalledWith('01jfake0000000000000000001', 'logo', file, true))
     expect(await screen.findByText(/Uploaded\. Processing, it appears here/)).toBeInTheDocument()
@@ -479,8 +479,8 @@ describe('supplier business profile', () => {
     const user = userEvent.setup({ applyAccept: false })
     supplier.uploadBusinessImage.mockRejectedValue(new ApiError({ message: 'The submitted data is invalid.', status: 422, code: 'VALIDATION_FAILED', details: { image: ['The logo must be at least 200 pixels wide.'] } }))
     renderRoute('/supplier/test-supplier')
-    await user.click(await screen.findByRole('button', { name: 'Change logo' }))
-    const input = await screen.findByLabelText('Logo')
+    await user.click(await screen.findByRole('button', { name: 'Change profile picture' }))
+    const input = await screen.findByLabelText('Profile picture')
     await user.click(screen.getByRole('checkbox', { name: /own these images/ }))
     await user.upload(input, new File(['x'], 'logo.gif', { type: 'image/gif' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Not added: logo.gif.')
@@ -491,6 +491,7 @@ describe('supplier business profile', () => {
   })
 
   it('Work tab: says when the photos cannot load, then shows videos and photos once they are ready', async () => {
+    supplier.getBusiness.mockResolvedValue(createBusiness({ status: 'published' }))
     const user = userEvent.setup()
     const item = (overrides: Partial<portfolioApi.PortfolioItem>): portfolioApi.PortfolioItem => ({
       id: '01jphoto0000000000000000001', type: 'image', video: null, album: null, caption: null, alt_text: 'Stage lights', visibility: 'visible', moderation_status: 'approved',
@@ -564,7 +565,7 @@ describe('supplier business profile', () => {
 
   it('opens the logo dialog from a link', async () => {
     renderRoute('/supplier/test-supplier?edit=logo')
-    expect(await screen.findByRole('dialog', { name: 'Logo and cover photo' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Profile picture and cover photo' })).toBeInTheDocument()
   })
 
   it('does not say "1 left" in the checklist once the profile is complete', async () => {

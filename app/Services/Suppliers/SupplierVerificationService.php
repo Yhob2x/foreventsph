@@ -225,8 +225,9 @@ final class SupplierVerificationService
             ->filter(fn (string $name) => self::similarName($name, $supplier->name))->keys();
         $isOwner = fn ($members) => $members->where('supplier_users.role', SupplierMemberRole::Owner->value);
         $owners = $isOwner($supplier->members())->pluck('users.id');
-        $photoTwins = MediaAsset::query()->where('collection', MediaCollection::Portfolio)->where('supplier_id', '!=', $supplier->id)
-            ->whereIn('checksum_sha256', MediaAsset::query()->where('supplier_id', $supplier->id)->where('collection', MediaCollection::Portfolio)->select('checksum_sha256'))
+        $pictures = [MediaCollection::Portfolio, MediaCollection::Logo, MediaCollection::Cover];
+        $photoTwins = MediaAsset::query()->whereIn('collection', $pictures)->where('supplier_id', '!=', $supplier->id)
+            ->whereIn('checksum_sha256', MediaAsset::query()->where('supplier_id', $supplier->id)->whereIn('collection', $pictures)->select('checksum_sha256'))
             ->distinct()->pluck('supplier_id');
 
         return $others()
@@ -400,9 +401,9 @@ final class SupplierVerificationService
             if (FacebookMessengerUrl::fromFacebookUrl($locked->facebook_url) === null) {
                 throw ValidationException::withMessages(['facebook_url' => 'Add the link of your Facebook Page or profile. Customers message you through Messenger, so it is required to publish.']);
             }
-            // Owner decision 2026-12-26 (WP-9.12): customers choose by photos, so an empty profile never reaches review.
-            if (! $this->completeness->hasEnoughPhotos($locked)) {
-                throw ValidationException::withMessages(['photos' => 'Add at least '.ProfileCompleteness::MIN_PHOTOS.' photos of your work before submitting. Photos that are still processing do not count yet.']);
+            // Owner decision 2026-12-30: these two instead of 3 photos of work (WP-9.12), which are now optional.
+            if (! $this->completeness->hasProfileImages($locked)) {
+                throw ValidationException::withMessages(['photos' => 'Add a profile picture and a cover photo before submitting. An image that is still processing does not count yet.']);
             }
 
             $before = $locked->status->value;
@@ -520,9 +521,9 @@ final class SupplierVerificationService
                     throw ValidationException::withMessages(['status' => 'The owner paused this profile. Only the owner can put it back online.']);
                 }
                 $this->assertPublishable($locked);
-                // The owner may have deleted photos while the profile waited.
-                if ($locked->status === SupplierStatus::PendingReview && ! $this->completeness->hasEnoughPhotos($locked)) {
-                    throw ValidationException::withMessages(['supplier' => 'Before publication the business still needs '.ProfileCompleteness::MIN_PHOTOS.' photos of its work.']);
+                // The owner may have replaced an image while the profile waited, and the new one failed.
+                if ($locked->status === SupplierStatus::PendingReview && ! $this->completeness->hasProfileImages($locked)) {
+                    throw ValidationException::withMessages(['supplier' => 'Before publication the business still needs a profile picture and a cover photo.']);
                 }
                 if ($seen !== null && $seen !== $locked->only(['name', 'facebook_url'])) {
                     throw ValidationException::withMessages(['status' => 'The business changed its name or Facebook link while you were reviewing. Check the new details, then decide again.']);

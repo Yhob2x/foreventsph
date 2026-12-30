@@ -125,12 +125,12 @@ describe('workspace header on phones', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Test Supplier' })).toHaveClass('truncate')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     // Changing the logo stays on the Work tab on phones.
-    expect(screen.getByRole('button', { name: 'Change logo' }).parentElement).toHaveClass('hidden', 'lg:block')
+    expect(screen.getByRole('button', { name: 'Change profile picture' }).parentElement).toHaveClass('hidden', 'lg:block')
     first.unmount()
 
     renderRoute('/supplier/test-supplier')
     expect(await screen.findByRole('heading', { level: 1, name: 'Test Supplier' })).not.toHaveClass('truncate')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Change logo' }).parentElement).not.toHaveClass('hidden')
+    expect(screen.getByRole('button', { name: 'Change profile picture' }).parentElement).not.toHaveClass('hidden')
   })
 })

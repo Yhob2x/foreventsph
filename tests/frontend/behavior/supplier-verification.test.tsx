@@ -161,6 +161,7 @@ describe('supplier business verification', () => {
     auth.fetchMe.mockResolvedValue(createMe({ email_verified: true }))
     vi.mocked(supplierApi.getBusiness).mockResolvedValue(createBusiness({
       facebook_url: 'https://facebook.com/testpage',
+      logo: { processing_status: 'ready', url: null }, cover: { processing_status: 'ready', url: null },
       categories: [{ slug: 'catering', name: 'Catering', is_primary: true, is_active: true, presentation: 'menu' }],
       service_areas: [{ slug: 'kabankalan-city', name: 'Kabankalan City', type: 'city', province: 'Negros Occidental', is_active: true }],
     }))

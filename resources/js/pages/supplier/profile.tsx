@@ -239,7 +239,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         }
         avatarUrl={data.logo?.url}
         avatarAction={locked ? undefined :
-          <button type="button" onClick={() => edit('logo')} aria-label="Change logo" className="flex size-10 items-center justify-center rounded-full border-2 border-white bg-primary text-white hover:bg-brand-hover">
+          <button type="button" onClick={() => edit('logo')} aria-label="Change profile picture" className="flex size-10 items-center justify-center rounded-full border-2 border-white bg-primary text-white hover:bg-brand-hover">
             <CameraIcon aria-hidden="true" className="size-5" />
           </button>
         }
@@ -273,13 +273,13 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
         <section className="pt-6">
             {/* Publishing lives with the work, not only in Verification (audit 2026-12-24 §2). */}
             <div className="mb-6 empty:hidden"><PublishCard business={data} /></div>
-            {/* While going live, photos are added in the card above; an empty second upload box only confuses. */}
-            <h2 className="sr-only">Your portfolio</h2>
-            {portfolio.isPending || (albums.isPending && items.some((item) => item.album)) ? (
+            {/* While going live, the card above is the whole page; the photos of work are on their own page (owner request 2026-12-30). */}
+            {!goingLive && <h2 className="sr-only">Your portfolio</h2>}
+            {goingLive ? null : portfolio.isPending || (albums.isPending && items.some((item) => item.album)) ? (
               <SkeletonPhotos label="Loading your photos…" />
             ) : !portfolio.data ? (
               <FormAlert error={toApiError(portfolio.error)} onRetry={() => void portfolio.refetch()} />
-            ) : items.length === 0 ? !goingLive && (
+            ) : items.length === 0 ? (
               <div className="flex flex-col items-center rounded-lg border border-dashed border-border bg-muted/50 px-6 py-20 text-center">
                 <UploadIcon aria-hidden="true" className="size-12 text-brand" />
                 <h3 className="mt-4 text-xl font-semibold">Upload your first photos</h3>
@@ -288,8 +288,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
               </div>
             ) : (
               <>
-                {/* While going live the Photos step adds and deletes them. */}
-                {!locked && !goingLive && (
+                {!locked && (
                   <div className="mb-5 flex justify-end">
                     <Button asChild variant="outline" size="lg"><Link href={`/supplier/${data.slug}/photos`}>Add or manage photos</Link></Button>
                   </div>
@@ -316,8 +315,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       <Dialog open={editAt === 'logo'} onOpenChange={(open) => !open && closeEdit()}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Logo and cover photo</DialogTitle>
-            <DialogDescription>Your logo shows in the circle; the cover photo is the wide banner.</DialogDescription>
+            <DialogTitle>Profile picture and cover photo</DialogTitle>
+            <DialogDescription>Your profile picture shows in the circle; the cover photo is the wide banner.</DialogDescription>
           </DialogHeader>
           <ImagesSection business={data} />
         </DialogContent>

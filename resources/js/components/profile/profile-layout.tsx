@@ -9,7 +9,7 @@ type ProfileLayoutProps = {
   /** Owner-only control over the banner (bottom-right), e.g. "Upload a cover photo". */
   bannerAction?: ReactNode
   avatarUrl?: string | null
-  /** Owner-only control on the avatar, e.g. a "Change logo" button. */
+  /** Owner-only control on the avatar, e.g. a "Change profile picture" button. */
   avatarAction?: ReactNode
   /** Left info column under the name (UI_UX_GUIDELINES §9, §11.1). */
   side: ReactNode

@@ -36,6 +36,23 @@ trait PublicPortfolioFixtures
         return $supplier;
     }
 
+    /** The profile picture and the cover photo a business needs to go live. */
+    protected function profileImages(Supplier $supplier): Supplier
+    {
+        foreach (['logo', 'cover'] as $collection) {
+            $ulid = (string) Str::ulid();
+            $asset = MediaAsset::forceCreate([
+                'ulid' => $ulid, 'supplier_id' => $supplier->id, 'collection' => $collection, 'disk' => 'local',
+                'path' => "suppliers/{$supplier->ulid}/{$collection}/{$ulid}/original.jpg", 'visibility' => 'public',
+                'mime_type' => 'image/jpeg', 'size_bytes' => 1000, 'checksum_sha256' => hash('sha256', $ulid),
+                'processing_status' => 'ready',
+            ]);
+            $supplier->forceFill(["{$collection}_media_asset_id" => $asset->id])->save();
+        }
+
+        return $supplier;
+    }
+
     protected function publicPhoto(Supplier $supplier, array $item = []): PortfolioItem
     {
         $ulid = (string) Str::ulid();

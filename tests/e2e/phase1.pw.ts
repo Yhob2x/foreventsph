@@ -721,12 +721,13 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
   await expect(page.getByRole('navigation', { name: 'Your profile' }).getByRole('link')).toHaveText(['Work', 'Services', 'Verification'])
   await expect(page.getByRole('heading', { name: 'Profile checklist' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Get the Verified badge' })).toHaveCount(0)
-  // Photos are uploaded in the form, which stays open on the same step.
+  // Both images are uploaded in the form, which stays open on the same step.
   await golive.getByRole('button', { name: 'Photos' }).click()
-  await expect(golive.getByText('2 of 3 photos added')).toBeVisible()
-  await golive.getByRole('checkbox', { name: /I own or have permission/ }).check()
-  await golive.getByLabel('Choose photos').setInputFiles('public/share-default.png')
-  await expect(golive.getByText('3 photos added. You can go on, or add more.')).toBeVisible()
+  await golive.getByRole('checkbox', { name: /I own these images/ }).check()
+  await golive.getByLabel('Profile picture', { exact: true }).setInputFiles('public/share-default.png')
+  await expect(golive.getByText('Uploaded. It now shows on your profile.')).toHaveCount(1)
+  await golive.getByLabel('Cover photo', { exact: true }).setInputFiles('public/share-default.png')
+  await expect(golive.getByText('Uploaded. It now shows on your profile.')).toHaveCount(2)
   await expect(golive.getByRole('group', { name: /: Photos$/ })).toBeVisible()
   await expect(golive.getByRole('button', { name: /^Photos.*done$/ })).toBeVisible()
   await page.goto(`${base}/dashboard`)
