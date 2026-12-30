@@ -4,6 +4,7 @@ import { Link } from '@inertiajs/react'
 import { RadioGroup } from 'radix-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { FeedAlbum } from '@/components/public/feed-album'
 import { FeedCard } from '@/components/public/feed-card'
 import { FilterSidebar, type SidebarValues } from '@/components/public/filter-sidebar'
 import { PhotoViewer } from '@/components/public/on-demand'
@@ -23,7 +24,7 @@ import { getBestOf } from '@/lib/public/best-of'
 import { getFeatured } from '@/lib/public/featured'
 import { rememberResults } from '@/lib/public/search-session'
 import { getSpotlight } from '@/lib/public/spotlight'
-import { feedItems, type FeedItem, type FeedPage } from '@/lib/public/feed'
+import { cardAlbum, feedItems, type FeedItem, type FeedPage } from '@/lib/public/feed'
 import { peso } from '@/lib/format/price'
 import { listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { scrollBehavior } from '@/lib/motion/reduced-motion'
@@ -355,7 +356,11 @@ export function WorkGrid({ state, feed, empty }: { state: DiscoveryState; feed: 
   const loadMore = useLoadMoreOnScroll(() => void feed.fetchNextPage(), feed.hasNextPage && !feed.isPlaceholderData && !feed.isFetchingNextPage && !feed.isFetchNextPageError, feed.data?.pages.length ?? 0)
   // Keyed by photo id, so a feed change (Back, another category) closes the viewer instead of showing another photo.
   const [openId, setOpenId] = useState<string | null>(null)
-  const openPhoto = openId ? items.findIndex((item) => item.id === openId) : -1
+  // An album opens on its own; the viewer steps through the single photos.
+  const openItem = items.find((item) => item.id === openId)
+  const openAlbum = openItem && cardAlbum(openItem)
+  const photos = items.filter((item) => !cardAlbum(item))
+  const openPhoto = openId ? photos.findIndex((item) => item.id === openId) : -1
 
   // A search with nothing found has no results to keep on screen while the next one loads.
   const updating = feed.isPlaceholderData
@@ -376,11 +381,12 @@ export function WorkGrid({ state, feed, empty }: { state: DiscoveryState; feed: 
         {/* The first row (5 columns at most) loads at once, the rest when it comes near (UI_UX_GUIDELINES §19). */}
         {items.map((item, index) => <FeedCard key={item.id} item={item} eager={index < 5} first={index < 2} onOpen={() => setOpenId(item.id)} />)}
       </Updating>
+      {openAlbum && !updating && <FeedAlbum key={openAlbum.id} item={openItem} albumId={openAlbum.id} onClose={() => setOpenId(null)} />}
       {openPhoto >= 0 && !updating && (
         <PhotoViewer
-          photos={items.map(toViewerPhoto)}
+          photos={photos.map(toViewerPhoto)}
           index={openPhoto}
-          onIndex={(index) => setOpenId(items[index].id)}
+          onIndex={(index) => setOpenId(photos[index].id)}
           onClose={() => setOpenId(null)}
         />
       )}

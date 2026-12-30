@@ -13,6 +13,7 @@ use App\Support\Discovery\AttributeFilter;
 use App\Support\Discovery\SearchQuery;
 use App\Support\Media\ImageSrcset;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -96,7 +97,7 @@ class PortfolioFeedController extends Controller
             ])
             ->when($curated, fn (Builder $q) => $q->whereNotNull('curated_at')->orderByDesc('curated_at'))
             ->orderByDesc('id');
-        $ordered = $curated ? $feed : $this->takeTurns($feed, ['appreciated' => 'appreciations_count', 'viewed' => 'views_count'][$sort] ?? null);
+        $ordered = $curated ? $feed : $this->takeTurns($feed, ['appreciated' => 'card_appreciations', 'viewed' => 'card_views'][$sort] ?? null);
         try {
             $page = $ordered->cursorPaginate((int) ($filters['per_page'] ?? 24));
         } catch (\UnexpectedValueException|\InvalidArgumentException) { // the second: a cursor someone edited
@@ -139,10 +140,12 @@ class PortfolioFeedController extends Controller
                     'srcset' => ImageSrcset::from($variants),
                 ],
                 // Real counts, display only; the default order never reads them (WP-2.3).
-                'appreciations' => $item->appreciations_count,
-                'views' => $item->views_count,
+                // An album's card adds up its photos; admin picks (`curated`) are always single photos.
+                'appreciations' => (int) ($item->card_appreciations ?? $item->appreciations_count),
+                'views' => (int) ($item->card_views ?? $item->views_count),
+                'photos' => (int) ($item->card_photos ?? 1),
                 'appreciated' => $appreciated->has($item->id),
-                'album' => $item->album ? ['title' => $item->album->title] : null,
+                'album' => $item->album ? ['id' => $item->album->ulid, 'title' => $item->album->title] : null,
                 // Accepted, publicly eligible credits on the photo's album (WP-2.17); display only, never ranking.
                 'collaborators' => $item->album ? PublicSupplierResource::collaborators($item->album->publicCollaborators) : [],
                 'supplier' => [
@@ -171,25 +174,43 @@ class PortfolioFeedController extends Controller
      * first (O-10). Photos with a count of 0 come after all others, or the first turn would put them before a
      * well-liked second photo.
      *
+     * A visible album is one photo here (owner decision 2026-12-30): its cover, as new as its newest photo, with the
+     * counts of all its photos together.
+     *
      * @param  Builder<PortfolioItem>  $feed
-     * @param  'appreciations_count'|'views_count'|null  $count
+     * @param  'card_appreciations'|'card_views'|null  $count
      * @return Builder<PortfolioItem>
      */
     private function takeTurns(Builder $feed, ?string $count): Builder
     {
-        $numbered = (clone $feed)->setEagerLoads([])->reorder()
-            ->select('portfolio_items.id') // only what the order needs: every visible photo passes through here
-            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY portfolio_items.supplier_id ORDER BY '.($count ? "portfolio_items.{$count} DESC, " : '').'portfolio_items.id DESC) AS turn')
+        $works = (clone $feed)->setEagerLoads([])->reorder() // only what the order needs: every visible photo passes through here
+            ->select('portfolio_items.id', 'portfolio_items.supplier_id', 'portfolio_items.portfolio_album_id', 'portfolio_items.sort_order', 'portfolio_items.appreciations_count', 'portfolio_items.views_count');
+
+        // One card per visible album; a photo without one is a card of its own.
+        $card = 'PARTITION BY albums.id, CASE WHEN albums.id IS NULL THEN works.id END';
+        $grouped = DB::query()->fromSub($works, 'works')
+            ->leftJoin('portfolio_albums as albums', fn (JoinClause $join) => $join
+                ->on('albums.id', '=', 'works.portfolio_album_id')->where('albums.visibility', 'visible')->whereNull('albums.deleted_at'))
+            ->select('works.id', 'works.supplier_id')
+            // The cover stands for the album, else its first photo, as on the profile.
+            ->selectRaw("ROW_NUMBER() OVER ({$card} ORDER BY CASE WHEN albums.cover_portfolio_item_id = works.id THEN 0 ELSE 1 END, works.sort_order, works.id) AS place")
+            ->selectRaw("MAX(works.id) OVER ({$card}) AS newest_id")
+            ->selectRaw("COUNT(*) OVER ({$card}) AS card_photos")
+            ->selectRaw("SUM(works.appreciations_count) OVER ({$card}) AS card_appreciations")
+            ->selectRaw("SUM(works.views_count) OVER ({$card}) AS card_views");
+        $turns = DB::query()->fromSub($grouped, 'cards')->where('place', 1)
+            ->select('cards.*')
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY supplier_id ORDER BY '.($count ? "{$count} DESC, " : '').'newest_id DESC) AS turn')
             ->selectRaw($count
-                ? "CASE WHEN portfolio_items.{$count} = 0 THEN 1 ELSE 0 END AS uncounted"
-                : 'MAX(portfolio_items.id) OVER (PARTITION BY portfolio_items.supplier_id) AS supplier_newest_id');
+                ? "CASE WHEN {$count} = 0 THEN 1 ELSE 0 END AS uncounted"
+                : 'MAX(newest_id) OVER (PARTITION BY supplier_id) AS supplier_newest_id');
 
         return PortfolioItem::query()->withoutGlobalScopes()
-            ->joinSub($numbered, 'turns', 'turns.id', '=', 'portfolio_items.id')
-            ->select('portfolio_items.*', 'turns.turn', $count ? 'turns.uncounted' : 'turns.supplier_newest_id')
+            ->joinSub($turns, 'turns', 'turns.id', '=', 'portfolio_items.id')
+            ->select('portfolio_items.*', 'turns.turn', 'turns.newest_id', 'turns.card_photos', 'turns.card_appreciations', 'turns.card_views', $count ? 'turns.uncounted' : 'turns.supplier_newest_id')
             ->setEagerLoads($feed->getEagerLoads())
             ->when($count,
-                fn (Builder $q) => $q->orderBy('uncounted')->orderBy('turn')->orderByDesc($count)->orderByDesc('portfolio_items.id'),
+                fn (Builder $q) => $q->orderBy('uncounted')->orderBy('turn')->orderByDesc($count)->orderByDesc('newest_id'),
                 fn (Builder $q) => $q->orderBy('turn')->orderByDesc('supplier_newest_id'));
     }
 

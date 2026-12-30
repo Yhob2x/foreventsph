@@ -16,7 +16,6 @@ import { tabBarClass, tabClass } from '@/components/profile/tab-class'
 import { OfferRow, PackageRow, SpecList, type PublicPackage } from '@/components/public/package-row'
 import { PageLoadError } from '@/components/public/page-load-error'
 import { PhotoViewer, SupplierInquiryDialog } from '@/components/public/on-demand'
-import type { ViewerPhoto } from '@/components/public/photo-viewer'
 import { ReportDialog } from '@/components/public/report-dialog'
 import { SAVE_FAILED, SaveButton } from '@/components/public/save-button'
 import { Button } from '@/components/ui/button'
@@ -30,6 +29,7 @@ import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { PRICE_ON_REQUEST, packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
 import { setAppreciated, takePendingAppreciation } from '@/lib/public/appreciations'
 import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
+import { albumPhotos, toViewer } from '@/lib/public/viewer-photos'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { shareLink, supplierShareUrl } from '@/lib/public/share'
 import { toast } from '@/lib/toast'
@@ -289,19 +289,6 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   const albums = supplier.albums
   const inAlbum = new Set(albums.flatMap((album) => album.items))
   const loose = portfolio.filter((item) => !item.id || !inAlbum.has(item.id))
-  const toViewer = (item: (typeof portfolio)[number]): ViewerPhoto => ({
-    id: item.id,
-    url: item.image_url ?? '',
-    video: item.video,
-    srcset: item.srcset,
-    width: item.width,
-    height: item.height,
-    alt: item.alt_text ?? item.caption ?? supplier.name,
-    caption: item.caption ?? null,
-    appreciations: item.appreciations,
-    appreciated: item.appreciated,
-    supplier: { slug: supplier.slug, name: supplier.name, category: supplier.categories[0]?.slug ?? null },
-  })
   const stats = ([
     ['Portfolio items', portfolio.length],
     ['Photo views', supplier.views],
@@ -653,13 +640,13 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
         <OpenAlbum
           title={openAlbum.title}
           name={supplier.name}
-          photos={openAlbum.items.map((id) => portfolio.find((item) => item.id === id)).filter((item) => item !== undefined).map(toViewer)}
+          photos={albumPhotos(supplier, openAlbum)}
           pairs={openAlbum.layout === 'pairs'}
           onClose={() => setViewer(null)}
         />
       )}
       {viewer && 'index' in viewer && loose[viewer.index] && (
-        <PhotoViewer photos={loose.map(toViewer)} index={viewer.index} onIndex={(index) => setViewer({ index })} onClose={() => setViewer(null)} />
+        <PhotoViewer photos={loose.map((item) => toViewer(supplier, item))} index={viewer.index} onIndex={(index) => setViewer({ index })} onClose={() => setViewer(null)} />
       )}
       {offers && (
         <OffersDialog

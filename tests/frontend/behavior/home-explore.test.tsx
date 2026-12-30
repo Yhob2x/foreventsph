@@ -14,7 +14,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
 })
 vi.mock('@/lib/public/discovery', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/discovery')>()
-  return { ...actual, listSuppliers: vi.fn() }
+  return { ...actual, listSuppliers: vi.fn(), getSupplier: vi.fn() }
 })
 vi.mock('@/lib/public/feed', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/feed')>()
@@ -396,6 +396,31 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
       // The photos a visitor sees first are not sent after the ones further down.
       expect(screen.getByAltText('Work 0')).toHaveAttribute('fetchpriority', 'high')
       expect(screen.getByAltText('Work 6')).not.toHaveAttribute('fetchpriority')
+    })
+
+    it('opens an album over the feed, and steps past it in the photo viewer', async () => {
+      const id = (n: number) => `01jphoto000000000000000000${n}`
+      const albumId = '01jalbum0000000000000000001'
+      const card = { ...photo, id: id(1), alt_text: 'Team cover', album: { id: albumId, title: 'Team shoot' }, photos: 2 }
+      vi.mocked(feed.getFeed).mockResolvedValue({ data: [{ ...photo, id: id(5), alt_text: 'Cake' }, card, { ...photo, id: id(6), alt_text: 'Stage' }], meta: { next_cursor: null, per_page: 24 } })
+      vi.mocked(discovery.getSupplier).mockResolvedValue(discovery.supplierSchema.parse({
+        slug: 'bloom-studio', name: 'Bloom Studio', contact: {},
+        portfolio: [1, 2].map((n) => ({ id: id(n), caption: null, alt_text: `Player ${n}`, image_url: `https://example.test/${n}.webp`, width: 8, height: 6, album: { id: albumId, title: 'Team shoot' } })),
+        albums: [{ id: albumId, title: 'Team shoot', description: null, event_type: null, location: null, event_month: null, category: null, cover: null, items: [id(1), id(2)], count: 2 }],
+      }))
+      renderRoute('/')
+      const link = await screen.findByRole('link', { name: /Team cover/ })
+      await userEvent.click(link)
+      const album = await screen.findByRole('dialog', { name: 'All photos in Team shoot' })
+      expect(within(album).getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['Player 1', 'Player 2'])
+      await userEvent.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(link).toHaveFocus()
+
+      await userEvent.click(screen.getByRole('link', { name: /Cake/ }))
+      const viewer = await screen.findByRole('dialog', { name: 'Photo by Bloom Studio' })
+      await userEvent.click(within(viewer).getByRole('button', { name: 'Next photo' }))
+      expect(within(viewer).getByRole('img', { name: 'Stage' })).toBeInTheDocument()
     })
 
     it('the Work | Suppliers switch works with the arrow keys', async () => {

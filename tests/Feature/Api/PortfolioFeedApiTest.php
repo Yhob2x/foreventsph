@@ -7,6 +7,7 @@ use App\Enums\VerificationStatus;
 use App\Models\EventType;
 use App\Models\Location;
 use App\Models\MediaAsset;
+use App\Models\PortfolioAlbum;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
@@ -86,7 +87,7 @@ class PortfolioFeedApiTest extends TestCase
             ->assertJsonPath('data.0.supplier.category.name', 'Photography')
             ->assertJsonPath('data.0.image.width', 800);
 
-        $this->assertSame(['id', 'caption', 'alt_text', 'image', 'appreciations', 'views', 'appreciated', 'album', 'collaborators', 'supplier'], array_keys($response->json('data.0')));
+        $this->assertSame(['id', 'caption', 'alt_text', 'image', 'appreciations', 'views', 'photos', 'appreciated', 'album', 'collaborators', 'supplier'], array_keys($response->json('data.0')));
         $this->assertSame(['slug', 'name', 'logo_url', 'category'], array_keys($response->json('data.0.supplier')));
         $this->assertStringEndsWith('/card.webp', $response->json('data.0.image.url'));
     }
@@ -277,6 +278,79 @@ class PortfolioFeedApiTest extends TestCase
 
         $studio->forceFill(['status' => 'suspended'])->save();
         $this->assertNull($thumbnail());
+    }
+
+    private function album(Supplier $supplier, array $photos, array $attributes = []): PortfolioAlbum
+    {
+        $album = $supplier->portfolioAlbums()->make()->forceFill(['title' => 'Team shoot', 'visibility' => 'visible', ...$attributes]);
+        $album->save();
+        PortfolioItem::whereKey(array_column($photos, 'id'))->update(['portfolio_album_id' => $album->id]);
+
+        return $album;
+    }
+
+    public function test_an_album_is_one_card_with_its_cover_and_all_its_counts(): void
+    {
+        $studio = $this->supplier();
+        [$first, $cover, $hidden] = [
+            $this->photo($studio, ['sort_order' => 1, 'views_count' => 2, 'appreciations_count' => 1]),
+            $this->photo($studio, ['sort_order' => 2, 'views_count' => 3]),
+            $this->photo($studio, ['sort_order' => 0, 'views_count' => 50, 'visibility' => 'hidden']),
+        ];
+        $album = $this->album($studio, [$first, $cover, $hidden], ['cover_portfolio_item_id' => $cover->id]);
+        $loose = $this->photo($studio);
+
+        $this->getJson('/api/v1/portfolio')->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $loose->ulid)->assertJsonPath('data.0.photos', 1)->assertJsonPath('data.0.album', null)
+            ->assertJsonPath('data.1.id', $cover->ulid)->assertJsonPath('data.1.photos', 2)
+            ->assertJsonPath('data.1.album', ['id' => $album->ulid, 'title' => 'Team shoot'])
+            ->assertJsonPath('data.1.views', 5)->assertJsonPath('data.1.appreciations', 1);
+
+        // The chosen cover is not public any more: the first public photo in the supplier's order stands in.
+        $cover->update(['visibility' => 'hidden']);
+        $this->getJson('/api/v1/portfolio')->assertJsonCount(2, 'data')->assertJsonPath('data.1.id', $first->ulid)->assertJsonPath('data.1.photos', 1);
+
+        // Nobody may see a hidden or deleted album, so its photos stand alone.
+        $cover->update(['visibility' => 'visible']);
+        $album->forceFill(['visibility' => 'hidden'])->save();
+        $this->getJson('/api/v1/portfolio')->assertJsonCount(3, 'data')->assertJsonPath('data.1.album', null)->assertJsonPath('data.1.photos', 1);
+        $album->forceFill(['visibility' => 'visible'])->save();
+        $album->delete();
+        $this->getJson('/api/v1/portfolio')->assertJsonCount(3, 'data')->assertJsonPath('data.1.album', null);
+    }
+
+    public function test_an_album_takes_one_turn_and_is_ordered_by_its_total(): void
+    {
+        $studio = $this->supplier();
+        $other = $this->supplier();
+        $album = [$this->photo($studio, ['views_count' => 4]), $this->photo($studio, ['views_count' => 4])];
+        $this->album($studio, $album);
+        $single = $this->photo($studio, ['views_count' => 5]);
+        $others = [$this->photo($other, ['views_count' => 6]), $this->photo($other)];
+
+        // 8 views together: before the single photo with 5 and before the other business with 6.
+        $ids = [];
+        $cursor = null;
+        do {
+            $page = $this->getJson('/api/v1/portfolio?sort=viewed&per_page=1'.($cursor ? '&cursor='.$cursor : ''))->assertOk();
+            $ids[] = $page->json('data.0.id');
+            $cursor = $page->json('meta.next_cursor');
+        } while ($cursor);
+        $this->assertSame([$album[0]->ulid, $others[0]->ulid, $single->ulid, $others[1]->ulid], $ids);
+
+        // Newest: an album is as new as its newest photo.
+        PortfolioItem::whereKey($this->photo($studio)->id)->update(['portfolio_album_id' => $album[0]->fresh()->portfolio_album_id]);
+        $this->getJson('/api/v1/portfolio')->assertJsonPath('data.0.id', $album[0]->ulid)->assertJsonPath('data.0.photos', 3)->assertJsonCount(4, 'data');
+    }
+
+    public function test_an_admin_pick_from_an_album_stays_a_single_photo(): void
+    {
+        $studio = $this->supplier();
+        $photos = [$this->photo($studio), $this->photo($studio, ['curated_at' => now(), 'views_count' => 3])];
+        $this->album($studio, $photos);
+
+        $this->getJson('/api/v1/portfolio?curated=1')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $photos[1]->ulid)->assertJsonPath('data.0.photos', 1)->assertJsonPath('data.0.views', 3);
     }
 
     public function test_feed_excludes_a_supplier(): void

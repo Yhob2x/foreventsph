@@ -34,11 +34,12 @@ export type ViewerPhoto = {
 }
 
 type Appreciation = { count: number; on: boolean }
-type FeedLike = { data: { id: string; appreciations: number; appreciated: boolean }[] }
+type FeedLike = { data: { id: string; photos?: number; appreciations: number; appreciated: boolean }[] }
 
 // Keep the feed cards' counts in step with the viewer: infinite feed pages and single preview pages.
+// An album's card adds up all its photos, so it waits for the next load.
 function patchFeed(old: unknown, id: string, next: Appreciation): unknown {
-  const patchPage = (page: FeedLike) => ({ ...page, data: page.data.map((item) => (item.id === id ? { ...item, appreciations: next.count, appreciated: next.on } : item)) })
+  const patchPage = (page: FeedLike) => ({ ...page, data: page.data.map((item) => (item.id === id && (item.photos ?? 1) === 1 ? { ...item, appreciations: next.count, appreciated: next.on } : item)) })
   if (old && typeof old === 'object' && 'pages' in old) return { ...old, pages: (old as { pages: FeedLike[] }).pages.map(patchPage) }
   if (old && typeof old === 'object' && 'data' in old) return patchPage(old as FeedLike)
   return old

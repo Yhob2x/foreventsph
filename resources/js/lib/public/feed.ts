@@ -12,7 +12,9 @@ const feedItemSchema = z.object({
   appreciations: z.number().int().nonnegative().default(0),
   views: z.number().int().nonnegative().default(0),
   appreciated: z.boolean().default(false),
-  album: z.object({ title: z.string() }).nullable().optional(),
+  album: z.object({ id: z.string().optional(), title: z.string() }).nullable().optional(),
+  // How many photos the card stands for: an album is one card (owner 2026-12-30), and its counts are added up.
+  photos: z.number().int().positive().optional(),
   // Accepted credits on the photo's album (WP-2.17).
   collaborators: z.array(collaboratorSchema).optional(),
   supplier: z.object({
@@ -33,6 +35,9 @@ export type FeedPage = z.infer<typeof feedPageSchema>
 /** All loaded pages as one list. A photo published while someone scrolls can move an earlier one onto the next page, so repeats are dropped. */
 export const feedItems = (pages: FeedPage[] = []): FeedItem[] =>
   [...new Map(pages.flatMap((page) => page.data).map((item) => [item.id, item])).values()]
+
+/** The album this card opens; null for a card that is one photo. */
+export const cardAlbum = (item: FeedItem) => ((item.photos ?? 1) > 1 && item.album?.id ? { id: item.album.id, title: item.album.title } : null)
 
 /** Home search and Filter panel (WP-2.2b): a photo matches when its supplier matches. */
 export type FeedFilters = { q?: string; exact?: string; packages?: string; location?: string; event?: string; date?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: WorkSort }

@@ -28,6 +28,14 @@ describe('FeedCard grid (WP-2.3)', () => {
     expect(screen.queryByLabelText(/views/)).toBeNull()
   })
 
+  it('says how many photos an album has, and names it', () => {
+    show(item({ album: { id: '01jalbum0000000000000000001', title: 'Team shoot' }, photos: 9 }))
+    const link = screen.getByRole('link', { name: /Lime cap/ })
+    expect(link).toHaveTextContent('Team shoot')
+    expect(link).not.toHaveTextContent('Boho')
+    expect(screen.getByRole('img', { name: 'Album, 9 photos' })).toHaveTextContent('9')
+  })
+
   it('shortens large counts', () => {
     show(item({ views: 12500 }))
     expect(screen.getByLabelText('12,500 views')).toHaveTextContent('12.5K')

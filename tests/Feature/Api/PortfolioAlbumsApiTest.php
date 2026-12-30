@@ -259,7 +259,7 @@ class PortfolioAlbumsApiTest extends TestCase
         $this->assertSame([], $ids('corporate'));
 
         $feed = collect($this->getJson('/api/v1/portfolio')->json('data'))->keyBy('id');
-        $this->assertSame(['title' => 'Santos wedding'], $feed[$inWedding->ulid]['album']);
+        $this->assertSame('Santos wedding', $feed[$inWedding->ulid]['album']['title']);
         $this->assertNull($feed[$inHidden->ulid]['album']);
         $this->assertNull($feed[$loose->ulid]['album']);
     }

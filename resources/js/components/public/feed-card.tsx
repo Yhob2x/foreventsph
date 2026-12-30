@@ -1,22 +1,25 @@
-import { EyeIcon, ThumbsUpIcon } from 'dafyn'
+import { EyeIcon, ImagesIcon, ThumbsUpIcon } from 'dafyn'
 import type { ReactNode } from 'react'
 import { Link } from '@inertiajs/react'
 import { CollaboratorsPopover } from '@/components/public/collaborators-popover'
 import { FadeImage } from '@/components/public/fade-image'
 import { compactCount } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
-import type { FeedItem } from '@/lib/public/feed'
+import { cardAlbum, type FeedItem } from '@/lib/public/feed'
 import { cn } from '@/lib/utils'
 
 /**
  * FeedCard (UI_UX_GUIDELINES §9; Home grid, WP-2.2c, WP-2.3): a 4:3 crop, then the supplier's logo
  * and name and the photo's real appreciation and view counts (each hidden at 0; display only, never
  * ranking). The caption shows on hover but nothing is hover-only.
- * A plain click opens the photo viewer in place (WP-2.2); the link still works for new tabs.
+ * An album is one card with its number of photos (owner 2026-12-30).
+ * A plain click opens the album or the photo viewer in place (WP-2.2); the link still works for new tabs.
  */
 export function FeedCard({ item, eager = false, first = false, onOpen }: { item: FeedItem; eager?: boolean; /** Seen first on a phone: sent before the photos further down. */ first?: boolean; onOpen?: () => void }) {
   const profile = `/suppliers/${item.supplier.slug}`
   const photo = `${profile}#photo-${item.id}`
+  const album = cardAlbum(item)
+  const title = album?.title ?? item.caption
   return (
     <article>
       <Link
@@ -42,9 +45,14 @@ export function FeedCard({ item, eager = false, first = false, onOpen }: { item:
         />
         {/* Light wash on hover and focus (MOTION_DESIGN_GUIDELINES §3); the supplier line below stays for touch. */}
         <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black/0 transition-colors duration-200 group-hover:bg-black/10 group-focus-visible:bg-black/10" />
-        {item.caption && (
+        {album && (
+          <span role="img" aria-label={`Album, ${item.photos} photos`} className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs font-semibold text-white">
+            <ImagesIcon aria-hidden="true" className="size-4" />{item.photos}
+          </span>
+        )}
+        {title && (
           <span aria-hidden="true" className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 pt-10 text-sm font-semibold text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-            {item.caption}
+            {title}
           </span>
         )}
       </Link>

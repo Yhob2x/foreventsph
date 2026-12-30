@@ -6,7 +6,8 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
 - **Owner request:** many photos of one event are one picture on the profile, and opening it shows all of them. No migration; run `npm run build`.
 - **Manage photos:** with two or more photos chosen, "Put these photos in one album" is ticked. The supplier names a new album or picks one that exists, or unticks it for separate photos. The Go live form is unchanged.
-- **Public profile:** an album opens as a full page of its photos in a masonry grid that scrolls down (2, 3 or 4 columns). Pressing a photo opens it large; Back and Escape return to the album first, at the same place. Albums with one photo and before-and-after albums open in the photo viewer as before.
+- **Public profile:** an album opens as a window over the profile with its photos in a masonry grid that scrolls down (2, 3 or 4 columns). Pressing outside closes it. Pressing a photo opens it large; Back and Escape return to the album first, at the same place. Albums with one photo and before-and-after albums open in the photo viewer as before.
+- **Explore:** an album is one card with its cover and number of photos, and opens over the feed. It takes one turn among the suppliers, is as new as its newest photo, and its views and appreciations are added up. Photos without an album stay single cards; admin picks in Best of foreventsPh stay single photos.
 - **The owner's own Work tab** now looks like the public profile: albums as one picture each, then the other work in the same even grid. It listed every photo separately before. Hidden albums say so.
 - The public profile grid itself is unchanged.
 - **Security updates** for vulnerabilities published 2026-12-26 to 2026-12-28: `egulias/email-validator` 4.0.7 (high), `league/commonmark` 2.12.2 (medium), `nette/utils` 4.1.7 (low). Run `composer install`.
