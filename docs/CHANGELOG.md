@@ -8,6 +8,7 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 - **Manage photos:** with two or more photos chosen, "Put these photos in one album" is ticked. The supplier names a new album or picks one that exists, or unticks it for separate photos. The Go live form is unchanged.
 - **Public profile:** an album opens as a full page of its photos in a masonry grid that scrolls down (2, 3 or 4 columns). Pressing a photo opens it large; Back and Escape return to the album first, at the same place. Albums with one photo and before-and-after albums open in the photo viewer as before.
 - The profile grid itself is unchanged.
+- **Security updates** for vulnerabilities published 2026-12-26 to 2026-12-28: `egulias/email-validator` 4.0.7 (high), `league/commonmark` 2.12.2 (medium), `nette/utils` 4.1.7 (low). Run `composer install`.
 
 ## 2026-12-30 - Photos on Google Drive (WP-9.26)
 

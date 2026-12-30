@@ -60,8 +60,10 @@ test('E2E-30 a post is made from recorded data, approved, downloaded and recorde
   await expect(page.getByText('"best" is a claim foreventsPh cannot prove.', { exact: false })).toBeVisible()
   await page.getByLabel(/^Headline/).fill('Most viewed suppliers')
   await page.getByText('Charcoal', { exact: true }).click()
+  // Waits for the new drawing itself: "Drawing your preview…" can be gone before a slow computer looks for it.
+  const newPreview = page.waitForResponse((response) => response.url().endsWith('/preview') && !!response.request().postData()?.includes('"portrait"'))
   await page.getByText('Portrait', { exact: true }).click()
-  await expect(page.getByText('Drawing your preview…')).toBeVisible()
+  expect((await newPreview).ok()).toBe(true)
   await expect(page.getByText('Preview ready')).toBeAttached()
   await look(page, '3-editor')
   await page.getByRole('button', { name: 'Send for review' }).click()
