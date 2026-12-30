@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Models\MediaAsset;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
+use App\Support\Media\DrivePhotos;
 use App\Support\ShareCards\CardCanvas;
 use App\Support\ShareCards\ShareCard;
 use App\Support\ShareCards\ShareCardRenderer;
@@ -104,7 +105,7 @@ class ShareCardService
 
     private function open(?string $path): ?GdImage
     {
-        $bytes = $path === null ? null : Storage::disk('public')->get($path);
+        $bytes = app(DrivePhotos::class)->read($path);
         $image = $bytes === null ? false : @imagecreatefromstring($bytes);
 
         return $image === false ? null : $image;

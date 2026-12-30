@@ -13,6 +13,7 @@ use App\Models\PromoTemplate;
 use App\Models\Supplier;
 use App\Models\SupplierPackage;
 use App\Models\SupplierService;
+use App\Support\Media\DrivePhotos;
 use App\Support\Promo\PromoContent;
 use App\Support\ShareCards\CardCanvas;
 use GdImage;
@@ -228,7 +229,7 @@ final class PromoContentBuilder
 
     private function open(?string $path): ?GdImage
     {
-        return $path === null ? null : $this->decode(Storage::disk('public')->get($path));
+        return $this->decode(app(DrivePhotos::class)->read($path));
     }
 
     /** At most 1600 px on the long side, so five photos fit in memory together. */

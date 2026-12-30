@@ -6,6 +6,7 @@ use App\Enums\ContentType;
 use App\Enums\PortfolioItemType;
 use App\Models\MediaAsset;
 use App\Models\PortfolioItem;
+use App\Support\Media\DrivePhotos;
 use GdImage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -64,7 +65,7 @@ final class ContentPhotos
     /** At most 1600 px on the long side, so three photos fit in memory. */
     public static function open(?string $path): ?GdImage
     {
-        $bytes = $path === null ? null : Storage::disk('public')->get($path);
+        $bytes = app(DrivePhotos::class)->read($path);
         $image = $bytes === null ? false : @imagecreatefromstring($bytes);
         if ($image === false) {
             return null;

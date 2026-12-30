@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Support\Audit\AuditLogger;
 use App\Support\LocalDate;
+use App\Support\Media\DrivePhotos;
 use App\Support\ShareCards\MonthlyRankingCard;
 use Carbon\CarbonImmutable;
 use GdImage;
@@ -382,7 +383,7 @@ class MonthlyRankingService
     {
         $variants = $item->mediaAsset?->variants ?? [];
         $variant = $variants['card'] ?? $variants['large'] ?? null;
-        $bytes = isset($variant['path']) ? Storage::disk($variant['disk'] ?? 'public')->get($variant['path']) : null;
+        $bytes = app(DrivePhotos::class)->read($variant['path'] ?? null, $variant['disk'] ?? 'public');
         $image = $bytes === null ? false : @imagecreatefromstring($bytes);
 
         return $image === false ? null : $image;

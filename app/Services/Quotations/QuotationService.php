@@ -12,10 +12,10 @@ use App\Models\SupplierQuotation;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\Proposals\ProposalService;
 use App\Support\LocalDate;
+use App\Support\Media\DrivePhotos;
 use App\Support\ShareCards\QuotationCard;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Quotations with the business's logo (WP-4.8). Anyone who can edit the business may fill one in and see it with a
@@ -156,7 +156,7 @@ final class QuotationService
         }
         $supplier = $quotation->supplier->loadMissing(['logo', 'baseLocation']);
         $path = $supplier->logo?->visibility?->value === 'public' ? ($supplier->logo->publicVariants()['card'] ?? $supplier->logo->publicVariants()['large'] ?? null)['path'] ?? null : null;
-        $bytes = $path === null ? null : Storage::disk('public')->get($path);
+        $bytes = app(DrivePhotos::class)->read($path);
         $logo = $bytes === null ? null : (@imagecreatefromstring($bytes) ?: null);
 
         return $this->card->render($supplier, $quotation->shown(), $logo, $watermark);

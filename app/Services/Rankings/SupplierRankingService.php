@@ -17,6 +17,7 @@ use App\Notifications\InAppNotice;
 use App\Services\Moderation\ModerationActionService;
 use App\Support\Audit\AuditLogger;
 use App\Support\LocalDate;
+use App\Support\Media\DrivePhotos;
 use App\Support\ShareCards\SupplierRankingCard;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -476,7 +477,7 @@ class SupplierRankingService
         $disk->delete(array_filter($disk->files($folder), fn ($file) => ! str_starts_with(basename($file), $day)));
 
         $variant = ($logo?->variants ?? [])['card'] ?? ($logo?->variants ?? [])['large'] ?? null;
-        $bytes = isset($variant['path']) ? Storage::disk($variant['disk'] ?? 'public')->get($variant['path']) : null;
+        $bytes = app(DrivePhotos::class)->read($variant['path'] ?? null, $variant['disk'] ?? 'public');
         $picture = $bytes === null ? false : @imagecreatefromstring($bytes);
         $png = $this->card->render($supplier->name, $picture === false ? null : $picture, $rank, $title, $period, $url, $size);
         // A logo file missing right now must not leave a card without it in the cache.

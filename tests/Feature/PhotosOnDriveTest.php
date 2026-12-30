@@ -6,16 +6,22 @@ use App\Models\MediaAsset;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\ContentStudio\ContentPhotos;
+use App\Services\Promo\PromoContentBuilder;
+use App\Services\Rankings\MonthlyRankingService;
 use App\Services\Suppliers\PortfolioService;
+use App\Services\Suppliers\ShareCardService;
 use App\Support\Media\DrivePhotos;
 use Closure;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use ReflectionMethod;
 use RuntimeException;
 use Tests\Concerns\PublicPortfolioFixtures;
 use Tests\TestCase;
@@ -295,6 +301,52 @@ class PhotosOnDriveTest extends TestCase
     private function signedUrl(string $path): string
     {
         return URL::temporarySignedRoute('storage.local', now()->addHour(), ['path' => $path], absolute: false);
+    }
+
+    public function test_read_uses_the_local_file_without_asking_drive(): void
+    {
+        $path = $this->localPhoto()->mediaAsset->variants['card']['path'];
+
+        $this->assertSame('bytes of card', app(DrivePhotos::class)->read($path));
+        $this->assertNull(app(DrivePhotos::class)->read(null));
+        $this->assertNull(app(DrivePhotos::class)->read('suppliers/none/logo/none/card.webp'));
+        Http::assertNothingSent();
+    }
+
+    public function test_read_gets_a_drive_photo_and_treats_a_drive_error_as_a_missing_photo(): void
+    {
+        $path = $this->drivePhoto()->mediaAsset->variants['card']['path'];
+
+        $this->assertSame('bytes of card', app(DrivePhotos::class)->read($path));
+        $this->driveIsDown = true;
+        $this->assertNull(app(DrivePhotos::class)->read($path));
+    }
+
+    public function test_pictures_drawn_on_the_server_use_a_photo_that_is_only_on_drive(): void
+    {
+        $image = imagecreatetruecolor(80, 60);
+        ob_start();
+        imagewebp($image);
+        $webp = (string) ob_get_clean();
+        $photo = $this->drivePhoto();
+        $this->drive = array_map(fn () => $webp, $this->drive);
+        $path = $photo->mediaAsset->variants['large']['path'];
+        $photo->setRelation('mediaAsset', $photo->mediaAsset);
+        $open = fn (string $class, mixed $argument) => (new ReflectionMethod($class, 'open'))->invoke(app($class), $argument);
+
+        $this->assertNotNull(ContentPhotos::open($path));
+        $this->assertNotNull($open(PromoContentBuilder::class, $path));
+        $this->assertNotNull($open(ShareCardService::class, $path));
+        $this->assertNotNull($open(MonthlyRankingService::class, $photo));
+    }
+
+    public function test_no_service_reads_a_photo_from_the_public_disk_alone(): void
+    {
+        foreach (File::allFiles(app_path('Services')) as $file) {
+            if ($file->getFilename() !== 'PortfolioService.php') {
+                $this->assertDoesNotMatchRegularExpression('/disk\((\'public\'|\$variant\[).*->get\(/', $file->getContents(), $file->getFilename());
+            }
+        }
     }
 
     /** A public photo whose card and large files are on the public disk. */

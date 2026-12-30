@@ -39,6 +39,22 @@ final class DrivePhotos
         return $bytes;
     }
 
+    /** A photo's bytes for a picture drawn on the server, wherever they are. Null when it cannot be read now. */
+    public function read(?string $path, string $disk = 'public'): ?string
+    {
+        $bytes = $path === null ? null : Storage::disk($disk)->get($path);
+        if ($path === null || $bytes !== null) {
+            return $bytes;
+        }
+        // suppliers/{supplier}/{collection}/{asset}/{version}.webp
+        $variant = MediaAsset::query()->where('ulid', explode('/', $path)[3] ?? '')->first()?->variants[basename($path, '.webp')] ?? null;
+        if (($variant['path'] ?? null) !== $path || ! isset($variant['drive_id'])) {
+            return null;
+        }
+
+        return rescue(fn (): ?string => $this->fetch($variant['drive_id']));
+    }
+
     /** Keeps a temporary copy for the web server to answer with. False when the photo may not be seen by everyone any more. */
     public function keepCopy(MediaAsset $asset, string $name, string $bytes): bool
     {
