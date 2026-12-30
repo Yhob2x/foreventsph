@@ -27,7 +27,7 @@ export function OpenAlbum({ title, photos, pairs, pageOnly = false, onStep, onCl
         />
       )}
       {index !== null && photos[index] && (
-        <PhotoViewer photos={photos} index={index} onIndex={setIndex} onClose={() => (page ? setIndex(null) : onClose())} title={title} pairs={pairs} />
+        <PhotoViewer photos={photos} index={index} onIndex={setIndex} onClose={() => (page ? setIndex(null) : onClose())} title={title} pairs={pairs} inAlbum={page} />
       )}
     </>
   )

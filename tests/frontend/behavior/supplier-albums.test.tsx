@@ -96,6 +96,9 @@ describe('public profile albums and video links (WP-2.10)', () => {
     await user.click(tile)
     const viewer = await screen.findByRole('dialog', { name: 'Santos wedding by Bloom Studio' })
     expect(within(viewer).getByRole('img', { name: 'Cake cutting' })).toBeInTheDocument()
+    // Only the photo: the buttons are the album's (owner 2026-12-30). Reporting stays, because it is about one photo.
+    expect(within(viewer).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Close', 'Previous photo', 'Next photo', 'Report this photo'])
+    expect(within(viewer).queryByRole('group')).not.toBeInTheDocument()
     // Two album items only: next wraps back to the first, never to loose work.
     await user.click(within(viewer).getByRole('button', { name: 'Next photo' }))
     expect(within(viewer).getByRole('img', { name: 'First dance' })).toBeInTheDocument()
@@ -111,7 +114,7 @@ describe('public profile albums and video links (WP-2.10)', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
-  it('appreciates the album once, from the window or from any of its photos', async () => {
+  it('appreciates the album from its window and takes it back', async () => {
     const user = userEvent.setup()
     vi.mocked(authApi.fetchMe).mockResolvedValue(createMe({ roles: ['customer'], suppliers: [] }))
     // The first answer only: later ones stay pending, so the test sees what the presses changed.
@@ -124,13 +127,8 @@ describe('public profile albums and video links (WP-2.10)', () => {
     expect(within(gallery).getByRole('button', { name: 'Appreciated, 4' })).toHaveAttribute('aria-pressed', 'true')
     expect(appreciations.setAppreciated).toHaveBeenCalledExactlyOnceWith('01jphoto0000000000000000001', true)
 
-    await user.click(within(gallery).getByRole('button', { name: 'Cake cutting' }))
-    const viewer = await screen.findByRole('dialog', { name: 'Santos wedding by Bloom Studio' })
-    await user.click(within(viewer).getByRole('button', { name: 'Appreciated, 4' }))
-    expect(appreciations.setAppreciated).toHaveBeenLastCalledWith('01jphoto0000000000000000002', false)
-    await user.click(within(viewer).getByRole('button', { name: 'Next photo' }))
-    expect(within(viewer).getByRole('button', { name: 'Appreciate, 3' })).toHaveAttribute('aria-pressed', 'false')
-    await user.keyboard('{Escape}')
+    await user.click(within(gallery).getByRole('button', { name: 'Appreciated, 4' }))
+    expect(appreciations.setAppreciated).toHaveBeenLastCalledWith('01jphoto0000000000000000001', false)
     expect(within(gallery).getByRole('button', { name: 'Appreciate, 3' })).toHaveAttribute('aria-pressed', 'false')
   })
 

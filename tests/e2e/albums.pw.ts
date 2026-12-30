@@ -41,6 +41,9 @@ test('an album opens with all its photos, and Back closes one layer at a time', 
   await tiles.last().click()
   const viewer = page.getByRole('dialog', { name: `Whole event ${project} by Sample Organizer ${project}` })
   await expect(viewer.getByText('12 of 12')).toBeVisible()
+  await expect(viewer.getByRole('group')).toHaveCount(0)
+  await page.waitForTimeout(300) // the fade
+  await info.attach('album-photo', { body: await page.screenshot(), contentType: 'image/png' })
   await page.goBack()
   await expect(viewer).toHaveCount(0)
   expect(await album.evaluate((el) => el.scrollTop)).toBe(scrolled)

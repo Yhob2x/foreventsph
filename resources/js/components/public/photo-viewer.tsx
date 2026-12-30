@@ -58,10 +58,11 @@ const navButton = 'absolute top-1/2 flex size-11 -translate-y-1/2 items-center j
  * Message, Save and Share on the side, so visitors act without opening the profile. With `album` it shows all photos
  * at once and scrolls through them, like a Behance project (owner 2026-12-30).
  */
-export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = false, album }: {
+export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = false, album, inAlbum = false }: {
   photos: ViewerPhoto[]; index: number; onIndex: (index: number) => void; onClose: () => void
   /** Album title (WP-2.10). */ title?: string
   /** Before/after album (WP-2.13): items shown two at a time, odd = before, even = after; `index` is the pair's first item. */ pairs?: boolean
+  /** Opened from an album window, which has the buttons: only the photo, its arrows and Close (owner 2026-12-30). */ inAlbum?: boolean
   /** All photos at once. `covered`: a photo is open above it. `plain`: without the links and buttons that need the public profile. */
   album?: { covered: boolean; onOpen?: (index: number) => void; onStep?: (delta: number) => void; plain: boolean }
 }) {
@@ -252,6 +253,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
     />
   )
 
+  const reportLabel = photo.video ? 'Report this video' : 'Report this photo'
   const moreId = album ? 'more-like-this-album' : 'more-like-this'
   const more = moreOpen && category && (
     <section id={moreId} aria-label="More Like This" className="w-full max-w-6xl">
@@ -358,7 +360,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
                 </figure>
               </div>
             ) : media(photo, false)}
-            {tools}
+            {!inAlbum && tools}
             {stops > 1 && (
               <>
                 <button type="button" aria-label="Previous photo" onClick={() => step(-1)} className={`${navButton} left-3`}>
@@ -371,11 +373,14 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
             )}
           </div>
           {title && photo.caption && <p className="max-w-6xl text-sm text-white/85">{photo.caption}</p>}
+          {inAlbum && photo.id && (
+            <button type="button" aria-label={reportLabel} onClick={() => setReportOpen(true)} className="min-h-11 rounded px-3 text-xs text-white/80 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-white">Report</button>
+          )}
           {more}
         </div>}
 
         {/* Beside a long album the buttons stay on screen: at the bottom on phones, at the right from `lg`. */}
-        {!album?.plain && <div role="group" aria-label="Supplier actions" className={`grid justify-items-center gap-y-4 sm:flex sm:justify-center sm:gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center ${album ? 'sticky bottom-0 z-10 -mx-4 grid-cols-5 bg-black px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:-mx-6 lg:bottom-auto lg:mx-0 lg:bg-transparent lg:p-0' : 'grid-cols-4'}`}>
+        {!album?.plain && !inAlbum && <div role="group" aria-label="Supplier actions" className={`grid justify-items-center gap-y-4 sm:flex sm:justify-center sm:gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center ${album ? 'sticky bottom-0 z-10 -mx-4 grid-cols-5 bg-black px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:-mx-6 lg:bottom-auto lg:mx-0 lg:bg-transparent lg:p-0' : 'grid-cols-4'}`}>
           <div className="flex flex-col items-center gap-1 text-xs font-semibold">
             <Link replace href={`/suppliers/${slug}`} aria-label={`View ${name}`} className={`${railButton} overflow-hidden font-bold`}>
               {avatar}
@@ -408,7 +413,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
           </div>
           {!album && photo.id && (
             <div className="flex flex-col items-center gap-1 text-xs font-semibold">
-              <button type="button" aria-label={photo.video ? 'Report this video' : 'Report this photo'} onClick={() => setReportOpen(true)} className={railButton}>
+              <button type="button" aria-label={reportLabel} onClick={() => setReportOpen(true)} className={railButton}>
                 <FlagIcon aria-hidden="true" />
               </button>
               <span aria-hidden="true">Report</span>
