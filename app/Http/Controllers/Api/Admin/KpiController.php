@@ -9,6 +9,8 @@ use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Supplier;
+use App\Models\SupplierSubscription;
+use App\Models\User;
 use App\Services\Analytics\ResponseRate;
 use App\Support\LocalDate;
 use Illuminate\Database\Query\Builder;
@@ -39,6 +41,7 @@ class KpiController extends Controller
             'to' => LocalDate::today(),
             'supply' => $this->supply($since, $until),
             'demand' => $this->demand($since, $until),
+            'growth' => $this->growth($since, $until),
             'discovery' => $this->discovery($since, $until),
         ]]);
     }
@@ -73,6 +76,42 @@ class KpiController extends Controller
             'verified_share' => self::ratio($published->where('verification_status', VerificationStatus::Verified)->count(), $published->count()),
             'median_completeness' => self::median($published->pluck('completeness_score')->map(fn ($score) => (int) $score)->all()),
             'median_days_to_publication' => self::median($daysToPublish, 1),
+        ];
+    }
+
+    /** Sign-ups, the way from a new business to a public one, and the paid plan (WP-9.33). */
+    private function growth(Carbon $since, Carbon $until): array
+    {
+        $accounts = fn () => User::query()->whereBetween('created_at', [$since, $until])->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', ['admin', 'super_admin']));
+        $isSupplier = fn ($q) => $q->where('name', 'supplier');
+        $businesses = fn () => Supplier::query()->whereBetween('created_at', [$since, $until]);
+
+        // Paid means bought: not a trial and not given by an admin.
+        $bought = fn () => SupplierSubscription::query()->where('price_amount', '>', 0)->whereNull('granted_by_user_id')->whereNull('trial_user_id')->whereNotNull('started_at');
+        $endedAt = 'COALESCE(expired_at, cancelled_at)';
+        // A plan replaced by another bought one goes on, so a business counts as lost only when it has no bought plan now.
+        $atStart = $bought()->where('started_at', '<', $since)->whereRaw("({$endedAt} IS NULL OR {$endedAt} >= ?)", [$since])->distinct()->pluck('supplier_id');
+        $kept = $bought()->current()->whereIn('supplier_id', $atStart)->distinct()->count('supplier_id');
+
+        $trials = fn () => SupplierSubscription::query()->whereNotNull('trial_user_id');
+        // Trials whose time ended in the period, also those a payment replaced early.
+        $ended = $trials()->whereRaw('COALESCE(expired_at, cancelled_at, current_period_end) BETWEEN ? AND ?', [$since, $until])->pluck('supplier_id');
+
+        return [
+            'new_customers' => $accounts()->whereDoesntHave('roles', $isSupplier)->count(),
+            'new_suppliers' => $accounts()->whereHas('roles', $isSupplier)->count(),
+            // The same businesses in every step: those created in the period.
+            'funnel' => [
+                'created' => $businesses()->count(),
+                'submitted' => $businesses()->whereNotNull('submitted_at')->count(),
+                'published' => $businesses()->whereNotNull('published_at')->count(),
+                'verified' => $businesses()->where('verification_status', VerificationStatus::Verified)->count(),
+            ],
+            'paying_now' => $bought()->current()->distinct()->count('supplier_id'),
+            'trials_now' => $trials()->current()->count(),
+            'trials_started' => $trials()->whereBetween('started_at', [$since, $until])->count(),
+            'trial_conversion' => self::ratio($bought()->whereIn('supplier_id', $ended)->distinct()->count('supplier_id'), $ended->count()),
+            'churn' => self::ratio($atStart->count() - $kept, $atStart->count()),
         ];
     }
 

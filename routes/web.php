@@ -31,7 +31,7 @@ use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 */
 
 // Photos on Google Drive (ADR-0010) and hidden ones; the web server answers when the file is in public storage.
-Route::get('/storage/suppliers/{supplier}/{collection}/{asset}/{file}', SupplierPhotoController::class)->withoutMiddleware('web')
+Route::get('/storage/suppliers/{supplier}/{collection}/{asset}/{file}', SupplierPhotoController::class)->withoutMiddleware('web')->middleware('throttle:supplier-photos')
     ->whereIn('collection', array_column(DrivePhotos::COLLECTIONS, 'value'))->whereIn('file', ['thumb.webp', 'card.webp', 'large.webp'])->name('supplier-photo');
 
 // Public pages.
@@ -156,6 +156,8 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/taxonomy/locations', 'admin/locations')->name('admin.locations');
     Route::inertia('/verifications', 'admin/verification-queue')->name('admin.verifications');
     Route::inertia('/publication-review', 'admin/publication-queue')->name('admin.publication-review');
+    Route::inertia('/suppliers', 'admin/suppliers')->name('admin.suppliers');
+    Route::inertia('/inquiries', 'admin/inquiries')->name('admin.inquiries');
     Route::inertia('/best-of', 'admin/best-of')->name('admin.best-of');
     Route::inertia('/best-of-month', 'admin/best-of-month')->name('admin.best-of-month');
     Route::inertia('/rankings', 'admin/rankings')->name('admin.rankings');

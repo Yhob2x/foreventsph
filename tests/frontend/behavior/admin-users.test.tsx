@@ -81,10 +81,24 @@ describe('admin users', () => {
     await user.type(within(confirm).getByLabelText('Reason'), 'Sent fake inquiries.')
     await user.click(button)
 
-    expect(api.changeUserStatus).toHaveBeenCalledWith(row.id, 'suspend', 'Sent fake inquiries.')
+    expect(api.changeUserStatus).toHaveBeenCalledWith(row.id, 'suspend', 'Sent fake inquiries.', false)
     expect(await screen.findByText('Test Customer is suspended.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(api.getUser).toHaveBeenCalledTimes(1)
+  })
+
+  it('can unpublish the businesses of a suspended account in the same step', async () => {
+    const user = userEvent.setup()
+    api.getUser.mockResolvedValue({ ...detail, businesses: [{ id: '01jbiz', name: 'Lens Studio', slug: 'lens-studio', status: 'published' }] })
+    api.changeUserStatus.mockResolvedValue({ ...detail, status: 'suspended' })
+    renderRoute('/admin/users')
+    await user.click(await screen.findByRole('button', { name: 'View Test Customer' }))
+    await user.click(await screen.findByRole('button', { name: 'Suspend account' }))
+    const confirm = within(await screen.findByRole('dialog', { name: 'Suspend account' }))
+    await user.click(confirm.getByRole('checkbox', { name: /Also unpublish the businesses they own/ }))
+    await user.type(confirm.getByLabelText('Reason'), 'Sent fake inquiries.')
+    await user.click(confirm.getByRole('button', { name: 'Suspend account' }))
+    expect(api.changeUserStatus).toHaveBeenCalledWith(row.id, 'suspend', 'Sent fake inquiries.', true)
   })
 
   it('links the businesses to Publication review, also from the suspend dialog', async () => {

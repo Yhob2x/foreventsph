@@ -1,5 +1,7 @@
 # 06. Admin audit
 
+> **Update, 30 December 2026 (WP-9.33):** the remaining findings that code can fix were handled. See [document 15](15_REMEDIATION_REPORT_2.md) for each one, and for what was left and why.
+
 **Result:** an admin can run the platform day to day. Every queue that needs a decision has a page, a count on the overview and an audit record. The gaps are moderation of single items, alerts outside the admin area, and business figures for Pro.
 
 ## Coverage

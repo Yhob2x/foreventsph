@@ -31,7 +31,7 @@ Rejected: a random key from the browser with a unique index, as payments have. I
 - A customer who truly wants to send the very same text again within a day changes nothing by doing so.
 - Someone who types another person's number as a guest can use up that number for an hour. Signing in avoids it.
 - Guests writing to different suppliers at the same instant from one address can pass the address limit by a few. The per-contact and burst limits still hold.
-- `inquiry_rate_limit_*` in `platform_settings` are still not read by the app.
+- `inquiry_rate_limit_*` in `platform_settings` are still not read by the app. (Since WP-9.33 they are no longer seeded.)
 
 ## Rollback
 

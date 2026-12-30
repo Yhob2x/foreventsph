@@ -33,6 +33,7 @@ class SupplierPackage extends Model
             'inclusions' => 'array',
             'specs' => 'array',
             'is_active' => 'boolean',
+            'removed_at' => 'datetime',
         ];
     }
 

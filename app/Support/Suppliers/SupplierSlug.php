@@ -4,6 +4,8 @@ namespace App\Support\Suppliers;
 
 use App\Models\Supplier;
 use App\Models\SupplierSlugRedirect;
+use Closure;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 
 /**
@@ -14,9 +16,31 @@ final class SupplierSlug
 {
     public const PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*$/';
 
-    public static function generate(string $name): string
+    /**
+     * Runs $create once more when another business took the same address at that moment.
+     *
+     * @template T
+     *
+     * @param  Closure(bool): T  $create  gets true the second time, for generate()
+     * @return T
+     */
+    public static function retry(Closure $create): mixed
     {
-        $base = Str::limit(Str::slug($name), 150, '') ?: 'supplier';
+        try {
+            return $create(false);
+        } catch (UniqueConstraintViolationException $e) {
+            if (! str_contains($e->getMessage(), 'suppliers') || ! str_contains($e->getMessage(), 'slug')) {
+                throw $e;
+            }
+
+            return $create(true);
+        }
+    }
+
+    /** @param  bool  $random  adds letters, because inside a transaction MySQL may not see the business that took the address */
+    public static function generate(string $name, bool $random = false): string
+    {
+        $base = (Str::limit(Str::slug($name), 150, '') ?: 'supplier').($random ? '-'.Str::lower(Str::random(4)) : '');
         $slug = $base;
 
         for ($n = 2; self::takenByOther($slug); $n++) {

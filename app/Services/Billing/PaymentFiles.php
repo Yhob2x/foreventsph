@@ -3,6 +3,7 @@
 namespace App\Services\Billing;
 
 use App\Models\PlatformSetting;
+use App\Models\SubscriptionPayment;
 use App\Models\Supplier;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +48,14 @@ class PaymentFiles
         DB::afterRollBack(fn () => Storage::disk(self::DISK)->delete($path));
 
         return $path;
+    }
+
+    /** The receipt of a withdrawn payment proves nothing. Call it in the transaction that clears the path. */
+    public static function deleteReceipt(SubscriptionPayment $payment): void
+    {
+        if (($path = $payment->receipt_path) !== null) {
+            DB::afterCommit(fn () => self::delete($path));
+        }
     }
 
     public static function delete(string $path): void

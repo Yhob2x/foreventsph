@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Enums\ModerationActionType;
 use App\Enums\SupplierMemberRole;
 use App\Enums\SupplierStatus;
+use App\Enums\VerificationStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\MediaAsset;
 use App\Models\PortfolioItem;
+use App\Models\SubscriptionPlan;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Notifications\InAppNotice;
@@ -16,6 +18,7 @@ use App\Services\Moderation\ModerationActionService;
 use App\Services\Suppliers\SupplierRecognition;
 use App\Services\Suppliers\SupplierVerificationService;
 use App\Support\Audit\AuditLogger;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +37,10 @@ class SupplierReviewController extends Controller
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(array_column(SupplierStatus::cases(), 'value'))],
             'q' => ['nullable', 'string', 'max:100'],
+            'category' => ['nullable', 'string', 'max:160'],
+            'location' => ['nullable', 'string', 'max:160'],
+            'plan' => ['nullable', 'string', 'max:64'],
+            'verification' => ['nullable', Rule::enum(VerificationStatus::class)],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
         $query = Supplier::query()->with(['baseLocation:id,name', 'categories', 'serviceAreas'])
@@ -44,6 +51,17 @@ class SupplierReviewController extends Controller
 
         if (! empty($filters['q'])) {
             $query->where('name', 'like', '%'.addcslashes($filters['q'], '%_\\').'%');
+        }
+        // The directory's filters (WP-9.33): the base town, and the plan that counts now.
+        $query->when($filters['category'] ?? null, fn (Builder $q, string $slug) => $q->whereHas('categories', fn (Builder $c) => $c->where('slug', $slug)))
+            ->when($filters['location'] ?? null, fn (Builder $q, string $slug) => $q->whereHas('baseLocation', fn (Builder $l) => $l->where('slug', $slug)))
+            ->when($filters['verification'] ?? null, fn (Builder $q, string $status) => $q->where('verification_status', $status));
+        $plans = SubscriptionPlan::query()->orderBy('id')->get(['id', 'code', 'name', 'is_default']);
+        if ($plan = $plans->firstWhere('code', $filters['plan'] ?? null)) {
+            // The default plan has no subscription row.
+            $plan->is_default
+                ? $query->whereDoesntHave('subscriptions', fn (Builder $s) => $s->current())
+                : $query->whereHas('subscriptions', fn (Builder $s) => $s->current()->where('subscription_plan_id', $plan->id));
         }
         // Whoever waits longest comes first.
         if (($filters['status'] ?? null) === SupplierStatus::PendingReview->value) {
@@ -59,7 +77,7 @@ class SupplierReviewController extends Controller
             'last_page' => $page->lastPage(),
             'per_page' => $page->perPage(),
             'total' => $page->total(),
-        ]]);
+        ], 'plans' => $plans->map->only(['code', 'name'])->all()]);
     }
 
     public function show(Request $request, string $supplier): JsonResponse
@@ -93,8 +111,8 @@ class SupplierReviewController extends Controller
             'tiktok_url' => $record->tiktok_url,
             'shared_contacts' => $this->reviews->sharedContacts($record),
             'event_types' => $record->eventTypes->pluck('name'),
-            'services' => $record->services->map(fn ($item) => ['name' => $item->name, 'description' => $item->description, 'is_active' => $item->is_active]),
-            'packages' => $record->packages->map(fn ($item) => ['name' => $item->name, 'description' => $item->description, 'price_type' => $item->price_type->value, 'price_from' => $item->price_from, 'price_to' => $item->price_to]),
+            'services' => $record->services->map(fn ($item) => ['id' => $item->ulid, 'removed' => $item->removed_at !== null, 'name' => $item->name, 'description' => $item->description, 'is_active' => $item->is_active]),
+            'packages' => $record->packages->map(fn ($item) => ['id' => $item->ulid, 'removed' => $item->removed_at !== null, 'is_active' => $item->is_active, 'name' => $item->name, 'description' => $item->description, 'price_type' => $item->price_type->value, 'price_from' => $item->price_from, 'price_to' => $item->price_to]),
             // Admins review every photo, hidden ones included (WP-2.3a).
             'portfolio' => $record->portfolioItems->map(fn ($item) => [
                 'id' => $item->ulid,

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AuditLogIcon, AwardIcon, BookmarkIcon, BookOpenIcon, CalendarHeartIcon, ChartBarIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HelpIcon, HomeIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, ShareIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
+import { AuditLogIcon, AwardIcon, BookmarkIcon, BookOpenIcon, CalendarHeartIcon, ChartBarIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HelpIcon, HomeIcon, InboxIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, ShareIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
 import { DashboardShell, type DashboardNavGroup } from '@/components/layout/dashboard-shell'
 import { useAdminQueues } from '@/hooks/use-admin-queues'
 import { useMe } from '@/hooks/use-me'
@@ -37,7 +37,9 @@ const NAV: DashboardNavGroup[] = [
   {
     label: 'Suppliers and users',
     items: [
+      { to: '/admin/suppliers', label: 'Suppliers', icon: StoreFrontIcon },
       { to: '/admin/users', label: 'Users', icon: UsersIcon },
+      { to: '/admin/inquiries', label: 'Inquiries', icon: InboxIcon },
       { to: '/admin/messages', label: 'Message suppliers', icon: MailIcon },
       { to: '/admin/plans', label: 'Plans', icon: LayersIcon },
     ],

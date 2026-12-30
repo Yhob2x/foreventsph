@@ -15,7 +15,7 @@ const CUSTOMER_STEPS = [
 const SUPPLIER_STEPS = [
   { title: 'Sign in with Google', text: 'Create your business profile with your categories, service areas and Facebook link.' },
   { title: 'Show your best work', text: 'Add photos, albums, services and packages.' },
-  { title: 'Get published', text: 'We check your profile before customers can see it. You can also apply for the Verified badge.' },
+  { title: 'Get published', text: 'After our checks customers can find you. You can also apply for the Verified badge.' },
   { title: 'Receive inquiries and leads', text: 'Answer customers, send proposals and see how many people view your profile.' },
 ]
 
@@ -27,7 +27,7 @@ const PROMISES: { icon: ComponentType<SVGProps<SVGSVGElement>>; title: string; t
   // BR-250, BR-251
   { icon: MegaphoneIcon, title: 'Paid spots are labeled', text: 'Suppliers can pay for a featured spot. We always label it, and it never changes the order of the normal results.' },
   // BR-185
-  { icon: WalletIcon, title: 'You deal directly with the supplier', text: 'foreventsPh does not take bookings or payments. Confirm the price, date and payment with the supplier.' },
+  { icon: WalletIcon, title: 'You deal directly with the supplier', text: 'foreventsPh does not take bookings or payments for suppliers. Confirm the price, date and payment with the supplier.' },
 ]
 
 function Steps({ id, title, steps, action }: { id: string; title: string; steps: { title: string; text: string }[]; action: { href: string; label: string; primary?: boolean } }) {

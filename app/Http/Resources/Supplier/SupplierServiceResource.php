@@ -27,6 +27,8 @@ class SupplierServiceResource extends JsonResource
             'price_unit' => $this->price_unit?->value,
             'specs' => $this->specs ?: null,
             'is_active' => $this->is_active,
+            // An admin took it offline (WP-9.33).
+            'removed' => $this->removed_at !== null,
             'sort_order' => $this->sort_order,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

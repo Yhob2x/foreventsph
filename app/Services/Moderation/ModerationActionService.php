@@ -84,7 +84,7 @@ class ModerationActionService
      */
     public function forSupplier(Supplier $supplier): array
     {
-        return ModerationAction::query()->inForce()->where('supplier_id', $supplier->id)->with('portfolioItem')->latest('id')->get()
+        return ModerationAction::query()->inForce()->where('supplier_id', $supplier->id)->with(['portfolioItem', 'package', 'service'])->latest('id')->get()
             ->map(fn (ModerationAction $action) => self::present($action))->all();
     }
 
@@ -117,11 +117,17 @@ class ModerationActionService
         ];
     }
 
-    /** The badge or photo it is about, if any. A photo without a text is told apart by its upload date. */
+    /** The badge, image, package, service or photo it is about, if any. A photo without a text is told apart by its upload date. */
     public static function about(ModerationAction $action): ?string
     {
         if ($action->badge !== null) {
             return SupplierRecognition::BADGES[$action->badge]['label'] ?? $action->badge;
+        }
+        if ($action->image !== null) {
+            return $action->image === 'logo' ? 'profile picture' : 'cover photo';
+        }
+        if ($item = $action->package ?? $action->service) {
+            return $item->name;
         }
         $photo = $action->portfolioItem;
 

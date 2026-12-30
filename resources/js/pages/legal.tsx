@@ -4,7 +4,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 
 // DRAFT legal text (OD-11): written from MASTER_BLUEPRINT §14, BUSINESS_RULES and the implemented API.
 // Not legally reviewed. Real users wait for owner and legal sign-off and a named privacy contact.
-const UPDATED = '30 December 2026'
+const UPDATED = '31 December 2026'
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   usePageTitle(title)
@@ -36,8 +36,9 @@ export function TermsPage() {
         <h2>1. What foreventsPh is</h2>
         <p>
           foreventsPh helps people find event suppliers in City of Kabankalan and the rest of Negros, see their work and send
-          them inquiries. foreventsPh does not take bookings or payments and is not a party to any agreement between a
-          customer and a supplier. An inquiry is not a booking.
+          them inquiries. foreventsPh does not take bookings or payments between customers and suppliers, and is not a party
+          to any agreement between them. An inquiry is not a booking. Suppliers can pay foreventsPh for a plan or a featured
+          week (section 8).
         </p>
       </section>
       <section>
@@ -93,14 +94,31 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2>8. Responsibility</h2>
+        <h2>8. Plans, payments and refunds</h2>
+        <p>This section is for suppliers. Customers pay nothing to foreventsPh.</p>
+        <ul>
+          <li><strong>Price:</strong> the Free plan costs nothing. The price of a paid plan, for a month or a year, and what it includes are on your plan page before you pay. A price change never affects a period you already paid for.</li>
+          <li><strong>Paying:</strong> you pay the way your plan page shows and send a picture of the receipt. We check each payment by hand, and the plan starts when we confirm it. If we cannot confirm a payment, we tell you why.</li>
+          <li><strong>Free trial:</strong> when we offer one, you can use it once. You give no payment details, and it ends by itself.</li>
+          <li><strong>Renewal:</strong> nothing renews or is charged by itself. We remind you before a paid period ends. If you pay early, the new period is added after the days you still have.</li>
+          <li><strong>If you do not renew:</strong> a paid plan stays on for a few more days, until the date on your plan page. Then your business returns to the Free plan. Photos and places over the Free limits are hidden, not deleted.</li>
+          <li><strong>Cancelling:</strong> you can cancel at any time on your plan page. The plan stays on until the end of the period you paid for.</li>
+          <li><strong>Refunds for a plan:</strong> we return your money if you paid twice or too much, if you paid and we could not start the plan, or if we stop offering the plan during a period you paid for; then we return the part you could not use. We do not otherwise refund a period that has started, also when you cancel early.</li>
+          <li><strong>Featured weeks:</strong> you can ask for a refund on your plan page until the week starts. If your week did not run because we confirmed the payment late or cancelled it, you can choose another week or a refund. We do not refund a week that has started to run.</li>
+          <li><strong>Asking for a refund:</strong> write to us in the Help chat with the date and amount of the payment. When a refund ends a plan or a featured week early, we tell you.</li>
+          <li>Paying does not make a business “Verified” and does not change the normal order of results.</li>
+        </ul>
+        <p>Nothing here takes away a right to a refund that Philippine law gives you.</p>
+      </section>
+      <section>
+        <h2>9. Responsibility</h2>
         <p>
-          Arrangements, prices and payments are between customers and suppliers. foreventsPh is provided as it is and is
+          Arrangements, prices and payments for an event are between customers and suppliers. foreventsPh is provided as it is and is
           not responsible for a supplier's services or a customer's conduct, as far as Philippine law allows.
         </p>
       </section>
       <section>
-        <h2>9. Changes and contact</h2>
+        <h2>10. Changes and contact</h2>
         <p>We will post changes to these terms on this page. These terms follow the laws of the Philippines.</p>
         {contactLine}
       </section>
@@ -127,7 +145,10 @@ export function PrivacyPage() {
           <li><strong>Payments:</strong> the receipt picture you send for a plan or a featured week, and its reference number if you enter it.</li>
           <li><strong>Customers sending an inquiry:</strong> your name, an optional email or mobile number, your preferred contact method, event details and message, plus your consent with its time and wording version.</li>
           <li><strong>Customers asking for offers (event requests):</strong> the services you need, event type, date, town, number of guests, an optional budget and notes, plus your consent with its time and wording version. You need an account for this.</li>
-          <li><strong>Event plans:</strong> what you and the people you invite write in a plan, and the email addresses you invite.</li>
+          <li><strong>Customers with an account:</strong> your name, email and Google account ID when you sign in with Google, and an optional mobile number.</li>
+          <li><strong>Messages and quotations:</strong> what customers and suppliers write to each other here, and the quotations suppliers make, with the customer's name.</li>
+          <li><strong>Help chats:</strong> what you write to foreventsPh support and the files you attach.</li>
+          <li><strong>Event plans:</strong> what you and the people you invite write in a plan, the email addresses you invite, the guest list with the names and details you enter about your guests, and the private documents you add.</li>
           <li><strong>Security:</strong> a scrambled (hashed) form of your IP address to stop spam and abuse, and records of admin actions.</li>
         </ul>
       </section>
@@ -152,13 +173,14 @@ export function PrivacyPage() {
           <li>After an event request, a supplier gets your name, email and mobile number only when you accept its offer or choose to share them with it.</li>
           <li>An event plan is private to you and the people you invite. If you publish it, others see and may copy the version you previewed, under the name you chose. It never includes your event date, notes, spending or people. If you unpublish it, copies already made stay with their owners.</li>
           <li>A payment receipt is private: only the business owner and foreventsPh administrators can open it.</li>
-          <li>Google handles sign-in. Messenger is run by Meta: what you send there follows Meta's privacy policy.</li>
-          <li>We do not sell personal data, show ads, or use outside analytics tools.</li>
+          <li>A help chat is private: only you and foreventsPh administrators can open it and its files.</li>
+          <li>Google handles sign-in. Photos suppliers publish may be stored in foreventsPh's Google Drive. An email provider delivers our emails. Messenger is run by Meta: what you send there follows Meta's privacy policy.</li>
+          <li>We do not sell personal data, show outside ads, or use outside analytics tools. Featured places are paid for by suppliers and labelled.</li>
         </ul>
       </section>
       <section>
         <h2>5. Photos</h2>
-        <p>Before photos are shown, we remove hidden location and camera data and keep the original file private.</p>
+        <p>Before photos are shown, we make web copies without the hidden location and camera data. The original file is deleted after that.</p>
       </section>
       <section>
         <h2>6. How long we keep it (proposed)</h2>
@@ -167,8 +189,8 @@ export function PrivacyPage() {
           <li>Inquiries, messages and event requests: 12 months after the event date, then made anonymous. This also applies to inquiries sent without an account, and to those a supplier keeps after you delete your account. An inquiry without an event date: 12 months after it was sent.</li>
           <li>Event plans: while your account exists. A deleted plan is erased after 30 days.</li>
           <li>Deleted businesses: contact details, texts, services, packages and photo files are erased after 30 days. The business name and payment records, with their receipts, stay.</li>
-          <li>Verification proof: deleted 90 days after the decision, unless the decision is disputed.</li>
-          <li>Raw IP addresses in logs: 30 days or less.</li>
+          <li>Verification proof: deleted 90 days after the decision.</li>
+          <li>Raw IP addresses in server logs: 30 days or less, to be set on the server before launch.</li>
         </ul>
       </section>
       <section>

@@ -2,6 +2,29 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-31 - Draft terms for plans and refunds (WP-9.33)
+
+- **Owner request:** the draft Terms have a section 8 on price, payment, trial, renewal, cancelling and refunds for plans and featured weeks. It follows what the app does. **The refund rule for a plan is a proposal** that the owner and a lawyer must approve (OD-11): money back when it was paid twice or too much, when the plan could not start, or when foreventsPh stops the plan; otherwise a period that has started is not refunded.
+- The GitHub checks also run the PHP tests on MySQL 8, the database of production (job `test-mysql`).
+- The Terms and the About page no longer say that foreventsPh takes no payments at all. The stored consent text is unchanged. No migration; run `npm run build`.
+
+## 2026-12-30 - The remaining fixes from the pre-launch audit (WP-9.33)
+
+**It has a migration:** back up the database, then run `php artisan migrate` and `npm run build`. What was fixed, what was left and why: `docs/pre-launch-audit/15_REMEDIATION_REPORT_2.md`.
+
+- **Payments (BR-232):** a business can send 10 payments in 24 hours. When the supplier gave no reference number, the admin types it from the receipt before confirming. A reference that was used before stops the confirmation until the admin says that both receipts were compared. A withdrawn payment loses its receipt picture. Deleting a business withdraws its open payments.
+- **Plan reminders (BR-381):** a paid plan that ends soon is announced 7 days before and on the last day.
+- **Emails (BR-382):** suppliers now also get an email when a payment or verification is refused, when more evidence is asked, when their business is rejected, unpublished or suspended, and when their plan ends soon or has ended.
+- **Admins get a daily summary** (08:30) of payments, verifications and profiles that wait for a check.
+- **Admins can take one package, service, profile picture or cover photo offline** with a reason, without unpublishing the whole business (BR-383). The supplier reads the reason and can ask for a review of a package or service.
+- **New admin pages:** All suppliers, with filters for category, town, plan and verification; and Inquiries, which shows where inquiries go and what was marked as spam, without names or messages. The KPI page has sign-ups, the way from a new business to a public one, and paid plans.
+- **Suspending an account** can also unpublish its businesses, in one step.
+- **Speed:** a phone loads a smaller cover photo. Photos served from Google Drive use a local copy when there is one.
+- A page that search engines may not index stays that way after the page has loaded.
+- Texts: the plan page lists what Free includes, and a business that is not verified says so in the inquiry form. "Verified" is promised only after our checks. The draft Privacy Notice names more of what is stored. The consent texts are unchanged.
+- The Manage photos page no longer moves sideways on a screen of 320 px.
+- Two settings that nothing read (`inquiry_rate_limit_*`) are no longer seeded. `npm audit` finds nothing.
+
 ## 2026-12-30 - Fixes from the pre-launch audit (WP-9.32)
 
 - **Owner decision (ADR-0011, BR-112):** a signed-in customer may send 5 inquiries an hour, counted per account. Guests may send 30 an hour per internet address, together. Before, 5 an hour per address held for everybody, so people on one mobile network blocked each other. For guests, one email or mobile number may be used 5 times an hour. 3 a day per contact and supplier stays.

@@ -1,5 +1,7 @@
 # 05. Supplier journey audit
 
+> **Update, 30 December 2026 (WP-9.33):** the remaining findings that code can fix were handled. See [document 15](15_REMEDIATION_REPORT_2.md) for each one, and for what was left and why.
+
 **Result:** a supplier can join, build a profile, go live, receive inquiries, answer leads and pay for a plan. The main risk is silence: important decisions appear only inside the site, and the mail provider is not chosen yet.
 
 ## Journey

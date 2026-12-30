@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link } from '@inertiajs/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AdminPage, FilterBar, FilterField } from '@/components/admin/admin-page'
-import { rowButtonClass } from '@/components/admin/control-class'
+import { controlClass, rowButtonClass } from '@/components/admin/control-class'
 import { ActionsCell, Cell, DataTable, Row, RowHeader } from '@/components/admin/data-table'
 import { EmptyState, Pagination } from '@/components/admin/list-states'
 import { SkeletonPanel, SkeletonTable, Updating } from '@/components/skeletons'
@@ -21,20 +21,21 @@ import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { formatDate, humanize } from '@/lib/admin/format'
 import {
-  adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, moderatePhoto, setBadgeRevoked, setCurated,
-  type SupplierReviewDetail, type SupplierReviewItem,
+  adminBestOfKey, adminSuppliersKey, decideSupplier, getSupplierReview, listSuppliers, moderateOffering, moderatePhoto, setBadgeRevoked, setCurated,
+  type SupplierFilters, type SupplierReviewDetail, type SupplierReviewItem,
 } from '@/lib/admin/review-api'
 import { reviewRequestsKey } from '@/lib/admin/review-requests-api'
 import { messengerUrl } from '@/lib/supplier/messenger-url'
 import { leaveQueue, nextInQueue, useListParams } from '@/lib/admin/use-list-params'
 import { packagePrice } from '@/lib/format/price'
+import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 type Action = 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate'
 const ACTION: Record<Action, { label: string; text: string; done: string }> = {
   publish: { label: 'Publish supplier', text: 'The profile becomes public and customers can contact the business. The supplier is told. You can add a note for the audit log.', done: 'Supplier published.' },
-  unpublish: { label: 'Unpublish', text: 'The profile goes offline. The supplier reads this reason and can ask for a review, so do not name who reported it.', done: 'Supplier unpublished.' },
+  unpublish: { label: 'Unpublish', text: 'The profile goes offline. Direct links to its photos still open; Suspend stops those too. The supplier reads this reason and can ask for a review, so do not name who reported it.', done: 'Supplier unpublished.' },
   reject: { label: 'Reject submission', text: 'The supplier reads this reason, so say what to change before they submit again.', done: 'Submission rejected.' },
   suspend: { label: 'Suspend', text: 'The whole profile goes offline and cannot be edited. The supplier reads this reason and can ask for a review, so do not name who reported it.', done: 'Supplier suspended.' },
   reinstate: { label: 'Reinstate', text: 'The suspension is lifted. The profile stays offline until you publish it. The supplier reads this reason, so do not name who reported it.', done: 'Supplier reinstated.' },
@@ -43,6 +44,8 @@ const STATUSES = [
   ['pending_review', 'Pending review'], ['all', 'All'], ['draft', 'Draft'], ['published', 'Published'],
   ['unpublished', 'Unpublished'], ['rejected', 'Rejected'], ['suspended', 'Suspended'],
 ] as const
+/** The directory opens on every status. */
+const ALL_FIRST = [STATUSES[1], STATUSES[0], ...STATUSES.slice(2)]
 const COLUMNS = [
   { label: 'Business' }, { label: 'Category' }, { label: 'Area' }, { label: 'Profile', align: 'right' as const },
   { label: 'Verification' }, { label: 'Submitted' }, { label: 'Actions', srOnly: true },
@@ -61,7 +64,10 @@ function Facts({ title, items }: { title: string; items: ReactNode[] }) {
 }
 
 /** A service or package with its public text. */
-const offer = (title: string, description: string | null) => <>{title}{description && <span className="mb-1 block whitespace-pre-line text-muted-foreground">{description}</span>}</>
+const offer = (title: string, description: string | null, action: ReactNode) => <>{title}{action}{description && <span className="mb-1 block whitespace-pre-line text-muted-foreground">{description}</span>}</>
+
+/** What one Remove or Restore is about. */
+type Item = Parameters<typeof moderateOffering>[1] & { name: string }
 
 /** One supplier's submission: everything an admin needs to decide, with the decision at the end. */
 function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; busy: boolean; onAct: (action: Action) => void }) {
@@ -90,6 +96,26 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
       void client.invalidateQueries({ queryKey: reviewRequestsKey })
     },
   })
+  // One package, service, logo or cover (WP-9.33).
+  const [item, setItem] = useState<Item | null>(null)
+  const moderateItem = useMutation({
+    mutationFn: ({ item, reason }: { item: Item; reason: string }) => moderateOffering(data.id, item, reason),
+    onSuccess: (_, { item }) => {
+      setItem(null)
+      toast(`${item.name} ${item.restore ? 'is back online' : 'is offline'}. The supplier is told.`)
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: adminSuppliersKey })
+      void client.invalidateQueries({ queryKey: reviewRequestsKey })
+    },
+  })
+  const itemButton = (next: Item) => (
+    <Button size="sm" variant="outline" className="mx-2 my-1 h-11 px-2 md:h-7" aria-label={`${next.restore ? 'Restore' : 'Remove'} ${next.name}`} onClick={() => { moderateItem.reset(); setItem(next) }}>{next.restore ? 'Restore' : 'Remove'}</Button>
+  )
+  /** A hidden one is already offline, so there is nothing to remove. */
+  const offerButton = (kind: 'packages' | 'services', one: { id?: string; name: string; removed?: boolean; is_active?: boolean }) =>
+    one.id && (one.removed || one.is_active !== false) ? itemButton({ kind, id: one.id, name: one.name, restore: one.removed }) : null
+  const offerState = (one: { removed?: boolean; is_active?: boolean }) => one.removed ? ' (taken offline)' : one.is_active === false ? ' (hidden)' : ''
   // Remove a badge, or give it back, with a reason (recognition audit R-2, D-7).
   const [badge, setBadge] = useState<{ key: string; label: string; revoked: boolean } | null>(null)
   const revoke = useMutation({
@@ -117,8 +143,8 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
       <div>
         {(data.cover_url || data.logo_url) && (
           <div className="mb-4 flex flex-wrap items-end gap-4">
-            {data.logo_url && <figure><img src={data.logo_url} alt={`Logo of ${data.name}`} className="size-24 rounded border border-border object-cover" /><figcaption className="mt-1 text-xs text-muted-foreground">Logo</figcaption></figure>}
-            {data.cover_url && <figure className="min-w-0"><img src={data.cover_url} alt={`Cover photo of ${data.name}`} className="h-24 max-w-full rounded border border-border object-cover" /><figcaption className="mt-1 text-xs text-muted-foreground">Cover photo</figcaption></figure>}
+            {data.logo_url && <figure><img src={data.logo_url} alt={`Logo of ${data.name}`} className="size-24 rounded border border-border object-cover" /><figcaption className="mt-1 text-xs text-muted-foreground">Logo{itemButton({ kind: 'logo', name: 'Logo' })}</figcaption></figure>}
+            {data.cover_url && <figure className="min-w-0"><img src={data.cover_url} alt={`Cover photo of ${data.name}`} className="h-24 max-w-full rounded border border-border object-cover" /><figcaption className="mt-1 text-xs text-muted-foreground">Cover photo{itemButton({ kind: 'cover', name: 'Cover photo' })}</figcaption></figure>}
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
@@ -154,8 +180,8 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
             </p>
           )}
         </div>
-        <Facts title={`Services (${data.services.length})`} items={data.services.map((service) => offer(`${service.name}${service.is_active ? '' : ' (inactive)'}`, service.description))} />
-        <Facts title={`Packages (${data.packages.length})`} items={data.packages.map((item) => offer(`${item.name} · ${packagePrice(item)}`, item.description))} />
+        <Facts title={`Services (${data.services.length})`} items={data.services.map((service) => offer(`${service.name}${offerState(service)}`, service.description, offerButton('services', service)))} />
+        <Facts title={`Packages (${data.packages.length})`} items={data.packages.map((one) => offer(`${one.name} · ${packagePrice(one)}${offerState(one)}`, one.description, offerButton('packages', one)))} />
       </div>
 
       <div className="border-t border-border pt-5">
@@ -254,6 +280,23 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
         onClose={() => setPhoto(null)}
       />
       <ReasonDialog
+        open={item !== null}
+        title={item?.restore ? 'Restore item' : 'Remove item'}
+        description={<>
+          <span className="mb-1 block font-medium text-foreground">{data.name}: {item?.name}</span>
+          {item?.restore ? 'Customers see it again. The supplier is told. Only admins see this reason.'
+            : item?.kind === 'logo' || item?.kind === 'cover' ? 'The image is deleted. The supplier can upload another one. The supplier reads this reason, so do not name who reported it.'
+              : 'Customers no longer see it, and the supplier cannot show it again until you restore it. The supplier reads this reason and can ask for a review, so do not name who reported it.'}
+        </>}
+        label="Reason"
+        confirmLabel={item?.restore ? 'Restore' : 'Remove'}
+        destructive={!item?.restore}
+        pending={moderateItem.isPending}
+        error={moderateItem.isError ? toApiError(moderateItem.error) : null}
+        onConfirm={(reason) => item && moderateItem.mutate({ item, reason })}
+        onClose={() => setItem(null)}
+      />
+      <ReasonDialog
         open={badge !== null}
         title={badge?.revoked ? 'Restore badge' : 'Remove badge'}
         description={<>
@@ -273,15 +316,22 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
   )
 }
 
-export function AdminPublicationQueuePage() {
-  usePageTitle('Publication review')
+const VERIFICATION = ['not_submitted', 'pending', 'needs_info', 'verified', 'rejected', 'revoked']
+
+/** `directory`: every business with filters (WP-9.33), instead of those waiting for review. */
+export function AdminPublicationQueuePage({ directory = false }: { directory?: boolean }) {
+  usePageTitle(directory ? 'Suppliers' : 'Publication review')
   const client = useQueryClient()
   const { params, page, change, filter } = useListParams()
-  const status = params.get('status') ?? 'pending_review'
+  const status = params.get('status') ?? (directory ? 'all' : 'pending_review')
   const q = params.get('q') ?? ''
   const selected = params.get('open')
   // Without a search the key is the one of useAdminQueues, so the data is shared.
-  const filters: Parameters<typeof listSuppliers> = q ? [status, page, q] : [status, page]
+  const narrowed: SupplierFilters = directory ? Object.fromEntries((['category', 'location', 'plan', 'verification'] as const).flatMap((key) => (params.get(key) ? [[key, params.get(key)!]] : []))) : {}
+  const isNarrowed = !!q || Object.keys(narrowed).length > 0
+  const filters: Parameters<typeof listSuppliers> = Object.keys(narrowed).length > 0 ? [status, page, q, narrowed] : q ? [status, page, q] : [status, page]
+  const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, enabled: directory })
+  const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, enabled: directory })
   const listKey = [...adminSuppliersKey, 'list', ...filters]
   const query = useQuery({ queryKey: listKey, queryFn: () => listSuppliers(...filters), placeholderData: keepPreviousData })
   const detail = useQuery({ queryKey: [...adminSuppliersKey, 'detail', selected], queryFn: () => getSupplierReview(selected!), enabled: !!selected })
@@ -311,8 +361,8 @@ export function AdminPublicationQueuePage() {
 
   return (
     <AdminPage
-      title="Publication review"
-      intro="Review business profiles before they appear publicly. Publication is independent of verification."
+      title={directory ? 'Suppliers' : 'Publication review'}
+      intro={directory ? 'Every business on foreventsPh, whatever its status.' : 'Review business profiles before they appear publicly. Publication is independent of verification.'}
       actions={selected && <Button variant="outline" className="h-11" onClick={() => change({ open: '', photo: '' })}>Back to list</Button>}
     >
       {selected ? (
@@ -323,16 +373,29 @@ export function AdminPublicationQueuePage() {
         </>
       ) : (
         <>
-          <AutomaticPublication />
-          <StatusChips label="Publication status" value={status} options={STATUSES} onChange={(value) => filter({ status: value })} />
+          {!directory && <AutomaticPublication />}
+          <StatusChips label="Publication status" value={status} options={directory ? ALL_FIRST : STATUSES} onChange={(value) => filter({ status: value })} />
           <FilterBar>
             <FilterField label="Search by business name">
               <QueueSearch value={q} onSearch={(text) => filter({ q: text })} />
             </FilterField>
+            {directory && ([
+              ['category', 'Category', categories.data?.map((one) => [one.slug, one.name])],
+              ['location', 'Base town', locations.data?.filter((one) => one.type !== 'province').map((one) => [one.slug, one.name])],
+              ['plan', 'Plan', query.data?.plans?.map((one) => [one.code, one.name])],
+              ['verification', 'Verification', VERIFICATION.map((one) => [one, humanize(one)])],
+            ] as [keyof SupplierFilters, string, [string, string][] | undefined][]).map(([key, label, options]) => (
+              <FilterField key={key} label={label}>
+                <select value={narrowed[key] ?? ''} onChange={(event) => filter({ [key]: event.target.value })} className={controlClass}>
+                  <option value="">All</option>
+                  {options?.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                </select>
+              </FilterField>
+            ))}
           </FilterBar>
           {isFirstLoad(query) && <SkeletonTable label="Loading suppliers…" columns={COLUMNS} />}
           {query.isError && <FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} />}
-          {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState action={q ? <Button variant="outline" className="h-11" onClick={() => filter({ q: '' })}>Clear the search</Button> : undefined}>{q ? (status === 'all' ? 'No suppliers match that name.' : 'No suppliers with this status match that name. Choose All to search every status.') : status === 'pending_review' ? 'No suppliers are waiting for review.' : 'No suppliers with this status.'}</EmptyState>}
+          {!query.isPlaceholderData && query.data?.data.length === 0 && <EmptyState action={isNarrowed ? <Button variant="outline" className="h-11" onClick={() => filter({ q: '', category: '', location: '', plan: '', verification: '' })}>{directory ? 'Clear filters' : 'Clear the search'}</Button> : undefined}>{directory && isNarrowed ? 'No suppliers match these filters.' : q ? (status === 'all' ? 'No suppliers match that name.' : 'No suppliers with this status match that name. Choose All to search every status.') : status === 'pending_review' ? 'No suppliers are waiting for review.' : 'No suppliers with this status.'}</EmptyState>}
           {query.data && query.data.data.length > 0 && (
             <Updating busy={query.isPlaceholderData}>
               <DataTable caption="Suppliers" columns={COLUMNS}>

@@ -43,6 +43,8 @@ class SupplierPackageResource extends JsonResource
             // Suppliers asked who did not answer: customers do not see the package before that (BR-380).
             'waiting_for' => $this->resource->unansweredCount(),
             'is_active' => $this->is_active,
+            // An admin took it offline (WP-9.33).
+            'removed' => $this->removed_at !== null,
             'sort_order' => $this->sort_order,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

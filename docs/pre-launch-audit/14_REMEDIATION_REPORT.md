@@ -1,5 +1,7 @@
 # 14. Remediation report
 
+> **Update, 30 December 2026 (WP-9.33):** the remaining findings that code can fix were handled. See [document 15](15_REMEDIATION_REPORT_2.md) for each one, and for what was left and why.
+
 **Work package:** WP-9.32, 30 December 2026. **Based on:** commit `815aaf9` plus uncommitted changes. **Authorized by:** the owner's post-audit authorization of the same day.
 
 ## Result

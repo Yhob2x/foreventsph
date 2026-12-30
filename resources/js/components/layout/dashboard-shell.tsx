@@ -113,7 +113,8 @@ export function DashboardShell({ area, homeTo, signInPath, nav, counts, children
               </DialogPortal>
             </Dialog>
             <Link href={homeTo} aria-label={`foreventsPh ${area.toLowerCase()} home`} className="flex min-h-11 min-w-0 items-center gap-2 rounded-md sm:gap-3">
-              <BrandWordmark />
+              {/* Only the mark on the narrowest phones, where the name would be cut off. */}
+              <BrandWordmark className="max-[359px]:[&>span]:hidden" />
               <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground max-sm:sr-only">{area}</span>
             </Link>
           </div>

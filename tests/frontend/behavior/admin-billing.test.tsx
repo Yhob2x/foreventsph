@@ -197,7 +197,7 @@ describe('admin payments', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm payment from Bloom Studio' }))
     const confirm = await screen.findByRole('dialog', { name: 'Confirm payment' })
     await user.click(within(confirm).getByRole('button', { name: 'Confirm payment' }))
-    expect(api.confirmPayment).toHaveBeenCalledWith('01jpay00000000000000000001', '')
+    expect(api.confirmPayment).toHaveBeenCalledWith('01jpay00000000000000000001', '', undefined, false)
     expect(await screen.findByText('Confirmed the Pro payment from Bloom Studio.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Reject payment from Bloom Studio' }))
@@ -210,6 +210,23 @@ describe('admin payments', () => {
 
     await user.click(screen.getByRole('button', { name: 'Rejected' }))
     await waitFor(() => expect(api.listPayments).toHaveBeenLastCalledWith('failed', '', 1))
+  })
+
+  it('asks for the number on the receipt when the supplier typed none, and once more when it was used before', async () => {
+    const user = userEvent.setup()
+    api.listPayments.mockResolvedValue(page([{ ...payment('01jpay00000000000000000001', 'pending'), payer_reference: null }]))
+    api.confirmPayment.mockRejectedValueOnce(new ApiError({ message: 'A payment has the same reference.', status: 409, code: 'REFERENCE_USED' }))
+    api.confirmPayment.mockResolvedValue(payment('01jpay00000000000000000001', 'confirmed'))
+    renderRoute('/admin/payments')
+    await user.click(await screen.findByRole('button', { name: 'Confirm payment from Bloom Studio' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Confirm payment' }))
+    expect(dialog.getByRole('button', { name: 'Confirm payment' })).toBeDisabled()
+    await user.type(dialog.getByLabelText('Reference number on the receipt'), '9001 234')
+    await user.click(dialog.getByRole('button', { name: 'Confirm payment' }))
+    expect(api.confirmPayment).toHaveBeenLastCalledWith('01jpay00000000000000000001', '', '9001 234', false)
+    expect(await dialog.findByText(/same reference/)).toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: 'I compared both, confirm' }))
+    expect(api.confirmPayment).toHaveBeenLastCalledWith('01jpay00000000000000000001', '', '9001 234', true)
   })
 
   it('warns in the row and before confirming when the reference was used before', async () => {
@@ -333,7 +350,7 @@ describe('taking time back with a refund (WP-4.7)', () => {
     const user = userEvent.setup()
     api.endSubscription.mockResolvedValue({ ...subscription, status: 'expired' })
     renderRoute('/admin/payments')
-    await user.click(await screen.findByRole('button', { name: 'End plan of Bloom Studio now' }))
+    await user.click(await screen.findByRole('button', { name: 'End now: plan of Bloom Studio' }))
     const dialog = await screen.findByRole('dialog', { name: 'End plan now' })
     await user.type(within(dialog).getByLabelText('Reason'), 'Business closed')
     const before = api.listPayments.mock.calls.length

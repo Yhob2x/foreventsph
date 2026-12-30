@@ -90,7 +90,8 @@ describe('public profile albums and video links (WP-2.10)', () => {
     expect(within(gallery).getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
     // One album only: nowhere to step to.
     expect(within(gallery).queryByRole('button', { name: 'Next album' })).not.toBeInTheDocument()
-    expect(document.body.style.overflow).toBe('hidden')
+    // Set just after the window appears, so a busy computer can be here first.
+    await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
 
     const tile = within(gallery).getByRole('button', { name: 'Cake cutting' })
     await user.click(tile)
@@ -107,7 +108,7 @@ describe('public profile albums and video links (WP-2.10)', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog', { name: 'Santos wedding by Bloom Studio' })).not.toBeInTheDocument()
     expect(tile).toHaveFocus()
-    expect(document.body.style.overflow).toBe('hidden')
+    await waitFor(() => expect(document.body.style.overflow).toBe('hidden'))
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(card).toHaveFocus()

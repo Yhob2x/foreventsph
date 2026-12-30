@@ -23,6 +23,7 @@ class SupplierService extends Model
             'price_unit' => PriceUnit::class,
             'specs' => 'array',
             'is_active' => 'boolean',
+            'removed_at' => 'datetime',
         ];
     }
 

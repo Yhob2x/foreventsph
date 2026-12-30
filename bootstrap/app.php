@@ -25,31 +25,34 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withSchedule(function (Schedule $schedule): void {
-        $schedule->command('verification:evidence-purge')->daily()->withoutOverlapping();
-        $schedule->command('account:purge-deleted')->daily()->withoutOverlapping();
+        // 60: when the server stops during a run, the lock ends after an hour and not after a day.
+        $schedule->command('verification:evidence-purge')->daily()->withoutOverlapping(60);
+        $schedule->command('account:purge-deleted')->daily()->withoutOverlapping(60);
         // Inquiries, event requests and deleted businesses whose retention period is over (O-09, BR-291).
-        $schedule->command('retention:purge')->daily()->withoutOverlapping();
+        $schedule->command('retention:purge')->daily()->withoutOverlapping(60);
         // Requests whose matching job failed or was lost (O-12, BR-161).
-        $schedule->command('event-requests:match --stuck')->hourly()->withoutOverlapping();
-        $schedule->command('event-requests:expire')->daily()->withoutOverlapping();
-        $schedule->command('proposals:expire')->daily()->withoutOverlapping();
+        $schedule->command('event-requests:match --stuck')->hourly()->withoutOverlapping(60);
+        $schedule->command('event-requests:expire')->daily()->withoutOverlapping(60);
+        $schedule->command('proposals:expire')->daily()->withoutOverlapping(60);
         // In-app reminders for plan tasks and dates (WP-6.1), once each, in the Philippine morning.
-        $schedule->command('event-plans:remind')->dailyAt('08:00')->timezone('Asia/Manila')->withoutOverlapping();
+        $schedule->command('event-plans:remind')->dailyAt('08:00')->timezone('Asia/Manila')->withoutOverlapping(60);
         // Asks suppliers, once per inquiry, whether they were hired after the event (WP-9.16).
-        $schedule->command('inquiries:remind-outcomes')->dailyAt('08:00')->timezone('Asia/Manila')->withoutOverlapping();
+        $schedule->command('inquiries:remind-outcomes')->dailyAt('08:00')->timezone('Asia/Manila')->withoutOverlapping(60);
+        // One email a day to each admin while work waits for them (WP-9.33).
+        $schedule->command('admin:remind-queues')->dailyAt('08:30')->timezone('Asia/Manila')->withoutOverlapping(60);
         // Owners whose next step is waiting, once per step (WP-9.20).
-        $schedule->command('suppliers:remind-next-step')->dailyAt('09:00')->timezone('Asia/Manila')->withoutOverlapping();
+        $schedule->command('suppliers:remind-next-step')->dailyAt('09:00')->timezone('Asia/Manila')->withoutOverlapping(60);
         // The admin overview says so when this stops (WP-9.20).
         $schedule->call(SystemStatus::schedulerRan(...))->everyMinute()->name('scheduler-heartbeat');
-        $schedule->command('subscriptions:advance')->hourly()->withoutOverlapping();
-        $schedule->command('share-cards:prune')->daily()->withoutOverlapping();
+        $schedule->command('subscriptions:advance')->hourly()->withoutOverlapping(60);
+        $schedule->command('share-cards:prune')->daily()->withoutOverlapping(60);
         // Failed jobs are kept 30 days for diagnosis, then removed.
-        $schedule->command('queue:prune-failed --hours=720')->daily()->withoutOverlapping();
+        $schedule->command('queue:prune-failed --hours=720')->daily()->withoutOverlapping(60);
         // "Most viewed" and response rate (WP-3.5): just after midnight in the Philippines.
-        $schedule->command('suppliers:refresh-views')->dailyAt('00:15')->timezone('Asia/Manila')->withoutOverlapping();
+        $schedule->command('suppliers:refresh-views')->dailyAt('00:15')->timezone('Asia/Manila')->withoutOverlapping(60);
         // Private supplier points (owner decision 2026-12-24); idempotent.
         // Before midnight, so Sunday's actions still land in their own week (late awards move to the current week).
-        $schedule->command('suppliers:award-points')->dailyAt('23:50')->timezone('Asia/Manila')->withoutOverlapping();
+        $schedule->command('suppliers:award-points')->dailyAt('23:50')->timezone('Asia/Manila')->withoutOverlapping(60);
 
         // A task that fails shows on the admin overview until it works again (WP-9.20).
         foreach ($schedule->events() as $event) {

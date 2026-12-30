@@ -19,6 +19,7 @@ const empty: AdminKpis = {
     response_rate: { ...none, min_sample: 5 }, median_first_response_hours: { value: null, sample: 0 }, proposal_acceptance: none,
     self_reported_bookings: 0, spam_rate: none, profile_to_inquiry: none,
   },
+  growth: { new_customers: 0, new_suppliers: 0, funnel: { created: 0, submitted: 0, published: 0, verified: 0 }, paying_now: 0, trials_now: 0, trials_started: 0, trial_conversion: none, churn: none },
   discovery: { searches: 0, zero_result_searches: 0, top_terms: [], top_categories: [], top_locations: [], most_viewed_suppliers: [], share_visits: 7 },
 }
 

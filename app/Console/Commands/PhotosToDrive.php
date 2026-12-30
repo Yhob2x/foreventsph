@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Support\Media\DrivePhotos;
 use App\Support\Media\GoogleDrive;
+use App\Support\SystemStatus;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
@@ -64,6 +65,9 @@ class PhotosToDrive extends Command
         } finally {
             $lock->release();
         }
+
+        // The hosting's cron job runs this, not the app's scheduler, so it reports to the admin overview itself.
+        $failed === 0 ? SystemStatus::taskFinished($this->signature) : SystemStatus::taskFailed($this->signature);
 
         return $failed === 0 ? self::SUCCESS : self::FAILURE;
     }

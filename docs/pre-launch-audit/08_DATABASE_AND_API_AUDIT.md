@@ -1,5 +1,7 @@
 # 08. Database and API audit
 
+> **Update, 30 December 2026 (WP-9.33):** the remaining findings that code can fix were handled. See [document 15](15_REMEDIATION_REPORT_2.md) for each one, and for what was left and why.
+
 **Result:** sound. The full PHP suite passes on a real MySQL 8.0.46 server, not only on the SQLite database used by continuous integration. No missing foreign key or unsafe money operation was found.
 
 ## What was run

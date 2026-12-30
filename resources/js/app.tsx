@@ -4,6 +4,7 @@ import { ErrorBoundary } from '@/components/error-boundary'
 import { Toaster } from '@/components/ui/toaster'
 import { installBackToClose } from '@/hooks/use-back-to-close'
 import { layoutFor, loadLayout } from '@/layouts/layout-for'
+import '@/lib/served-page' // first, while the document is as the server sent it
 import { installFailedPageMessage, installMissingFileReload, installPageAnnouncer } from '@/lib/page-events'
 import { QueryProvider } from '@/providers/query-provider'
 import '../css/app.css'

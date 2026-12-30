@@ -39,7 +39,7 @@ export const supplierSchema = z.object({
   albums: z.array(z.object({ id: z.string(), title: z.string(), description: z.string().nullable(), event_type: z.object({ slug: z.string(), name: z.string() }).nullable(), location: z.string().nullable(), event_month: z.string().nullable(), category: z.object({ slug: z.string(), name: z.string() }).nullable(), cover: z.object({ url: z.string().url(), srcset: z.string().nullable() }).nullable(), items: z.array(z.string()), count: z.number().int(), layout: z.enum(['gallery', 'pairs']).default('gallery'), tags: z.array(z.string()).default([]), collaborators: z.array(collaboratorSchema).default([]) })).default([]),
   // Other suppliers' albums that credit this one (WP-2.17).
   collaborations: z.array(z.object({ album: z.object({ id: z.string(), title: z.string(), photo: z.string().nullable() }), cover: z.object({ url: z.string().url().nullable(), srcset: z.string().nullable() }).nullable(), owner: z.object({ name: z.string(), slug: z.string() }), role: z.string().nullable() })).default([]),
-  logo_url: z.string().url().nullable().optional(), cover_url: z.string().url().nullable().optional(), contact: contactSchema.default({}),
+  logo_url: z.string().url().nullable().optional(), cover_url: z.string().url().nullable().optional(), cover_srcset: z.string().nullable().optional(), contact: contactSchema.default({}),
   // The active consent wording from the server; none means inquiries are closed for now.
   inquiry_consent: z.string().nullable().default(null),
   // WP-2.12: profile emphasis from the primary category, and details as stated by the supplier.

@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils'
 type ProfileLayoutProps = {
   name: string
   bannerUrl?: string | null
+  /** Smaller copies of the banner for small screens. */
+  bannerSrcSet?: string | null
   /** Owner-only control over the banner (bottom-right), e.g. "Upload a cover photo". */
   bannerAction?: ReactNode
   avatarUrl?: string | null
@@ -25,11 +27,11 @@ type ProfileLayoutProps = {
  * Behance-style profile (ADR-0005): full-width banner, round avatar overlapping it, a left info
  * column and a right content column with tabs. Used by the public profile and the owner's editor.
  */
-export function ProfileLayout({ name, bannerUrl, bannerAction, avatarUrl, avatarAction, side, compact = false, children }: ProfileLayoutProps) {
+export function ProfileLayout({ name, bannerUrl, bannerSrcSet, bannerAction, avatarUrl, avatarAction, side, compact = false, children }: ProfileLayoutProps) {
   return (
     <div>
       <div className={cn('relative overflow-hidden bg-muted', compact ? 'hidden h-28 lg:block' : bannerUrl ? 'h-32 sm:h-[310px]' : 'h-24 sm:h-40')}>
-        {bannerUrl && <FadeImage key={bannerUrl} src={bannerUrl} alt="" fetchPriority="high" className="h-full w-full object-cover" />}
+        {bannerUrl && <FadeImage key={bannerUrl} src={bannerUrl} srcSet={bannerSrcSet ?? undefined} sizes="100vw" alt="" fetchPriority="high" className="h-full w-full object-cover" />}
         {bannerAction && <div className="absolute right-4 bottom-4 sm:right-8 sm:bottom-6">{bannerAction}</div>}
       </div>
       <div className={cn('mx-auto grid w-full max-w-[1600px] px-4 pb-16 sm:px-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-12 lg:px-8', compact ? 'gap-2' : 'gap-5')}>

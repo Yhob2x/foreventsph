@@ -71,6 +71,8 @@ const serviceSchema = z.object({
   price_unit: z.string().nullable(),
   specs: specsSchema,
   is_active: z.boolean(),
+  /** An admin took it offline: it can be edited, not shown. */
+  removed: z.boolean().optional(),
   sort_order: z.number().int(),
   created_at: z.string().nullable(),
   updated_at: z.string().nullable(),
@@ -216,6 +218,8 @@ const packageSchema = z.object({
   waiting_for: z.number().int().default(0),
   specs: specsSchema,
   is_active: z.boolean(),
+  /** An admin took it offline: it can be edited, not shown. */
+  removed: z.boolean().optional(),
   sort_order: z.number().int(),
   created_at: z.string().nullable(),
   updated_at: z.string().nullable(),

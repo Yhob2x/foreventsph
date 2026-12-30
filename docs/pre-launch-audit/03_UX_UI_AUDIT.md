@@ -1,5 +1,7 @@
 # 03. UX and UI audit
 
+> **Update, 30 December 2026 (WP-9.33):** the remaining findings that code can fix were handled. See [document 15](15_REMEDIATION_REPORT_2.md) for each one, and for what was left and why.
+
 > **Update, 30 December 2026 (WP-9.32):** L-26 is fixed. The original finding stays below as it was written. See [document 14](14_REMEDIATION_REPORT.md).
 
 **Result:** the interface is clear, consistent and works on small phones. Problems are small and local.

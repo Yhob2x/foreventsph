@@ -31,6 +31,10 @@ class SupplierPhotoController extends Controller
             return $public ? Storage::disk('public')->response($path) : (new ServeFile('local', config('filesystems.disks.local'), true))($request, $path);
         }
         abort_unless($public || $request->hasValidRelativeSignature(), 404);
+        // Normally the web server answers for a copy that is here.
+        if ($public && Storage::disk('public')->exists($path)) {
+            return Storage::disk('public')->response($path);
+        }
 
         try {
             $bytes = $photos->fetch($variant['drive_id']);

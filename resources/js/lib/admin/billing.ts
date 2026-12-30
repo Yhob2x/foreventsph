@@ -101,7 +101,9 @@ export const removePaymentQr = () => send(api.delete(QR), catalogueSchema).then(
 
 export const adminReceiptUrl = (paymentId: string) => `${API_BASE}/admin/payments/${id(paymentId)}/receipt`
 export const listPayments = (status: PaymentFilter, q = '', page = 1) => send(api.get('/admin/payments', { params: { status, q: q || undefined, page } }), z.object({ data: z.array(paymentSchema), meta }))
-export const confirmPayment = (paymentId: string, note: string) => send(api.post(`/admin/payments/${id(paymentId)}/confirm`, { note: note || null }), one(paymentSchema))
+/** `reference`: from the receipt, when the supplier typed none. `checked`: the admin saw that it was used before. */
+export const confirmPayment = (paymentId: string, note: string, reference?: string, checked = false) =>
+  send(api.post(`/admin/payments/${id(paymentId)}/confirm`, { note: note || null, ...(reference && { payer_reference: reference, reference_checked: checked }) }), one(paymentSchema))
 export const rejectPayment = (paymentId: string, reason: string) => send(api.post(`/admin/payments/${id(paymentId)}/reject`, { reason }), one(paymentSchema))
 /** `idempotency_key` comes from the open refund dialog, so a retry after a lost response is recorded once. */
 export const refundPayment = (paymentId: string, input: { amount: string; reason: string; idempotency_key: string; take_back: boolean }) =>

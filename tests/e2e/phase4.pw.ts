@@ -94,7 +94,7 @@ test('E2E-11 and E2E-12 a supplier pays for Pro, an admin confirms it, then feat
   // The admin ends that plan and gives another one without payment, through the real form and API.
   await signIn(page, 'admin')
   await page.goto('/admin/payments')
-  await page.getByRole('button', { name: `End plan of ${name} now` }).click()
+  await page.getByRole('button', { name: `End now: plan of ${name}` }).click()
   const ending = page.getByRole('dialog', { name: 'End plan now' })
   await ending.getByLabel('Reason').fill('Browser test')
   await ending.getByRole('button', { name: 'End plan now' }).click()

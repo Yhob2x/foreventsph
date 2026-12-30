@@ -163,7 +163,7 @@ export function SupplierPortfolioPage() {
     <div className="grid grid-cols-1 gap-6">
       <header>
         <h2 className="text-2xl font-semibold tracking-tight">Manage photos</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Show your best work. Only the web copies are public; your original files stay private.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Show your best work. We make web copies without hidden location data and do not keep your original files, so keep your own.</p>
       </header>
 
       {/* Invitations first, so a collaboration notice lands on them (WP-2.17); nothing shows when there are none. */}
@@ -325,7 +325,7 @@ export function SupplierPortfolioPage() {
                       <Button type="button" variant="ghost" className={control} onClick={() => setSharing(item.id)}>Share</Button>
                     )}
                   </div>
-                  <div className="flex items-center justify-between gap-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
                     {/* aria-disabled, not disabled: that would drop the keyboard focus on every move. */}
                     <div className="flex gap-1">
                       <Button type="button" variant="outline" size="icon" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === 0 || reorder.isPending} onClick={() => move(item, index - 1)} aria-label={`Move ${itemName(item, index)} up`}><ArrowUpIcon aria-hidden="true" /></Button>

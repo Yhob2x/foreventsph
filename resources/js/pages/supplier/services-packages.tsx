@@ -219,7 +219,7 @@ export function SupplierServicesPackagesPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-medium">{item.name}</h3>
                       <span className={item.is_active ? 'rounded-full bg-success/10 px-2 py-0.5 text-xs text-success' : 'rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground'}>
-                        {item.is_active ? 'Shown' : 'Hidden'}
+                        {item.removed ? 'Taken offline by foreventsPh' : item.is_active ? 'Shown' : 'Hidden'}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{item.category?.name ?? 'Category unavailable'} · {servicePrice(item)}</p>
@@ -233,7 +233,7 @@ export function SupplierServicesPackagesPage() {
                   <div className="flex shrink-0 flex-wrap gap-1">
                     <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => openEditService(item)}>Edit</Button>
                     <Button type="button" variant="ghost" className={action} aria-label={`Copy ${item.name}`} disabled={active.status === 'suspended'} onClick={() => openCopyService(item)}>Copy</Button>
-                    <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Hide' : 'Show'} ${item.name}`} disabled={serviceToggle.isPending} onClick={() => serviceToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Hide' : 'Show'}</Button>
+                    {!item.removed && <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Hide' : 'Show'} ${item.name}`} disabled={serviceToggle.isPending} onClick={() => serviceToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Hide' : 'Show'}</Button>}
                     <Button type="button" variant="ghost" className={`${action} text-destructive hover:bg-destructive/10 hover:text-destructive`} aria-label={`Delete ${item.name}`} onClick={() => setDeleting({ name: item.name, run: () => serviceDelete.mutate(item.id) })}>Delete</Button>
                   </div>
                 </li>
@@ -259,7 +259,7 @@ export function SupplierServicesPackagesPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-medium">{item.name}</h3>
                       <span className={item.is_active ? 'rounded-full bg-success/10 px-2 py-0.5 text-xs text-success' : 'rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground'}>
-                        {item.is_active ? 'Shown' : 'Hidden'}
+                        {item.removed ? 'Taken offline by foreventsPh' : item.is_active ? 'Shown' : 'Hidden'}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">{packagePrice(item)}{item.category ? ` · ${item.category.name}` : ''}{item.service ? ` · ${item.service.name}` : ''}</p>
@@ -280,7 +280,7 @@ export function SupplierServicesPackagesPage() {
                     <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => setPackageForm(item)}>Edit</Button>
                     <Button type="button" variant="ghost" className={action} aria-label={`Copy ${item.name}`} disabled={active.status === 'suspended'} onClick={() => setPackageForm({ copyOf: item })}>Copy</Button>
                     {active.status !== 'suspended' && <MakeQuotation business={active} from={{ package: item.id }} about={item.name} />}
-                    <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Hide' : 'Show'} ${item.name}`} disabled={packageToggle.isPending} onClick={() => packageToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Hide' : 'Show'}</Button>
+                    {!item.removed && <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Hide' : 'Show'} ${item.name}`} disabled={packageToggle.isPending} onClick={() => packageToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Hide' : 'Show'}</Button>}
                     <Button type="button" variant="ghost" className={`${action} text-destructive hover:bg-destructive/10 hover:text-destructive`} aria-label={`Delete ${item.name}`} onClick={() => setDeleting({ name: item.name, run: () => packageDelete.mutate(item.id) })}>Delete</Button>
                   </div>
                 </li>

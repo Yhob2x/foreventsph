@@ -38,7 +38,8 @@ class PaymentReceiptApiTest extends TestCase
 
         $id = SubscriptionPayment::sole()->ulid;
         $this->actingAs($this->admin)->getJson('/api/v1/admin/payments')->assertOk()->assertJsonPath('data.0.same_reference', []);
-        $this->postJson("/api/v1/admin/payments/{$id}/confirm")->assertOk()->assertJsonPath('data.status', 'confirmed');
+        $this->postJson("/api/v1/admin/payments/{$id}/confirm")->assertUnprocessable(); // the admin types it from the receipt (WP-9.33)
+        $this->postJson("/api/v1/admin/payments/{$id}/confirm", ['payer_reference' => '9001 234 567'])->assertOk()->assertJsonPath('data.status', 'confirmed');
     }
 
     public function test_only_admins_and_the_owner_open_a_receipt(): void

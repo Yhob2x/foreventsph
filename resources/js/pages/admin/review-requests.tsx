@@ -20,6 +20,7 @@ const TITLE: Record<string, string> = {
   business_unpublished: 'Business offline',
   business_suspended: 'Business suspended',
   photo_removed: 'Photo or video removed',
+  offering_removed: 'Package or service taken offline',
   badge_removed: 'Badge removed',
   rankings_excluded: 'Left out of rankings',
   account_suspended: 'Account suspended',

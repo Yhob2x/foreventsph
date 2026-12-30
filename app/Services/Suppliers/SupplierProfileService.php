@@ -20,6 +20,7 @@ use App\Models\SupplierCategory;
 use App\Models\SupplierSlugRedirect;
 use App\Models\User;
 use App\Services\Billing\FeaturedPlacementService;
+use App\Services\Billing\PaymentFiles;
 use App\Services\Entitlements\EntitlementService;
 use App\Support\Audit\AuditLogger;
 use App\Support\Suppliers\SupplierSlug;
@@ -66,7 +67,7 @@ class SupplierProfileService
             throw ApiException::emailNotVerified();
         }
 
-        return DB::transaction(function () use ($user, $data) {
+        return SupplierSlug::retry(fn (bool $again) => DB::transaction(function () use ($user, $data, $again) {
             // Lock the user's row so two parallel requests cannot both pass the limit check.
             User::query()->whereKey($user->getKey())->lockForUpdate()->first();
             if ($user->suppliers()->count() >= self::MAX_BUSINESSES_PER_USER) {
@@ -76,7 +77,7 @@ class SupplierProfileService
             $supplier = new Supplier;
             $supplier->fill($data);
             $supplier->forceFill([
-                'slug' => $data['slug'] ?? SupplierSlug::generate($data['name']),
+                'slug' => $data['slug'] ?? SupplierSlug::generate($data['name'], $again),
                 'status' => SupplierStatus::Draft,
                 'verification_status' => VerificationStatus::NotSubmitted,
                 'created_by_user_id' => $user->id,
@@ -92,7 +93,7 @@ class SupplierProfileService
 
             // Read again: columns left to their database default (show_address) are null on the new model.
             return $supplier->refresh();
-        });
+        }));
     }
 
     /**
@@ -283,7 +284,10 @@ class SupplierProfileService
             // A deleted business has no plan and no payment waiting (WP-4.2); the payment history stays.
             $supplier->subscriptions()->current()->update(['status' => SubscriptionStatus::Expired, 'expired_at' => now()]);
             $supplier->subscriptions()->where('status', SubscriptionStatus::PendingPayment)->update(['status' => SubscriptionStatus::Cancelled, 'cancelled_at' => now()]);
-            SubscriptionPayment::query()->where('supplier_id', $supplier->id)->where('status', PaymentStatus::Pending)->update(['status' => PaymentStatus::Void]);
+            SubscriptionPayment::query()->where('supplier_id', $supplier->id)->where('status', PaymentStatus::Pending)->get()->each(function (SubscriptionPayment $payment): void {
+                PaymentFiles::deleteReceipt($payment);
+                $payment->forceFill(['status' => PaymentStatus::Void, 'receipt_path' => null])->save();
+            });
             // Its featured places and spotlight picks end too, so they do not block a place for others.
             FeaturedPlacement::query()->where('supplier_id', $supplier->id)->where('ends_at', '>', now())
                 ->where(fn ($q) => $q->whereNull('subscription_payment_id')->orWhereNotNull('booked_at'))->get()

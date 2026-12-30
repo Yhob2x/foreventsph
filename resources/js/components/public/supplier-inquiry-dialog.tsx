@@ -231,6 +231,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
           <div>
             <DialogTitle className="text-xl leading-tight font-semibold">Message {supplier.name}</DialogTitle>
             <DialogDescription className="mt-1">{saved ? `${supplier.name} replies to you directly.` : `Tell ${supplier.name} about your event and ask for a price. It is free.`}</DialogDescription>
+            {!saved && supplier.verification_status !== 'verified' && <p className="mt-1 text-sm text-muted-foreground">Not verified yet: foreventsPh has not checked proof of this business.</p>}
           </div>
           <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Close</Button>
         </div>
@@ -344,7 +345,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
             </label>
             {supplier.inquiry_consent ? (
               <label className="flex items-start gap-3 text-sm text-muted-foreground">
-                <input name="consent" type="checkbox" required className="mt-1 size-4 accent-primary" />
+                <input name="consent" type="checkbox" required className="mt-0.5 size-5 shrink-0 accent-primary" />
                 <span>{supplier.inquiry_consent.replaceAll('{supplier_name}', supplier.name)}</span>
               </label>
             ) : <p role="alert" className="text-sm text-destructive">Inquiries are temporarily unavailable. Please try again later.</p>}

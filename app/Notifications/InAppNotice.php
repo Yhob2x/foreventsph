@@ -16,9 +16,12 @@ use Illuminate\Support\Facades\Notification as Notifier;
  */
 class InAppNotice extends Notification
 {
-    /** Only a sale, money, or an answer somebody waits for: the mail goes through one Gmail account with a daily limit (WP-9.28). */
+    /** Only a sale, money, a decision that stops a business, or an answer somebody waits for: the mail goes through one Gmail account with a daily limit (WP-9.28). */
     public const EMAILED = [
         'inquiry.received', 'lead.new', 'proposal.accepted', 'payment_confirmed', 'supplier.published', // suppliers
+        // Suppliers who are stopped or must act (WP-9.33).
+        'payment_rejected', 'subscription_ending', 'subscription_past_due', 'verification.needs_info', 'verification.rejected',
+        'supplier.rejected', 'supplier.unpublished', 'supplier.suspended',
         'proposal.received', // customers
         'support.reply', // anyone with an account
     ];

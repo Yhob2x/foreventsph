@@ -41,6 +41,9 @@ class SubscriptionService
 
     public const TRIAL_KEY = 'subscription_trial_days';
 
+    /** Plans and featured weeks together, withdrawn ones included. */
+    public const DAILY_PAYMENTS = 10;
+
     private const BACK_ON_FREE = 'Your business is back on the Free plan. Nothing is deleted: photos and service areas over its limits are hidden.';
 
     public function __construct(
@@ -157,6 +160,8 @@ class SubscriptionService
                 throw new ApiException(409, 'PAYMENT_PENDING', 'A payment is already waiting for confirmation. Withdraw it first to send another.');
             }
 
+            self::assertFewToday($locked);
+
             $current = self::current($locked);
             $renewal = $current !== null && ! $current->isGranted() && $current->subscription_plan_id === $plan->id && $current->billing_interval === $interval;
             $subscription = $renewal ? $current : SupplierSubscription::query()->forceCreate([
@@ -183,6 +188,14 @@ class SubscriptionService
         });
     }
 
+    /** Each payment keeps a picture, so sending and withdrawing in a loop must not fill the disk. Call it under the supplier lock. */
+    public static function assertFewToday(Supplier $locked): void
+    {
+        if (SubscriptionPayment::query()->where('supplier_id', $locked->id)->where('created_at', '>', now()->subDay())->count() >= self::DAILY_PAYMENTS) {
+            throw new ApiException(429, 'RATE_LIMITED', 'You can send '.self::DAILY_PAYMENTS.' payments a day. Please try again tomorrow.');
+        }
+    }
+
     public function withdraw(Supplier $supplier, SubscriptionPayment $payment, User $user): SubscriptionPayment
     {
         return DB::transaction(function () use ($supplier, $payment, $user) {
@@ -191,7 +204,8 @@ class SubscriptionService
             if ($payment->status !== PaymentStatus::Pending) {
                 throw new ApiException(409, 'PAYMENT_NOT_PENDING', 'Only a payment that is still waiting can be withdrawn.');
             }
-            $payment->forceFill(['status' => PaymentStatus::Void])->save();
+            PaymentFiles::deleteReceipt($payment);
+            $payment->forceFill(['status' => PaymentStatus::Void, 'receipt_path' => null])->save();
             $this->closePendingSubscription($payment);
             $this->audit->record('payment.withdrawn', $user, $payment);
 
@@ -199,12 +213,13 @@ class SubscriptionService
         });
     }
 
-    public function confirm(SubscriptionPayment $payment, User $admin, ?string $note = null): SubscriptionPayment
+    /** @param  ?string  $reference  what the admin read on the receipt; kept only when the supplier gave none */
+    public function confirm(SubscriptionPayment $payment, User $admin, ?string $note = null, ?string $reference = null): SubscriptionPayment
     {
         // Before the transaction: read inside it, MySQL would answer later reads from before the lock.
         $payment->loadMissing('supplier');
 
-        return DB::transaction(function () use ($payment, $admin, $note) {
+        return DB::transaction(function () use ($payment, $admin, $note, $reference) {
             $locked = $this->lock($payment->supplier);
             $payment = SubscriptionPayment::query()->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
             if ($payment->status === PaymentStatus::Confirmed) {
@@ -213,6 +228,7 @@ class SubscriptionService
             if ($payment->status !== PaymentStatus::Pending) {
                 throw new ApiException(409, 'PAYMENT_NOT_PENDING', 'This payment is no longer waiting for confirmation.');
             }
+            $payment->payer_reference ??= $reference;
             if ($payment->purpose === SubscriptionPayment::PURPOSE_WEEK) {
                 $this->settle($payment, $admin, $note);
                 $this->audit->record('payment.confirmed', $admin, $payment, reason: $note);
@@ -257,6 +273,7 @@ class SubscriptionService
                 ])->save();
             }
 
+            $subscription->forceFill(['trial_reminders' => 0])->save();
             $payment->forceFill(['period_start' => $start->toDateString(), 'period_end' => $subscription->current_period_end->toDateString()]);
             $this->settle($payment, $admin, $note);
             $this->planChanged($locked);
@@ -618,6 +635,7 @@ class SubscriptionService
         $now ??= now();
         $this->failures = 0;
         $this->remindTrials($now);
+        $this->remindRenewals($now);
         $changed = 0;
         $due = SupplierSubscription::query()
             ->where(fn ($q) => $q->where('status', SubscriptionStatus::Active)->where('current_period_end', '<=', $now))
@@ -690,6 +708,28 @@ class SubscriptionService
                 $end = $trial->current_period_end->timezone('Asia/Manila');
                 InAppNotice::toSupplier($trial->supplier, 'trial_ending', "Your free trial of {$trial->plan->name} ends ".($stage === 2 ? 'soon' : 'in 3 days'),
                     "It ends on {$end->format('F j, Y')} at {$end->format('g:i A')}. Then your business is on the Free plan. Nothing is deleted, and you lose no days if you pay before then.", 'plan');
+            }));
+        }
+    }
+
+    /** Seven days before a paid period ends and on its last day, each once, also by email. Not while a payment waits or after a cancellation. */
+    private function remindRenewals(CarbonInterface $now): void
+    {
+        $soon = SupplierSubscription::query()->where('status', SubscriptionStatus::Active)->whereNull('trial_user_id')->whereNull('granted_by_user_id')
+            ->where('cancel_at_period_end', false)->whereDoesntHave('payments', fn ($q) => $q->where('status', PaymentStatus::Pending))
+            ->where('trial_reminders', '<', 2)->where('current_period_end', '>', $now)->where('current_period_end', '<=', $now->copy()->addDays(7));
+        foreach ($soon->clone()->pluck('id') as $id) {
+            $this->each(fn () => DB::transaction(function () use ($soon, $id, $now) {
+                $paid = $soon->clone()->whereKey($id)->lockForUpdate()->with(['plan', 'supplier'])->first();
+                $stage = $paid?->current_period_end <= $now->copy()->addDay() ? 2 : 1;
+                if ($paid === null || $paid->trial_reminders >= $stage || $paid->supplier->trashed()) {
+                    return;
+                }
+                $paid->forceFill(['trial_reminders' => $stage])->save();
+                $end = $paid->current_period_end->timezone('Asia/Manila')->format('F j, Y');
+                $renewable = self::paymentInstructions() !== '' && $paid->plan->is_active && $paid->plan->is_public;
+                InAppNotice::toSupplier($paid->supplier, 'subscription_ending', "Your {$paid->plan->name} plan ends ".($stage === 2 ? 'soon' : 'in a few days'),
+                    "The paid period ends on {$end}. ".($renewable ? 'Send the next payment before then to keep your plan. You lose no days by paying early.' : 'This plan cannot be renewed right now. Nothing is deleted when it ends.'), 'plan');
             }));
         }
     }

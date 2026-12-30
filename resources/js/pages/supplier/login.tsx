@@ -106,7 +106,7 @@ export function SupplierLoginPage() {
           <>
             <ListWithTitle title="What you get" items={['A profile with your photos, services and prices', 'A Verified badge, once we have checked proof that your business is real', 'A link and a picture to share with your customers']} />
             <ListWithTitle title="Have these ready" items={['The link of your Facebook Page or personal profile', 'A profile picture and a cover photo', 'Your services or packages, with a starting price']} />
-            <p className="text-sm text-muted-foreground">We check your profile before customers can see it. {me?.roles.includes('customer') && !me.roles.includes('supplier') ? <>You are signed in as <span className="font-semibold break-words text-foreground">{me.email}</span>. Choose the same Google account below: your plans, saved work and inquiries stay, and your business is added to it.</> : 'Already have an account? Use the same button.'}</p>
+            <p className="text-sm text-muted-foreground">After our checks customers can see your profile. {me?.roles.includes('customer') && !me.roles.includes('supplier') ? <>You are signed in as <span className="font-semibold break-words text-foreground">{me.email}</span>. Choose the same Google account below: your plans, saved work and inquiries stay, and your business is added to it.</> : 'Already have an account? Use the same button.'}</p>
           </>
         )}
         <SignInAlert error={formError} />

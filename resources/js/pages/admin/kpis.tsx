@@ -16,7 +16,7 @@ const COUNTS = ['Suppliers', 'Inquiries', 'Event requests', 'Searches', 'Profile
 const number = (value: number) => value.toLocaleString('en-PH')
 
 function Report({ data }: { data: AdminKpis }) {
-  const { supply, demand, discovery } = data
+  const { supply, demand, growth, discovery } = data
   const median = (value: number | null, unit: string) => value === null ? null : `${number(value)} ${unit}`
 
   return (
@@ -50,6 +50,19 @@ function Report({ data }: { data: AdminKpis }) {
         </dl>
         <ReportTable counts={COUNTS} caption="Per month" head={['Month', 'Inquiries', 'Event requests']}
           rows={demand.by_month.map((row) => [row.month, row.inquiries, row.event_requests])} />
+      </ReportSection>
+
+      <ReportSection id="growth-heading" title="Sign-ups and paid plans">
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatTile label="New customer accounts" value={growth.new_customers} />
+          <StatTile label="New supplier accounts" value={growth.new_suppliers} />
+          <StatTile label="Businesses paying" value={growth.paying_now} detail="Now, without trials and given plans" />
+          <StatTile label="Free trials" value={growth.trials_now} detail={`Now; ${number(growth.trials_started)} started in this period`} />
+          <StatTile label="Trial → paid" value={percent(growth.trial_conversion.value)} detail={growth.trial_conversion.value === null ? undefined : `${ratioDetail(growth.trial_conversion)} trials that ended in this period`} />
+          <StatTile label="Stopped paying" value={percent(growth.churn.value)} detail={growth.churn.value === null ? undefined : `${ratioDetail(growth.churn)} who paid when the period began`} />
+        </dl>
+        <ReportTable counts={COUNTS} caption="Businesses created in this period, and how far they are now" head={['Step', 'Suppliers']}
+          rows={[['Created', growth.funnel.created], ['Sent for review', growth.funnel.submitted], ['Published', growth.funnel.published], ['Verified', growth.funnel.verified]]} />
       </ReportSection>
 
       <ReportSection id="discovery-heading" title="Discovery">

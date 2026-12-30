@@ -195,7 +195,7 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
           {owner && (
             <div className="mt-4 flex flex-wrap items-start gap-3">
               {pending.has_receipt && <ReceiptButton src={receiptUrl(businessId, pending.id)} about={`${pending.plan?.name}, ${pesoExact(pending.amount)}`} className="h-11" />}
-              <ConfirmButton label="Withdraw" question={`Withdraw this payment? foreventsPh will not check it. If you already sent the money, keep it.${billing.plan_held && sub?.grace_ends_at && new Date(sub.grace_ends_at) < openedAt ? ' Your plan ends now if you withdraw.' : ''}`} confirmLabel="Yes, withdraw it" pending={withdraw.isPending} onConfirm={() => { clear(); withdraw.mutate(pending.id) }} />
+              <ConfirmButton label="Withdraw" question={`Withdraw this payment? foreventsPh will not check it. If you already sent the money, do not withdraw this payment.${billing.plan_held && sub?.grace_ends_at && new Date(sub.grace_ends_at) < openedAt ? ' Your plan ends now if you withdraw.' : ''}`} confirmLabel="Yes, withdraw it" pending={withdraw.isPending} onConfirm={() => { clear(); withdraw.mutate(pending.id) }} />
             </div>
           )}
         </section>
@@ -220,7 +220,9 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
               <h4 className="text-lg font-semibold">{plan.name}</h4>
               <PlanPrice plan={plan} />
               {plan.description && <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>}
-              {!compare && <PlanGroups rows={planRows(plan.limits)} className="mt-4" />}
+              {!compare ? <PlanGroups rows={planRows(plan.limits)} className="mt-4" />
+                // The table below has every row; the Free card would be empty without the first few.
+                : plan.is_default && <PlanRowList rows={planRows(plan.limits).filter((row) => row.value !== false).slice(0, 4)} aria-label={`Included in ${plan.name}`} className="mt-4" />}
               <div className="mt-auto grid gap-4 pt-4 empty:hidden">
                 {plan.is_current && <p className="flex items-center gap-1.5 text-sm font-semibold"><CheckIcon aria-hidden="true" className="size-4" /> Your current plan</p>}
                 {owner && !plan.is_default && !plan.offered && <p className="text-sm text-muted-foreground">This plan is not on sale, so you cannot pay for it or renew it.</p>}

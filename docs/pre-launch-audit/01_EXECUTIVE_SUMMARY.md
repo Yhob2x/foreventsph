@@ -1,5 +1,7 @@
 # 01. Executive summary
 
+> **Update, 30 December 2026 (WP-9.33):** the remaining findings that code can fix were handled. See [document 15](15_REMEDIATION_REPORT_2.md) for each one, and for what was left and why.
+
 > **Update, 30 December 2026 (WP-9.32):** H-06, M-01 and L-26 are fixed, and H-03 is corrected in the draft notice. The original finding stays below as it was written. See [document 14](14_REMEDIATION_REPORT.md).
 
 **Audited:** foreventsPh, commit `815aaf9`, 30 December 2026. Nothing in the application, its database or its settings was changed.

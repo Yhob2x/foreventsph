@@ -124,6 +124,7 @@ class FeaturedWeekService
             if (SubscriptionPayment::query()->where('supplier_id', $locked->id)->where('purpose', SubscriptionPayment::PURPOSE_WEEK)->where('status', PaymentStatus::Pending)->exists()) {
                 throw new ApiException(409, 'PAYMENT_PENDING', 'A payment for a featured week is already waiting for our check. Withdraw it first to send another.');
             }
+            SubscriptionService::assertFewToday($locked);
             $this->assertFree($locked, $category, $town, $monday);
 
             $payment = SubscriptionPayment::query()->forceCreate([

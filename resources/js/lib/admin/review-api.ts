@@ -37,8 +37,8 @@ const supplierDetailSchema = supplierItemSchema.extend({
   members: z.array(z.object({ id: z.string(), name: z.string(), email: z.string(), role: z.string(), account_status: z.string() })).default([]),
   shared_contacts: z.array(sharedContactSchema).default([]),
   event_types: z.array(z.string()),
-  services: z.array(z.object({ name: z.string(), description: z.string().nullable(), is_active: z.boolean() })),
-  packages: z.array(z.object({ name: z.string(), description: z.string().nullable(), price_type: z.string(), price_from: z.string().nullable(), price_to: z.string().nullable() })),
+  services: z.array(z.object({ id: z.string().optional(), removed: z.boolean().optional(), name: z.string(), description: z.string().nullable(), is_active: z.boolean() })),
+  packages: z.array(z.object({ id: z.string().optional(), removed: z.boolean().optional(), is_active: z.boolean().optional(), name: z.string(), description: z.string().nullable(), price_type: z.string(), price_from: z.string().nullable(), price_to: z.string().nullable() })),
   // Badges with their rule; an admin may remove the revocable ones (recognition audit R-2, D-7).
   badges: z.array(z.object({ key: z.string(), label: z.string(), description: z.string(), earned: z.boolean(), revoked: z.boolean(), revocable: z.boolean() })).default([]),
   portfolio: z.array(z.object({ id: z.string().optional(), thumb_url: z.string().nullable().optional(), video_url: z.string().nullish(), caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), moderation_status: z.string().default('approved'), type: z.string().default('image'), processing_status: z.string().nullable(), variants: variantsSchema, publicly_visible: z.boolean().default(false), curated: z.boolean().default(false) })),
@@ -84,8 +84,19 @@ export async function downloadVerificationEvidence({ url, name }: { url: string;
   } catch (error) { throw toApiError(error) }
 }
 /** `status` "all": every status, drafts too. */
-export async function listSuppliers(status = 'pending_review', page = 1, q?: string) {
-  return parse(api.get('/admin/suppliers', { params: { status: status === 'all' ? undefined : status, page, q } }), z.object({ data: z.array(supplierItemSchema), meta: metaSchema }))
+export async function listSuppliers(status = 'pending_review', page = 1, q?: string, filters: SupplierFilters = {}) {
+  return parse(api.get('/admin/suppliers', { params: { status: status === 'all' ? undefined : status, page, q: q || undefined, ...filters } }), z.object({
+    data: z.array(supplierItemSchema), meta: metaSchema, plans: z.array(z.object({ code: z.string(), name: z.string() })).optional(),
+  }))
+}
+/** Slugs and codes; `location` is the base town and `plan` the plan that counts now. */
+export type SupplierFilters = Partial<Record<'category' | 'location' | 'plan' | 'verification', string>>
+/** Takes one package, service, logo or cover offline, or puts a package or service back. The reason is audited. */
+export async function moderateOffering(supplierId: string, item: { kind: 'packages' | 'services' | 'logo' | 'cover'; id?: string; restore?: boolean }, reason: string) {
+  const url = item.kind === 'logo' || item.kind === 'cover'
+    ? `/admin/suppliers/${encodeURIComponent(supplierId)}/images/${item.kind}/remove`
+    : `/admin/${item.kind}/${encodeURIComponent(item.id ?? '')}/${item.restore ? 'restore' : 'remove'}`
+  try { await api.post(url, { reason }) } catch (error) { throw toApiError(error) }
 }
 export async function getSupplierReview(id: string) {
   return (await parse(api.get('/admin/suppliers/' + encodeURIComponent(id)), z.object({ data: supplierDetailSchema }))).data

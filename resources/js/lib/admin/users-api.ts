@@ -41,5 +41,5 @@ export async function listUsers({ q, role, status, page }: UserFilters) {
 /** Opening an account is audited, so call this only when the admin asks for it. */
 export const getUser = (id: string) => detail(api.get(`/admin/users/${encodeURIComponent(id)}`))
 
-export const changeUserStatus = (id: string, action: 'suspend' | 'reinstate', reason: string) =>
-  detail(api.post(`/admin/users/${encodeURIComponent(id)}/${action}`, { reason }))
+export const changeUserStatus = (id: string, action: 'suspend' | 'reinstate', reason: string, unpublishBusinesses = false) =>
+  detail(api.post(`/admin/users/${encodeURIComponent(id)}/${action}`, { reason, ...(unpublishBusinesses && { unpublish_businesses: true }) }))

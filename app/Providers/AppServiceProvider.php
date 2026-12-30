@@ -137,6 +137,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('search-suggestions', fn (Request $request) => Limit::perMinute(120)
             ->by('search-suggestions:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: VisitorAddress::of($request)))));
 
+        // Photos PHP has to answer itself (Google Drive or hidden). Many people can share one address, and a page has many photos.
+        RateLimiter::for('supplier-photos', fn (Request $request) => Limit::perMinute(1200)
+            ->by('supplier-photos:'.self::limiterKey(VisitorAddress::of($request))));
+
         RateLimiter::for('contact-clicks', fn (Request $request) => Limit::perMinute(60)
             ->by('contact-clicks:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: VisitorAddress::of($request)))));
 

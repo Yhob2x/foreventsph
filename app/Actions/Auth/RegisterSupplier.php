@@ -29,7 +29,7 @@ class RegisterSupplier
      */
     public function handle(array $data, ?User $user = null): User
     {
-        return DB::transaction(function () use ($data, $user) {
+        return SupplierSlug::retry(fn (bool $again) => DB::transaction(function () use ($data, $user, $again) {
             if ($user === null) {
                 $user = new User;
                 $user->forceFill([
@@ -45,7 +45,7 @@ class RegisterSupplier
             $supplier = new Supplier;
             $supplier->fill(['name' => $data['business_name']]);
             $supplier->forceFill([
-                'slug' => SupplierSlug::generate($data['business_name']),
+                'slug' => SupplierSlug::generate($data['business_name'], $again),
                 'status' => SupplierStatus::Draft,
                 'verification_status' => VerificationStatus::NotSubmitted,
                 'created_by_user_id' => $user->id,
@@ -64,6 +64,6 @@ class RegisterSupplier
             ], actorRole: 'supplier');
 
             return $user;
-        });
+        }));
     }
 }

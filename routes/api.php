@@ -16,11 +16,13 @@ use App\Http\Controllers\Api\Admin\EventRequestController as AdminEventRequestCo
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
 use App\Http\Controllers\Api\Admin\FeaturedPlacementController as AdminFeaturedPlacementController;
 use App\Http\Controllers\Api\Admin\GeneratedContentController as AdminGeneratedContentController;
+use App\Http\Controllers\Api\Admin\InquiryController as AdminInquiryController;
 use App\Http\Controllers\Api\Admin\KpiController as AdminKpiController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
 use App\Http\Controllers\Api\Admin\MarketReportController as AdminMarketReportController;
 use App\Http\Controllers\Api\Admin\MatchingSettingsController as AdminMatchingSettingsController;
 use App\Http\Controllers\Api\Admin\MonthlyRankingController as AdminMonthlyRankingController;
+use App\Http\Controllers\Api\Admin\OfferingModerationController as AdminOfferingModerationController;
 use App\Http\Controllers\Api\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Api\Admin\PlanController as AdminPlanController;
 use App\Http\Controllers\Api\Admin\PortfolioCurationController as AdminPortfolioCurationController;
@@ -554,6 +556,14 @@ Route::prefix('v1')
                 // Take one photo or video down, or undo that (M33).
                 Route::post('/portfolio/{item:ulid}/remove', [AdminPortfolioModerationController::class, 'remove'])->name('portfolio.remove');
                 Route::post('/portfolio/{item:ulid}/restore', [AdminPortfolioModerationController::class, 'restore'])->name('portfolio.restore');
+                // Take one package, service, logo or cover offline (WP-9.33).
+                Route::post('/packages/{package:ulid}/remove', [AdminOfferingModerationController::class, 'removePackage'])->name('packages.remove');
+                Route::post('/packages/{package:ulid}/restore', [AdminOfferingModerationController::class, 'restorePackage'])->name('packages.restore');
+                Route::post('/services/{service:ulid}/remove', [AdminOfferingModerationController::class, 'removeService'])->name('services.remove');
+                Route::post('/services/{service:ulid}/restore', [AdminOfferingModerationController::class, 'restoreService'])->name('services.restore');
+                Route::post('/suppliers/{supplier:ulid}/images/{image}/remove', [AdminOfferingModerationController::class, 'removeImage'])->name('suppliers.images.remove');
+                // Inquiries and spam scores, without the people or the messages (WP-9.33).
+                Route::get('/inquiries', [AdminInquiryController::class, 'index'])->name('inquiries.index');
                 // Requests to review a decision (O-05, BR-317). Requests about an account also need `users.manage`.
                 Route::get('/review-requests', [AdminReviewRequestController::class, 'index'])->name('review-requests.index');
                 Route::post('/review-requests/{action:ulid}/refuse', [AdminReviewRequestController::class, 'refuse'])->name('review-requests.refuse');

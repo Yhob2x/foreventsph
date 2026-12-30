@@ -195,7 +195,7 @@ describe('Plan tab (WP-4.2)', () => {
     expect(screen.queryByRole('button', { name: /Choose/ })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Withdraw' }))
     expect(billing.withdrawPayment).not.toHaveBeenCalled()
-    expect(screen.getByText(/If you already sent the money, keep it/)).toBeInTheDocument()
+    expect(screen.getByText(/If you already sent the money, do not withdraw this payment/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Yes, withdraw it' }))
     expect(billing.withdrawPayment).toHaveBeenCalledWith(ID, '01jpay00000000000000000001')
   })

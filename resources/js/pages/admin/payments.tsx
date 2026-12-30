@@ -134,8 +134,8 @@ function PaymentsSection({ canAdjust }: SectionProps) {
   const query = useQuery({ queryKey: [...adminPaymentsKey, status, q, page], queryFn: () => listPayments(status, q, page), placeholderData: keepPreviousData })
   const [open, setOpen] = useState<PaymentAction | null>(null)
   const act = useMutation({
-    mutationFn: ({ target, text, amount, takeBack = false }: { target: PaymentAction; text: string; amount?: string; takeBack?: boolean }) =>
-      target.action === 'confirm' ? confirmPayment(target.payment.id, text)
+    mutationFn: ({ target, text, amount, takeBack = false, reference, checked }: { target: PaymentAction; text: string; amount?: string; takeBack?: boolean; reference?: string; checked?: boolean }) =>
+      target.action === 'confirm' ? confirmPayment(target.payment.id, text, reference, checked)
         : target.action === 'reject' ? rejectPayment(target.payment.id, text)
           : refundPayment(target.payment.id, { amount: amount ?? '', reason: text, idempotency_key: target.key, take_back: takeBack }),
     onSuccess: (payment, { target }) => {
@@ -148,8 +148,14 @@ function PaymentsSection({ canAdjust }: SectionProps) {
     },
   })
   const [openedAt, setOpenedAt] = useState(0)
+  // The number on the receipt, when the supplier typed none: it shows whether one receipt is used twice.
+  const [reference, setReference] = useState('')
+  const needsReference = open?.action === 'confirm' && !open.payment.payer_reference
+  // The server found this number on another payment: confirming again says the admin compared both.
+  const usedBefore = needsReference && act.isError && toApiError(act.error).code === 'REFERENCE_USED' && act.variables?.reference === reference.trim()
   const start = (target: PaymentAction) => {
     act.reset()
+    setReference('')
     setOpen(target)
     setOpenedAt(Date.now())
   }
@@ -229,14 +235,20 @@ function PaymentsSection({ canAdjust }: SectionProps) {
           {open?.action === 'confirm' && open.payment.same_reference.length > 0 && (
             <span className="mt-3 block"><SameReference payments={open.payment.same_reference} />Confirm only if this money arrived separately.</span>
           )}</>}
+        extra={needsReference && (
+          <label className="grid gap-1.5 text-sm"><span className="font-medium">Reference number on the receipt</span>
+            <input value={reference} onChange={(event) => setReference(event.target.value)} required maxLength={120} autoComplete="off" className={controlClass} />
+          </label>
+        )}
+        blocked={needsReference && !reference.trim()}
         label={open?.action === 'reject' ? 'Reason' : 'Note (optional)'}
         required={open?.action === 'reject'}
         maxLength={open?.action === 'reject' ? 255 : 1000}
-        confirmLabel={open?.action === 'reject' ? 'Reject payment' : 'Confirm payment'}
+        confirmLabel={open?.action === 'reject' ? 'Reject payment' : usedBefore ? 'I compared both, confirm' : 'Confirm payment'}
         destructive={open?.action === 'reject'}
         pending={act.isPending}
         error={act.isError ? withFieldMessage(act.error) : null}
-        onConfirm={(text) => open && act.mutate({ target: open, text })}
+        onConfirm={(text) => open && act.mutate({ target: open, text, reference: needsReference ? reference.trim() : undefined, checked: usedBefore })}
         onClose={() => setOpen(null)}
       />
       <FieldsDialog
@@ -380,7 +392,7 @@ function SubscriptionsSection({ canAdjust }: SectionProps) {
                   {canAdjust && <ActionsCell>{isCurrent(subscription) && <>
                     {others(subscription).length > 0 && <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'change')} aria-label={`Change plan of ${name}`}>Change plan</Button>}
                     <Button size="sm" variant="outline" className={rowButtonClass} onClick={() => start(subscription, 'extend')} aria-label={`Extend ${name}`}>Extend</Button>
-                    <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => start(subscription, 'end')} aria-label={`End plan of ${name} now`}>End now</Button>
+                    <Button size="sm" variant="destructive" className={rowButtonClass} onClick={() => start(subscription, 'end')} aria-label={`End now: plan of ${name}`}>End now</Button>
                   </>}</ActionsCell>}
                 </Row>
               )

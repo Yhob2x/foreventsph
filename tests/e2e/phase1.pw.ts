@@ -690,6 +690,7 @@ const pages: [Role, string][] = [
   ['guest', '/locations/kabankalan-city'], ['supplier', '/supplier/sample-studio/dashboard'], ['admin', '/admin/messages'],
   ['admin', '/admin/taxonomy/categories'], ['admin', '/admin/users'], ['supplier', '/supplier/sample-studio/leads'], ['admin', '/admin/kpis'],
   ['supplier', '/supplier/sample-studio/promo'], ['admin', '/admin/promo-templates'], ['admin', '/admin/review-requests'],
+  ['admin', '/admin/suppliers'], ['admin', '/admin/inquiries'],
 ]
 for (const [role, path] of pages) {
   test(`layout ${path} (${role}): no sideways scroll, one h1, images have alt text`, async ({ page }) => {
@@ -702,6 +703,13 @@ for (const [role, path] of pages) {
     expect(info).toEqual({ overflow: false, missingAlt: 0 })
   })
 }
+
+test('the photo buttons wrap on the narrowest phones', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await open(page, 'supplier', '/supplier/sample-studio/photos')
+  await expect(page.getByRole('button', { name: /^Move to first/ }).first()).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
 
 test('E2E-13 a new supplier goes from an empty account to a customer inquiry', async ({ page }) => {
   test.setTimeout(90_000)

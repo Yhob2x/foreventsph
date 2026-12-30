@@ -106,8 +106,9 @@ export function AdminUsersPage() {
   const filtered = !!(filters.q || filters.role || filters.status)
   const user = details.data
   const suspending = deciding === 'suspend'
+  const [takeOffline, setTakeOffline] = useState(false)
   const change = useMutation({
-    mutationFn: (reason: string) => changeUserStatus(user!.id, deciding!, reason),
+    mutationFn: (reason: string) => changeUserStatus(user!.id, deciding!, reason, deciding === 'suspend' && takeOffline),
     onSuccess: (updated) => {
       toast(`${updated.name} is ${updated.status === 'suspended' ? 'suspended' : 'active again'}.`)
       setDeciding(null)
@@ -175,7 +176,7 @@ export function AdminUsersPage() {
             <DialogDescription className="break-all">{user?.email ?? (selected && maskEmail(selected.email))}</DialogDescription>
           </DialogHeader>
           {details.isError ? <FormAlert error={toApiError(details.error)} onRetry={() => void details.refetch()} />
-            : user ? <UserDetails user={user} onChange={() => { change.reset(); setDeciding(user.status === 'active' ? 'suspend' : 'reinstate') }} /> : <Loading label="Loading account…"><SkeletonText lines={5} className="gap-3" /></Loading>}
+            : user ? <UserDetails user={user} onChange={() => { change.reset(); setTakeOffline(false); setDeciding(user.status === 'active' ? 'suspend' : 'reinstate') }} /> : <Loading label="Loading account…"><SkeletonText lines={5} className="gap-3" /></Loading>}
         </DialogContent>
       </Dialog>
       <ReasonDialog
@@ -184,12 +185,18 @@ export function AdminUsersPage() {
         description={<>
           <span className="mb-1 block font-medium text-foreground">{user?.name} ({user?.email})</span>
           {suspending
-            ? <>They are signed out and cannot sign in until you reinstate the account. {user?.roles.some((role) => role.includes('admin')) ? 'Tell them why yourself: an admin account does not show the reason.' : 'They read this reason when they try to sign in and can ask for a review, so do not name who reported them.'}{!!user?.businesses.length && <> Their business profile stays online; suspend it separately in Publication review:{' '}
+            ? <>They are signed out and cannot sign in until you reinstate the account. {user?.roles.some((role) => role.includes('admin')) ? 'Tell them why yourself: an admin account does not show the reason.' : 'They read this reason when they try to sign in and can ask for a review, so do not name who reported them.'}{!!user?.businesses.length && <> Their business profile stays online unless you tick the box below. Open it in Publication review:{' '}
               {user.businesses.map((business, index) => (
                 <Fragment key={business.id}>{index > 0 && ', '}<a href={publicationReviewUrl(business.id)} target="_blank" rel="noreferrer" className="text-brand-strong underline">{business.name}</a></Fragment>
               ))}.</>}</>
             : 'They can sign in and use the platform again.'}
         </>}
+        extra={suspending && user?.businesses.some((business) => business.status === 'published') && (
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input type="checkbox" checked={takeOffline} onChange={(event) => setTakeOffline(event.target.checked)} className="size-5 shrink-0 accent-primary" />
+            <span>Also unpublish the businesses they own. Reinstating the account does not publish them again.</span>
+          </label>
+        )}
         label="Reason"
         confirmLabel={suspending ? 'Suspend account' : 'Reinstate account'}
         destructive={suspending}

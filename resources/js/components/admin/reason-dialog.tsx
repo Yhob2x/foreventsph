@@ -17,6 +17,9 @@ type FormProps = {
   shownLabel?: string
   required?: boolean
   maxLength?: number
+  /** More inputs of this decision, above the reason; `blocked` while one of them is missing. */
+  extra?: ReactNode
+  blocked?: boolean
   confirmLabel: string
   destructive?: boolean
   pending: boolean
@@ -25,11 +28,11 @@ type FormProps = {
   onClose: () => void
 }
 
-function ReasonForm({ title, description, label, shownLabel, required = true, maxLength = 2000, confirmLabel, destructive, pending, error, onConfirm, onClose }: FormProps) {
+function ReasonForm({ title, description, label, shownLabel, required = true, maxLength = 2000, extra, blocked = false, confirmLabel, destructive, pending, error, onConfirm, onClose }: FormProps) {
   const id = useId()
   const [reason, setReason] = useState('')
   const [shown, setShown] = useState('')
-  const missing = (required && reason.trim().length < MIN_REASON) || (!!shownLabel && shown.trim().length < MIN_REASON)
+  const missing = blocked || (required && reason.trim().length < MIN_REASON) || (!!shownLabel && shown.trim().length < MIN_REASON)
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!missing) onConfirm(reason.trim(), shown.trim())
@@ -41,6 +44,7 @@ function ReasonForm({ title, description, label, shownLabel, required = true, ma
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
+      {extra}
       <div className="grid gap-1.5 text-sm">
         <label htmlFor={id} className="font-medium">{label}</label>
         <textarea id={id} value={reason} onChange={(event) => setReason(event.target.value)} aria-describedby={required ? `${id}-hint` : undefined}

@@ -4,6 +4,7 @@ namespace App\Services\Suppliers;
 
 use App\Enums\CategoryAttributeScope;
 use App\Enums\CollaboratorStatus;
+use App\Enums\ModerationActionType;
 use App\Enums\PackagePriceType;
 use App\Enums\SupplierStatus;
 use App\Exceptions\ApiException;
@@ -15,6 +16,7 @@ use App\Models\SupplierPackage;
 use App\Models\SupplierService;
 use App\Models\User;
 use App\Notifications\InAppNotice;
+use App\Services\Moderation\ModerationActionService;
 use App\Support\Audit\AuditLogger;
 use App\Support\Suppliers\OfferingSpecs;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +32,38 @@ final class SupplierOfferingService
         private readonly AuditLogger $audit,
         private readonly ProfileCompleteness $completeness,
         private readonly PortfolioService $portfolio,
+        private readonly ModerationActionService $decisions,
     ) {}
+
+    /**
+     * An admin takes one package or service offline, or puts it back (WP-9.33). Only a shown one can be removed, so
+     * putting it back never shows what its owner had hidden. While removed, the owner may edit it but not show it.
+     */
+    public function setRemoved(SupplierPackage|SupplierService $item, User $admin, bool $removed, string $reason): SupplierPackage|SupplierService
+    {
+        return DB::transaction(function () use ($item, $admin, $removed, $reason) {
+            $supplier = Supplier::query()->whereKey($item->supplier_id)->lockForUpdate()->firstOrFail();
+            $locked = $item->newQuery()->whereKey($item->getKey())->lockForUpdate()->firstOrFail();
+            if ($removed ? ! $locked->is_active : $locked->removed_at === null) {
+                throw new ApiException(409, 'OFFERING_UNCHANGED', 'This changed in the meantime. Reload the page.');
+            }
+            $locked->forceFill(['removed_at' => $removed ? now() : null, 'is_active' => ! $removed])->save();
+            [$kind, $column] = $locked instanceof SupplierPackage ? ['package', 'supplier_package_id'] : ['service', 'supplier_service_id'];
+            $about = ['supplier_id' => $supplier->id, $column => $locked->id];
+            $this->audit->record("supplier.{$kind}.".($removed ? 'removed' : 'restored'), $admin, $locked, reason: $reason, changes: ['supplier_id' => $supplier->id]);
+            if ($removed) {
+                $this->decisions->record(ModerationActionType::OfferingRemoved, $about, $admin, $reason);
+                InAppNotice::toSupplier($supplier, 'offering.removed', "A {$kind} was taken offline", "An admin took the {$kind} “{$locked->name}” of {$supplier->name} offline. The reason is on your dashboard.", '');
+            } else {
+                $this->decisions->lift([ModerationActionType::OfferingRemoved], $about);
+                InAppNotice::toSupplier($supplier, 'offering.restored', "A {$kind} is back online", "Customers can see the {$kind} “{$locked->name}” of {$supplier->name} again.", 'services-packages');
+            }
+            $this->refreshMinimumPackagePrice($supplier);
+            $this->refreshCompleteness($supplier);
+
+            return $locked;
+        });
+    }
 
     /** @param array<string, mixed> $data */
     public function createService(Supplier $supplier, User $user, array $data): SupplierService
@@ -72,6 +105,7 @@ final class SupplierOfferingService
         return DB::transaction(function () use ($supplier, $service, $user, $data) {
             $this->lockAndAssertEditable($supplier);
             $service = $supplier->services()->whereKey($service->getKey())->lockForUpdate()->firstOrFail();
+            $this->assertMayShow($service, $data);
 
             if (array_key_exists('category', $data)) {
                 $newCategoryId = $this->assignedCategory($supplier, $data['category'], $service->supplier_category_id)->id;
@@ -159,6 +193,7 @@ final class SupplierOfferingService
         return DB::transaction(function () use ($supplier, $package, $user, $data) {
             $this->lockAndAssertEditable($supplier);
             $package = $supplier->packages()->whereKey($package->getKey())->lockForUpdate()->firstOrFail();
+            $this->assertMayShow($package, $data);
 
             $linksChanged = array_key_exists('category', $data) || array_key_exists('service', $data);
             if ($linksChanged) {
@@ -226,6 +261,14 @@ final class SupplierOfferingService
         }
 
         return $data;
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function assertMayShow(SupplierPackage|SupplierService $item, array $data): void
+    {
+        if ($item->removed_at !== null && ($data['is_active'] ?? false)) {
+            throw ValidationException::withMessages(['is_active' => 'foreventsPh took this offline. Read the reason on your dashboard and ask for a review there.']);
+        }
     }
 
     private function lockAndAssertEditable(Supplier $supplier): Supplier

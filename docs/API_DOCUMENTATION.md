@@ -841,7 +841,7 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 | POST | `/billing/checkout` | `plan_code`, `billing_interval` (`monthly`\|`annual`), `method` (`gcash_manual`\|`bank_transfer_manual`), `receipt` (JPG, PNG or WebP picture, ≤10 MB; multipart), `payer_reference?` (4–100, at least 4 letters or digits; letters, digits, spaces and `- . / # : _`), `idempotency_key` (16–64) | `201 { data: Payment }`; same key again `200` with the same payment; `409 PAYMENT_PENDING`; `422` when payments are not open (no instructions), the plan is not offered or is the default, or there is no price for the interval; suspended business `409`. Throttle 10/min |
 | GET | `/billing/payment-qr` | — | The QR picture to pay with (owner only); `404` without one |
 | GET | `/billing/payments/{payment}/receipt` | — | The receipt picture (owner only, `no-store`); `404` without one |
-| POST | `/billing/payments/{payment}/withdraw` | — | `200 { data: Payment }` (pending → `void`); `409 PAYMENT_NOT_PENDING` |
+| POST | `/billing/payments/{payment}/withdraw` | — | `200 { data: Payment }` (pending → `void`; the receipt picture is deleted); `409 PAYMENT_NOT_PENDING` |
 | POST | `/billing/cancel`, `/billing/resume` | — | `200 { data: Subscription }`; `409 NO_PAID_SUBSCRIPTION` |
 | POST | `/billing/trial` | — | `201 { data: Subscription }` with `trial: true` (BR-373); `409 TRIAL_USED` (this business or this owner had one) or `TRIAL_NOT_AVAILABLE` |
 | POST | `/billing/pro-window` | — | `204`; `pro_window` is `false` from then on |
@@ -887,7 +887,7 @@ Owner decision 2026-12-23: §20.4 gate waived; blueprint seeds. Decisions P4-1�
 | GET | `/admin/payments?status=pending\|confirmed\|failed\|refunded\|refund_asked\|all&q=` | — | `200` paginated `Payment[]` (pending oldest first). `q` (≤100): reference or business name. Each row adds `same_reference [{ supplier, status, created_at }]`: other payments with the same method and reference (list only; never sent to suppliers) |
 | GET / POST / DELETE | `/admin/billing-settings/payment-qr` | POST: `image` (JPG, PNG or WebP, ≤10 MB; multipart) | GET: the picture; POST and DELETE: `200` same as `GET /admin/plans`. Audited |
 | GET | `/admin/payments/{payment}/receipt` | — | The receipt picture; opening it is audited (`payment.receipt_viewed`); `404` without one |
-| POST | `/admin/payments/{payment}/confirm` | `note?` (≤1000; also the audit reason) | `200 { data: Payment }`; confirming twice changes nothing; `409` if not pending |
+| POST | `/admin/payments/{payment}/confirm` | `note?` (≤1000; also the audit reason), `payer_reference` (required when the payment has none), `reference_checked?` (boolean) | `200 { data: Payment }`; confirming twice changes nothing; `409` if not pending; `409 REFERENCE_USED` when another payment has the typed reference and `reference_checked` is not true |
 | POST | `/admin/payments/{payment}/reject` | `reason` (5–255) | `200`; the supplier sees the reason |
 | POST | `/admin/payments/{payment}/refund` | `amount`, `reason`, `idempotency_key`, `take_back?` | `200`; same key recorded once; `422` above the remaining amount. `take_back: true` also removes the time this payment paid for (the plan can end at once); `422` unless it is the latest payment of the current plan and is refunded in full. Without it the plan stays. Admin `Payment` rows have `take_back_ends_at`: when the plan would then end, or `null` when it cannot be taken back |
 | GET | `/admin/payments/summary` | — | `200 { data: [{ month (YYYY-MM), paid, refunded, total, featured (from featured weeks, part of total) }] }`: confirmed payments minus refunds of the last 12 Manila months, newest first. Not a tax document |
@@ -1177,6 +1177,16 @@ Social media posts from recorded data. Permission `content-studio.manage`, else 
 | PUT | `/admin/publication-settings` | `automatic` (boolean) | `settings.manage`. The same answer |
 
 Changed: `GET /suppliers` and `GET /portfolio` accept `date` (`YYYY-MM-DD`, BR-097). `GET /featured` accepts every filter of `GET /suppliers`. The supplier's own business and the admin publication record have `paused`. `POST /admin/suppliers/{supplier}/publish` accepts `seen { name, facebook_url }` and refuses with `422` when they changed. `POST …/submit` may answer with `status: published` when automatic publishing is on. An album that a package shows cannot be deleted (`422`), and the same photo cannot be added twice (`422`). Support files are limited to 100 MB per person (`422`).
+
+### 5.31 Fixes from the pre-launch audit — implemented (WP-9.33)
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| POST | `/admin/packages/{package}/remove`, `/restore`; `/admin/services/{service}/remove`, `/restore` | `reason` | `suppliers.moderate`. Takes the item offline or gives it back. `409 OFFERING_UNCHANGED` when it is already so. Notices `offering.removed`, `offering.restored`; audited as `supplier.package.removed` and so on |
+| POST | `/admin/suppliers/{supplier}/images/{logo\|cover}/remove` | `reason` | `suppliers.moderate`. Deletes the picture; `409 IMAGE_MISSING` without one. Notice `image.removed` |
+| GET | `/admin/inquiries` | `show` (`spam`\|`all`), `q`, `page` | Inquiries without the sender, contact details or messages |
+
+Changed: `GET /admin/suppliers` accepts `category`, `location` (home town), `plan` and `verification`, and returns `plans`. The admin supplier detail gives `id`, `removed` and `is_active` for each service and package. The supplier's own services and packages have `removed`; showing a removed one is refused. `POST /admin/users/{user}/suspend` accepts `unpublish_businesses` (needs `suppliers.moderate`). `GET /admin/kpis` adds `growth`: new accounts, the funnel of businesses created in the period, paid plans, trials, trial conversion and churn. The public profile has `cover_srcset`. More than 10 payments of one business in 24 hours answer `429 RATE_LIMITED`.
 
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 

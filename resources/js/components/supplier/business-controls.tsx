@@ -39,7 +39,7 @@ export function PauseSection({ business }: { business: Business }) {
   const pause = usePause(business)
   if (business.role !== 'owner' || (business.status !== 'published' && !business.paused)) return null
   return (
-    <SectionCard id="pause" title="Pause your profile" description="For a break or a full calendar. Customers cannot find you while it is paused. Nothing is deleted, and you put it back yourself at any time.">
+    <SectionCard id="pause" title="Pause your profile" description="For a break or a full calendar. Customers cannot find you while it is paused. A direct link to one of your photos still opens it. Nothing is deleted, and you put it back yourself at any time.">
       {business.paused ? <ResumeButton business={business} /> : (
         <div className="grid justify-items-start gap-3">
           {pause.isError && <FormAlert error={withFieldMessage(pause.error)} />}

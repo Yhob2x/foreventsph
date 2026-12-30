@@ -142,6 +142,7 @@ class PublicSupplierResource extends JsonResource
                 ->filter(fn ($photo) => $photo['url'] !== null)->values()),
             'logo_url' => $this->publicMediaUrl($supplier->logo),
             'cover_url' => $this->publicMediaUrl($supplier->cover),
+            'cover_srcset' => $this->publicMediaUrl($supplier->cover) === null ? null : ImageSrcset::from($supplier->cover->variants),
             // Profile only: the wording an inquiry is stored with (BR-132), so the form never shows another version.
             'inquiry_consent' => $this->whenLoaded('services', fn () => ConsentText::current('inquiry.share_with_supplier')->value('body')),
             // Profile only: the share card design suggested for the main category (WP-2.14).

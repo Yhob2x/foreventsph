@@ -33,6 +33,16 @@ const kpiSchema = z.object({
     spam_rate: ratioSchema,
     profile_to_inquiry: ratioSchema,
   }),
+  growth: z.object({
+    new_customers: count,
+    new_suppliers: count,
+    funnel: z.object({ created: count, submitted: count, published: count, verified: count }),
+    paying_now: count,
+    trials_now: count,
+    trials_started: count,
+    trial_conversion: ratioSchema,
+    churn: ratioSchema,
+  }),
   discovery: z.object({
     searches: count,
     zero_result_searches: count,

@@ -1,5 +1,7 @@
 # 13. Launch readiness checklist
 
+> **Update, 30 December 2026 (WP-9.33):** the remaining findings that code can fix were handled. See [document 15](15_REMEDIATION_REPORT_2.md) for each one, and for what was left and why.
+
 > **Update, 30 December 2026 (WP-9.32):** the product items below were updated. The original finding stays below as it was written. See [document 14](14_REMEDIATION_REPORT.md).
 
 Ticked items were proved in this audit. Everything else is open.
@@ -21,7 +23,7 @@ Ticked items were proved in this audit. Everything else is open.
 - [x] Paid places are labelled and do not change normal results
 - [x] No government ID is collected
 - [ ] Terms, privacy notice and consent texts approved by a lawyer (H-01)
-- [ ] Privacy notice describes event requests and the missing items (H-03, M-08)
+- [x] The draft privacy notice describes event requests and the missing items (H-03, M-08); a lawyer must still approve it
 - [ ] Privacy contact published
 - [ ] Data protection registration duties checked with the lawyer
 
@@ -45,7 +47,7 @@ Ticked items were proved in this audit. Everything else is open.
 - [ ] Super admin created, with second factor and recovery codes stored safely
 - [ ] SPF, DKIM and DMARC set
 - [ ] Admin password reset arrives
-- [ ] Each of the seven notice emails arrives in Gmail and Yahoo
+- [ ] Each kind of notice email arrives in Gmail and Yahoo
 
 ## Try it once on the real server
 
@@ -58,8 +60,9 @@ Ticked items were proved in this audit. Everything else is open.
 
 ## Before Pro is sold
 
-- [ ] Paid-plan terms published (H-02)
-- [ ] M-02, M-03, M-04 and M-09 fixed
+- [ ] Paid-plan terms approved and published (H-02; the draft is written)
+- [x] M-02, M-04 and M-09 fixed (document 15)
+- [ ] M-03 decided: how long receipts are kept (needs the accountant)
 - [ ] GCash QR code shows the right account name
 - [ ] One small real payment made, confirmed and refunded by the owner
 - [ ] Accountant has answered on receipts and tax (BR-234)

@@ -28,7 +28,9 @@ class ModerationAction extends Model
     {
         $query->whereNull('lifted_at')
             ->where(fn (Builder $q) => $q->whereNull('supplier_id')->orWhereHas('supplier'))
-            ->where(fn (Builder $q) => $q->whereNull('portfolio_item_id')->orWhereHas('portfolioItem'));
+            ->where(fn (Builder $q) => $q->whereNull('portfolio_item_id')->orWhereHas('portfolioItem'))
+            ->where(fn (Builder $q) => $q->whereNull('supplier_package_id')->orWhereHas('package'))
+            ->where(fn (Builder $q) => $q->whereNull('supplier_service_id')->orWhereHas('service'));
     }
 
     /** @return BelongsTo<Supplier, $this> */
@@ -47,6 +49,18 @@ class ModerationAction extends Model
     public function portfolioItem(): BelongsTo
     {
         return $this->belongsTo(PortfolioItem::class);
+    }
+
+    /** @return BelongsTo<SupplierPackage, $this> */
+    public function package(): BelongsTo
+    {
+        return $this->belongsTo(SupplierPackage::class, 'supplier_package_id');
+    }
+
+    /** @return BelongsTo<SupplierService, $this> */
+    public function service(): BelongsTo
+    {
+        return $this->belongsTo(SupplierService::class, 'supplier_service_id');
     }
 
     /** @return BelongsTo<User, $this> */

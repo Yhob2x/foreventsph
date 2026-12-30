@@ -19,7 +19,7 @@ class ReviewRequestController extends Controller
         $request->validate(['page' => ['nullable', 'integer', 'min:1']]);
         $page = ModerationAction::query()->inForce()->whereNotNull('appealed_at')->whereNull('answered_at')
             ->when(! $request->user()->can('users.manage'), fn ($query) => $query->whereNull('user_id'))
-            ->with(['supplier', 'user', 'portfolioItem', 'createdBy'])
+            ->with(['supplier', 'user', 'portfolioItem', 'package', 'service', 'createdBy'])
             ->orderBy('appealed_at')->orderBy('id')->paginate(20);
 
         return response()->json([

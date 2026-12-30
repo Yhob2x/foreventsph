@@ -1,5 +1,7 @@
 # 12. Pre-launch action plan
 
+> **Update, 30 December 2026 (WP-9.33):** the remaining findings that code can fix were handled. See [document 15](15_REMEDIATION_REPORT_2.md) for each one, and for what was left and why.
+
 > **Update, 30 December 2026 (WP-9.32):** items 3, 4 and 5 of stage 1 are done. The H-03 part of item 2 is written and waits for the lawyer. The original finding stays below as it was written. See [document 14](14_REMEDIATION_REPORT.md).
 
 Nothing here has been implemented. Each code change waits for the owner's approval. "Small" means up to about a day of work for one developer, "Medium" several days. These are rough estimates.

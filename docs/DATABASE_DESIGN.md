@@ -910,7 +910,7 @@ Same shape as `roles`. **UK** `(name, guard_name)`. Names are dot-scoped capabil
 **UK** `(consent_key, version)`. **Constraints (app).** Rows are **immutable** once referenced: a wording change creates a new version. **Soft delete: no.** Deletion is RESTRICTed by the referencing FKs.
 
 #### `platform_settings`: Phase 1
-**Purpose.** Admin-editable operational parameters (§8.4, §10.4), e.g. `lead_max_suppliers_per_category` = 5, `lead_budget_tolerance` = 1.20, `matching_require_verified` = true, `subscription_grace_days` = 7, `inquiry_rate_limit_per_hour`.
+**Purpose.** Admin-editable operational parameters (§8.4, §10.4), e.g. `lead_max_suppliers_per_category` = 5, `lead_budget_tolerance` = 1.20, `matching_require_verified` = true, `subscription_grace_days` = 7.
 
 | Column | Type | N | Default | Notes |
 |---|---|:-:|---|---|
@@ -1011,6 +1011,7 @@ Columns: std, `supplier_id` FK→suppliers **CASCADE**, `location_id` FK→locat
 | price_to | DECIMAL(12,2) | yes | NULL | |
 | price_unit | VARCHAR(32) | yes | NULL | `per_event`, `per_hour`, `per_day`, `per_head`, `per_item` |
 | is_active | TINYINT(1) | no | 1 | |
+| removed_at | TIMESTAMP | yes | NULL | Set while an admin keeps it offline (WP-9.33) |
 | sort_order | INT UNSIGNED | no | 0 | |
 | deleted_at | TIMESTAMP | yes | NULL | |
 
@@ -1037,6 +1038,7 @@ Columns: std, `supplier_id` FK→suppliers **CASCADE**, `location_id` FK→locat
 | inclusions | JSON | yes | NULL | Ordered list of short strings. *JSON justified:* display-only, never filtered |
 | details | JSON | yes | NULL | Optional: `price_basis`, `exclusions[]`, `extra_charges`, `duration`, `turnaround`, `areas`, `terms`. *JSON justified:* display-only, never filtered; WP-9.17 |
 | is_active | TINYINT(1) | no | 1 | |
+| removed_at | TIMESTAMP | yes | NULL | Set while an admin keeps it offline (WP-9.33) |
 | sort_order | INT UNSIGNED | no | 0 | |
 | deleted_at | TIMESTAMP | yes | NULL | |
 
@@ -1629,9 +1631,9 @@ All seed values are **hypotheses** until the owner approves them. Production see
 | `EventTypeSeeder` | Wedding, Birthday, Debut, Christening, Anniversary, Graduation, Corporate, Other | §1.5 |
 | `LocationSeeder` | **Negros Island provinces only [C]:** the region row(s) containing them, **Negros Occidental** and **Negros Oriental**, and all their cities and municipalities. Barangays are **not** seeded initially [R] (not needed for matching; avoids precise-location data). **Kabankalan City is the only `is_active = 1` city at launch.** Other Negros rows are seeded inactive and activated by an admin when the validation gate (§20.4) is met. | **Philippine Standard Geographic Code (PSGC)** published by the Philippine Statistics Authority. The **dataset release and the data steward are [TBD]**. The seeder reads a versioned CSV committed to the repository (`database/seeders/data/psgc-negros-<release>.csv`) and records `psgc_release`. No codes are hand-typed. **No nationwide seeding.** The schema stays generic, but rows outside Negros are not planned. Note: the regional grouping of Negros provinces has changed in recent law (creation of the Negros Island Region), so the region row must come from the PSGC release in use, not from assumptions. |
 | `ConsentTextSeeder` | Draft v1 wording for `inquiry.share_with_supplier`, `event_request.share_with_matched_suppliers`, `account.terms_privacy` | Drafts only. **Legal review required before real users** (OD-11) |
-| `PlatformSettingSeeder` | `lead_max_suppliers_per_category=5`, `lead_budget_tolerance=1.20`, `matching_require_verified=true`, `subscription_grace_days=7`, rate-limit values | §8.3, §8.4, §10.4 defaults. OD-15 |
+| `PlatformSettingSeeder` | `lead_max_suppliers_per_category=5`, `lead_budget_tolerance=1.20`, `matching_require_verified=true`, `subscription_grace_days=7` | §8.3, §8.4, §10.4 defaults. OD-15 |
 | `SubscriptionCatalogueSeeder` (Phase 1) | Feature catalogue per §10.2, plus **only the Free plan** (₱0, `is_default = 1`) with its limits (`portfolio.max_photos` = 6, `service_areas.max` = 3, …) | Blueprint v2.0.2. §2.3 and §10.2 seeds (OD-05) |
-| `PaidPlanSeeder` (Phase 4) | Pro ₱199 / Premium ₱399 monthly with limits (12/20 photos, 10/unlimited service areas, …) | §2.3 hypotheses. Seeded only after OD-04 / OD-05 approval |
+| `PaidPlanSeeder` (Phase 4) | Pro ₱299 a month or ₱2,990 a year, with its limits | Owner prices (WP-4.10). The live values are in the database |
 | Super-admin | **Not a seeder.** An artisan command (`app:create-super-admin`) prompts for credentials. No default passwords in the repository | §3.1 |
 | Demo data (local/staging only) | Clearly fictitious suppliers via factories, flagged `APP_ENV != production` guard | Never real businesses; never shipped to production. No fabricated reviews or ratings |
 

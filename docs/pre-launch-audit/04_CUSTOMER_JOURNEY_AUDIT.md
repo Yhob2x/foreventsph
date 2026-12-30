@@ -1,5 +1,7 @@
 # 04. Customer journey audit
 
+> **Update, 30 December 2026 (WP-9.33):** the remaining findings that code can fix were handled. See [document 15](15_REMEDIATION_REPORT_2.md) for each one, and for what was left and why.
+
 **Result:** a customer can find a supplier, judge the work and send an inquiry without an account. Two problems can cost real inquiries: people on the same mobile network share one hourly limit (H-06), and a slow connection can create the same inquiry twice (M-01).
 
 ## Journey

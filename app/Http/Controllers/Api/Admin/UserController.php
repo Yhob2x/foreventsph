@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\ModerationActionType;
+use App\Enums\SupplierMemberRole;
+use App\Enums\SupplierStatus;
 use App\Enums\UserStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
@@ -12,6 +14,7 @@ use App\Models\SupplierInquiry;
 use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Services\Moderation\ModerationActionService;
+use App\Services\Suppliers\SupplierVerificationService;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -28,7 +31,7 @@ class UserController extends Controller
 {
     private const HISTORY = ['user.suspended', 'user.reinstated'];
 
-    public function __construct(private readonly AuditLogger $audit, private readonly ModerationActionService $decisions) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly ModerationActionService $decisions, private readonly SupplierVerificationService $reviews) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -87,9 +90,12 @@ class UserController extends Controller
         /** @var User $actor */
         $actor = $request->user();
         abort_unless($this->canChange($user, $actor), 403);
-        $reason = trim($request->validate(['reason' => ['required', 'string', 'min:5', 'max:2000']])['reason']);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:2000'], 'unpublish_businesses' => ['sometimes', 'boolean']]);
+        $reason = trim($data['reason']);
+        $unpublish = $to === UserStatus::Suspended && ($data['unpublish_businesses'] ?? false);
+        abort_if($unpublish && ! $actor->can('suppliers.moderate'), 403);
 
-        $user = DB::transaction(function () use ($user, $actor, $from, $to, $action, $reason): User {
+        $user = DB::transaction(function () use ($user, $actor, $from, $to, $action, $reason, $unpublish): User {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);
             if ($locked->status !== $from) {
                 throw new ApiException(409, 'USER_STATUS_CHANGED', "This account is {$locked->status->value}, so this action does not apply. Reload the page.");
@@ -103,6 +109,14 @@ class UserController extends Controller
             } else {
                 $this->decisions->lift([ModerationActionType::AccountSuspended], ['user_id' => $locked->id]);
                 InAppNotice::toUser($locked, 'account.reinstated', 'Your account is active again', 'An admin lifted the suspension of your account.', '/account');
+            }
+
+            if ($unpublish) {
+                // Only what this person owns: a business where they only help belongs to somebody else.
+                $locked->suppliers()->wherePivot('role', SupplierMemberRole::Owner->value)
+                    ->where(fn (Builder $q) => $q->where('suppliers.status', SupplierStatus::Published)->orWhereNotNull('suppliers.paused_at'))
+                    ->orderBy('suppliers.id')->get()
+                    ->each(fn (Supplier $supplier) => $this->reviews->publicationDecision($supplier, $actor, 'unpublish', $reason));
             }
 
             return $locked;

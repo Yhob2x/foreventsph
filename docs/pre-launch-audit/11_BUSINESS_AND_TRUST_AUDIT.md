@@ -1,5 +1,7 @@
 # 11. Business and trust audit
 
+> **Update, 30 December 2026 (WP-9.33):** the remaining findings that code can fix were handled. See [document 15](15_REMEDIATION_REPORT_2.md) for each one, and for what was left and why.
+
 **Result:** the rules are fair and honestly presented. The legal pages are the weak point: they are drafts, and they contradict parts of the product.
 
 ## Trust questions

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Admin;
 
 use App\Enums\PaymentStatus;
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Billing\PaymentResource;
 use App\Models\SubscriptionPayment;
@@ -110,9 +111,23 @@ class PaymentController extends Controller
 
     public function confirm(Request $request, SubscriptionPayment $payment): PaymentResource
     {
-        $data = $request->validate(['note' => ['sometimes', 'nullable', 'string', 'max:1000']]);
+        $request->merge(['payer_reference' => SubscriptionPayment::withPlainSpaces($request->input('payer_reference'))]);
+        $data = $request->validate([
+            'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            // The supplier may leave it out (WP-4.10), so the admin types it from the receipt: one GCash payment must not count twice.
+            'payer_reference' => [Rule::requiredIf($payment->status === PaymentStatus::Pending && $payment->payer_reference === null), ...array_diff(SubscriptionPayment::REFERENCE_RULES, ['bail'])],
+            'reference_checked' => ['sometimes', 'boolean'],
+        ], SubscriptionPayment::REFERENCE_MESSAGES + ['payer_reference.required' => 'Type the reference number from the receipt.']);
+        $reference = $payment->payer_reference === null ? ($data['payer_reference'] ?? null) : null;
+        if ($reference !== null && $payment->status === PaymentStatus::Pending && ! $request->boolean('reference_checked')) {
+            $typed = (clone $payment)->forceFill(['payer_reference' => $reference]);
+            $used = $this->byReference(collect([$typed]))->get(self::referenceKey($typed), collect())->firstWhere('id', '!=', $payment->id);
+            if ($used !== null) {
+                throw new ApiException(409, 'REFERENCE_USED', "A payment from {$used->supplier->name} on {$used->created_at->timezone('Asia/Manila')->format('F j, Y')} has the same reference. Confirm only if this money arrived separately.");
+            }
+        }
 
-        return PaymentResource::admin($this->billing->confirm($payment, $request->user(), $data['note'] ?? null)->load([...PaymentResource::WITH, 'supplier']));
+        return PaymentResource::admin($this->billing->confirm($payment, $request->user(), $data['note'] ?? null, $reference)->load([...PaymentResource::WITH, 'supplier']));
     }
 
     public function reject(Request $request, SubscriptionPayment $payment): PaymentResource

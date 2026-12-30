@@ -455,7 +455,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   )
 
   return (
-    <ProfileLayout name={supplier.name} bannerUrl={supplier.cover_url} avatarUrl={supplier.logo_url} side={side}>
+    <ProfileLayout name={supplier.name} bannerUrl={supplier.cover_url} bannerSrcSet={supplier.cover_srcset} avatarUrl={supplier.logo_url} side={side}>
       <Tabs.Root value={tab} onValueChange={(next) => setTab(next as Tab)}>
       <Tabs.List aria-label="Supplier information" className={tabBarClass}>
         {TABS.map((item) => <Tabs.Trigger key={item.key} value={item.key} className={tabClass(tab === item.key)}>{item.label}</Tabs.Trigger>)}

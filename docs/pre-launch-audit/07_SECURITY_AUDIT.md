@@ -1,6 +1,8 @@
 # 07. Security audit
 
-> This document describes weaknesses that are still open. Read it before pushing this folder to a repository that other people can see.
+> **Update, 30 December 2026 (WP-9.33):** the remaining findings that code can fix were handled. See [document 15](15_REMEDIATION_REPORT_2.md) for each one, and for what was left and why.
+
+> This document describes weaknesses, a few of them still open (document 15). Read it before pushing this folder to a repository that other people can see.
 
 **Result:** no critical or high code weakness was found. The application is careful about ownership, private files and money. The largest security risk is that no production server exists yet, so HTTPS, backups, server headers and monitoring cannot be proved.
 

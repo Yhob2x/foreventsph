@@ -254,7 +254,9 @@ class PageController extends Controller
             'image_width' => CardCanvas::WIDTH,
             'image_height' => CardCanvas::HEIGHT,
             'image_alt' => "{$data['name']} on foreventsPh",
-        ])->withViewData('facts', self::facts($data, $cards->imageUrl($supplier, $cards->card($supplier))))->withViewData('preload', ['/api/v1/suppliers/'.rawurlencode($data['slug'])]);
+        ])->withViewData('facts', self::facts($data, $cards->imageUrl($supplier, $cards->card($supplier))))->withViewData('preload', ['/api/v1/suppliers/'.rawurlencode($data['slug'])])
+            // The cover, at the width the page shows it (profile-layout.tsx).
+            ->withViewData('firstPhoto', $data['cover_srcset'])->withViewData('firstPhotoSizes', '100vw');
     }
 
     /**

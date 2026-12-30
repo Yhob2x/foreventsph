@@ -13,7 +13,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Prunable models, e.g. PortfolioView de-duplication rows (WP-2.3). Runs once hosting has a scheduler.
-Schedule::command('model:prune')->daily()->withoutOverlapping();
+Schedule::command('model:prune')->daily()->withoutOverlapping(60);
 
 // Recomputes every stored completeness score after its rules change (subscription audit R4, 2026-12-24).
 Artisan::command('suppliers:refresh-completeness', function (ProfileCompleteness $completeness) {
@@ -32,4 +32,4 @@ Artisan::command('suppliers:award-points', function (SupplierPoints $points) {
 Artisan::command('rankings:flag-spikes', function (SupplierRankingService $rankings) {
     $this->info('Flagged '.count($rankings->flagSpikes()).' supplier(s) for review.');
 })->purpose('Flag suppliers whose counted appreciations jumped this week');
-Schedule::command('rankings:flag-spikes')->hourly()->withoutOverlapping();
+Schedule::command('rankings:flag-spikes')->hourly()->withoutOverlapping(60);

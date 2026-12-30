@@ -36,6 +36,8 @@ const SECTIONS = [
   { to: '/admin/payments', title: 'Payments and subscriptions', text: 'Past payments, refunds and current plans of businesses.' },
   { to: '/admin/plans', title: 'Plans', text: 'Prices, limits and payment instructions.' },
   { to: '/admin/featured', title: 'Featured (paid)', text: 'Labeled places above the search results.' },
+  { to: '/admin/suppliers', title: 'Suppliers', text: 'Every business, by status, town, category, plan or verification.' },
+  { to: '/admin/inquiries', title: 'Inquiries', text: 'Which businesses get inquiries, and which look like spam.' },
   { to: '/admin/users', title: 'Users', text: 'Find an account, or suspend and reinstate it.' },
   { to: '/admin/taxonomy/categories', title: 'Categories', text: 'The supplier categories customers browse.' },
   { to: '/admin/taxonomy/event-types', title: 'Event types', text: 'Weddings, birthdays and other occasions suppliers serve.' },

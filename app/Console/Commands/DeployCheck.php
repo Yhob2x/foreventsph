@@ -8,6 +8,8 @@ use App\Models\Location;
 use App\Models\SubscriptionPlan;
 use App\Models\SupplierCategory;
 use App\Models\User;
+use App\Services\Billing\PaymentFiles;
+use App\Services\Billing\SubscriptionService;
 use Illuminate\Console\Command;
 use Spatie\Permission\Models\Role;
 
@@ -43,6 +45,8 @@ class DeployCheck extends Command
         // Not a failure: a first deploy runs this before the texts are approved and the admin exists.
         foreach (array_keys(array_filter([
             'Consent texts are still drafts. Have them reviewed before real users sign up (OD-11).' => rescue(fn () => ConsentText::query()->where('version', 'like', 'draft%')->exists(), false, false),
+            'No paid plan is on offer, or payments are closed. This is right while Pro is not for sale.' => rescue(fn () => SubscriptionService::offeredPlan() === null, false, false),
+            'Payments are open, but there is no QR code to pay with. Add it on the Plans page.' => rescue(fn () => SubscriptionService::offeredPlan() !== null && PaymentFiles::qrPath() === null, false, false),
             'There is no super admin. Run php artisan app:create-admin with your email and --super.' => rescue(fn () => ! User::role('super_admin')->exists(), true, false),
         ])) as $warning) {
             $this->warn($warning);

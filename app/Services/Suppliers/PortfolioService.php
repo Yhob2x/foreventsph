@@ -6,6 +6,7 @@ use App\Enums\AlbumLayout;
 use App\Enums\MediaCollection;
 use App\Enums\MediaProcessingStatus;
 use App\Enums\MediaVisibility;
+use App\Enums\ModerationActionType;
 use App\Enums\ModerationStatus;
 use App\Enums\PortfolioItemType;
 use App\Enums\PortfolioItemVisibility;
@@ -18,7 +19,9 @@ use App\Models\PortfolioAlbum;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Notifications\InAppNotice;
 use App\Services\Entitlements\EntitlementService;
+use App\Services\Moderation\ModerationActionService;
 use App\Support\Audit\AuditLogger;
 use App\Support\Media\DrivePhotos;
 use Illuminate\Http\UploadedFile;
@@ -34,6 +37,7 @@ final class PortfolioService
         private readonly EntitlementService $entitlements,
         private readonly AuditLogger $audit,
         private readonly ProfileCompleteness $completeness,
+        private readonly ModerationActionService $decisions,
     ) {}
 
     public function upload(Supplier $supplier, User $user, UploadedFile $file, ?string $caption, ?string $altText): PortfolioItem
@@ -132,6 +136,7 @@ final class PortfolioService
             $previous = $locked->{$column} ? MediaAsset::query()->find($locked->{$column}) : null;
             $asset = $this->storeOriginal($locked, $user, $file, $collection);
             $locked->forceFill([$column => $asset->id])->save();
+            $this->decisions->lift([ModerationActionType::ImageRemoved], ['supplier_id' => $locked->id, 'image' => $collection->value]);
 
             ProcessPortfolioImage::dispatch($asset->id)->afterCommit();
             $this->audit->record("supplier.{$collection->value}.replaced", $user, $locked, changes: ['fields' => [$column]]);
@@ -142,6 +147,27 @@ final class PortfolioService
             }
 
             return $locked;
+        });
+    }
+
+    /** An admin takes the logo or cover offline (WP-9.33). The owner uploads another one, which closes the decision. */
+    public function removeBusinessImage(Supplier $supplier, User $admin, MediaCollection $collection, string $reason): void
+    {
+        $column = "{$collection->value}_media_asset_id";
+        DB::transaction(function () use ($supplier, $admin, $collection, $reason, $column) {
+            $locked = Supplier::query()->whereKey($supplier->getKey())->lockForUpdate()->firstOrFail();
+            $image = $locked->{$column} ? MediaAsset::query()->find($locked->{$column}) : null;
+            if ($image === null) {
+                throw new ApiException(409, 'IMAGE_MISSING', 'This image is already gone. Reload the page.');
+            }
+            $locked->forceFill([$column => null])->save();
+            $image->delete();
+            $this->deleteFilesAfterCommit($image);
+            $this->audit->record("supplier.{$collection->value}.removed", $admin, $locked, reason: $reason);
+            $this->decisions->record(ModerationActionType::ImageRemoved, ['supplier_id' => $locked->id, 'image' => $collection->value], $admin, $reason);
+            $name = $collection === MediaCollection::Logo ? 'profile picture' : 'cover photo';
+            InAppNotice::toSupplier($locked, 'image.removed', "Your {$name} was removed", "An admin removed the {$name} of {$locked->name}. The reason is on your dashboard. You can upload another one.", '');
+            $this->completeness->refresh($locked);
         });
     }
 
