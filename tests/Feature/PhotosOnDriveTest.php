@@ -15,8 +15,10 @@ use App\Support\Media\DrivePhotos;
 use Closure;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -347,6 +349,118 @@ class PhotosOnDriveTest extends TestCase
                 $this->assertDoesNotMatchRegularExpression('/disk\((\'public\'|\$variant\[).*->get\(/', $file->getContents(), $file->getFilename());
             }
         }
+    }
+
+    public function test_to_drive_moves_every_waiting_photo_and_a_second_run_uploads_nothing(): void
+    {
+        $this->localPhoto();
+        $this->localPhoto();
+
+        $this->artisan('photos:to-drive')->expectsOutputToContain('Moved 2 photo(s)')->assertSuccessful();
+        $this->assertCount(4, $this->drive);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+
+        $this->artisan('photos:to-drive')->expectsOutputToContain('Moved 0 photo(s)')->assertSuccessful();
+        $this->assertCount(4, $this->requests('POST', '/upload/'));
+    }
+
+    public function test_to_drive_goes_on_after_one_photo_fails_and_the_next_run_moves_it(): void
+    {
+        $first = $this->localPhoto()->mediaAsset;
+        $second = $this->localPhoto()->mediaAsset;
+        $this->driveBreaksFiles = true;
+        $uploads = 0;
+        $this->duringTransfer = function () use (&$uploads): void {
+            $this->driveBreaksFiles = ++$uploads === 1;
+        };
+
+        $this->artisan('photos:to-drive')->expectsOutputToContain($first->ulid)->assertFailed();
+        Storage::disk('public')->assertExists($first->variants['card']['path']);
+        $this->assertNoLocalFile($second->variants['card']['path']);
+
+        $this->artisan('photos:to-drive')->assertSuccessful();
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_to_drive_without_credentials_fails_and_changes_nothing(): void
+    {
+        $this->localPhoto();
+        config(['services.google_drive.refresh_token' => null]);
+
+        $this->artisan('photos:to-drive')->expectsOutputToContain('GOOGLE_DRIVE_')->assertFailed();
+
+        $this->assertCount(2, Storage::disk('public')->allFiles());
+        Http::assertNothingSent();
+    }
+
+    public function test_two_runs_never_work_at_the_same_time(): void
+    {
+        $this->localPhoto();
+        $lock = Cache::lock(DrivePhotos::LOCK, 60);
+        $lock->get();
+
+        $this->artisan('photos:to-drive')->expectsOutputToContain('already running')->assertSuccessful();
+        $this->artisan('photos:from-drive')->expectsOutputToContain('already running')->assertSuccessful();
+        Http::assertNothingSent();
+
+        $lock->release();
+        $this->artisan('photos:to-drive')->expectsOutputToContain('Moved 1 photo(s)')->assertSuccessful();
+    }
+
+    public function test_from_drive_brings_public_and_hidden_photos_back(): void
+    {
+        $shown = $this->drivePhoto()->mediaAsset;
+        $hidden = $this->drivePhoto()->mediaAsset;
+        $this->setDisk($hidden, 'local');
+
+        $this->artisan('photos:from-drive')->expectsOutputToContain('Brought back 2 photo(s)')->assertSuccessful();
+
+        $this->assertSame('bytes of card', Storage::disk('public')->get($shown->variants['card']['path']));
+        $this->assertSame('bytes of card', Storage::disk('local')->get($hidden->variants['card']['path']));
+        Storage::disk('public')->assertMissing($hidden->variants['card']['path']);
+        $this->assertSame([], DrivePhotos::ids($shown->fresh()));
+        $this->assertSame([], $this->drive);
+    }
+
+    public function test_from_drive_keeps_the_address_of_a_photo_it_could_not_download(): void
+    {
+        $asset = $this->drivePhoto()->mediaAsset;
+        $this->driveIsDown = true;
+
+        $this->artisan('photos:from-drive')->assertFailed();
+
+        $this->assertCount(2, DrivePhotos::ids($asset->fresh()));
+    }
+
+    public function test_old_temporary_copies_are_deleted_but_never_the_only_file(): void
+    {
+        $only = $this->localPhoto()->mediaAsset;
+        $only->forceFill(['processing_status' => 'failed'])->save(); // not moved, so its files are the only ones
+        $variants = $this->drivePhoto()->mediaAsset->variants;
+        $copy = function (string $name, int $days, int $bytes) use ($variants): string {
+            Storage::disk('public')->put($variants[$name]['path'], str_repeat('x', $bytes));
+            touch(Storage::disk('public')->path($variants[$name]['path']), now()->subDays($days)->getTimestamp());
+
+            return $variants[$name]['path'];
+        };
+        $lonely = $only->variants['card']['path'];
+        touch(Storage::disk('public')->path($lonely), now()->subDays(30)->getTimestamp());
+
+        $old = $copy('card', 8, 10);
+        $recent = $copy('large', 2, 10);
+        $this->artisan('photos:to-drive')->assertSuccessful();
+        Storage::disk('public')->assertMissing($old)->assertExists([$recent, $lonely]);
+
+        config(['services.google_drive.cache_mb' => 1]);
+        $older = $copy('card', 3, 700 * 1024);
+        $newer = $copy('large', 1, 700 * 1024);
+        $this->artisan('photos:to-drive')->assertSuccessful();
+        Storage::disk('public')->assertMissing($older)->assertExists([$newer, $lonely]);
+    }
+
+    public function test_nothing_moves_by_itself(): void
+    {
+        $this->assertSame([], array_filter(app(Schedule::class)->events(), fn ($event) => str_contains((string) $event->command, 'photos:')));
     }
 
     /** A public photo whose card and large files are on the public disk. */
