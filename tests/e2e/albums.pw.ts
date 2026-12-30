@@ -21,7 +21,7 @@ test('an album opens with all its photos, and Back closes one layer at a time', 
   await expect(tiles).toHaveCount(12)
   // Polled: the columns settle once the pictures are in, because the fixtures have no stored sizes.
   await expect.poll(() => tiles.evaluateAll((all) => new Set(all.map((tile) => Math.round(tile.getBoundingClientRect().left))).size)).toBe(project === 'phone' ? 2 : 4)
-  expect(await album.evaluate((el) => [el.scrollWidth <= el.clientWidth, el.scrollHeight > el.clientHeight])).toEqual([true, true])
+  await expect.poll(() => album.evaluate((el) => [el.scrollWidth <= el.clientWidth, el.scrollHeight > el.clientHeight])).toEqual([true, true])
   // The dark area beside the photos closes it.
   await page.mouse.click(2, 300)
   await expect(album).toHaveCount(0)

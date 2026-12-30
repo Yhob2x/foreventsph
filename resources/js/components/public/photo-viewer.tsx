@@ -286,8 +286,8 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
       aria-label={album ? `All photos in ${title}` : title ? `${title} by ${name}` : `${photo.video ? 'Video' : 'Photo'} by ${name}`}
       tabIndex={-1}
       ref={dialogRef}
-      // An album is a sheet over the page, which stays faintly visible; pressing beside it closes it.
-      className={`fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain text-white outline-none animate-in fade-in-0 duration-150 ${album ? 'bg-black/90' : 'bg-black'}`}
+      // 70% black keeps white text readable even over a blurred white page (owner 2026-12-30: blurred, not solid black).
+      className="fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-black/70 text-white outline-none backdrop-blur-xl animate-in fade-in-0 duration-150"
       onClick={(e) => {
         if (album && e.target instanceof HTMLElement && (e.target === e.currentTarget || 'backdrop' in e.target.dataset)) close()
       }}
@@ -380,7 +380,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, title, pairs = fa
         </div>}
 
         {/* Beside a long album the buttons stay on screen: at the bottom on phones, at the right from `lg`. */}
-        {!album?.plain && !inAlbum && <div role="group" aria-label="Supplier actions" className={`grid justify-items-center gap-y-4 sm:flex sm:justify-center sm:gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center ${album ? 'sticky bottom-0 z-10 -mx-4 grid-cols-5 bg-black px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:-mx-6 lg:bottom-auto lg:mx-0 lg:bg-transparent lg:p-0' : 'grid-cols-4'}`}>
+        {!album?.plain && !inAlbum && <div role="group" aria-label="Supplier actions" className={`grid justify-items-center gap-y-4 sm:flex sm:justify-center sm:gap-5 lg:sticky lg:top-6 lg:w-20 lg:flex-col lg:items-center ${album ? 'sticky bottom-0 z-10 -mx-4 grid-cols-5 bg-black/75 px-2 backdrop-blur-md pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:-mx-6 lg:bottom-auto lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none' : 'grid-cols-4'}`}>
           <div className="flex flex-col items-center gap-1 text-xs font-semibold">
             <Link replace href={`/suppliers/${slug}`} aria-label={`View ${name}`} className={`${railButton} overflow-hidden font-bold`}>
               {avatar}
