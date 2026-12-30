@@ -152,12 +152,12 @@ Planned additions: an `Idempotency-Key` request header (Phase 4 payment/credit a
 | `google-sign-in` | IP | 10/min (ADR-0004) | 1 |
 | `password-reset` | email + IP | 3/15 min | 1 |
 | `verification-resend` | user | 6/hour | 1 |
-| `inquiries` | IP **and** contact (email/mobile) [R] | 5/hour per IP, 3/day per contact per supplier [implemented]; only saved inquiries (`201`) count. Counted again in the database under a lock, so parallel requests cannot pass it | 1 |
+| `inquiries` | signed-in user id, else IP | A brake on bursts: 20/min per account, 60/min per IP, refused forms included. The limits on **saved** inquiries (BR-112) are counted in the database under a lock: 5/hour per customer account; for guests 30/hour per IP and 5/hour per contact; 3/day per contact per supplier. Over one of these: `429 RATE_LIMITED` with the waiting time in the message and `details.retry_after_seconds` [implemented WP-9.32, ADR-0011] | 1 |
 | `uploads` | authenticated user id (IP fallback) | 10/min [implemented WP-1.6] | 1 |
 | `reports` | IP **and** signed-in user | 5/hour each [implemented WP-2.11] | 2 |
 | `contact` (site contact form) | IP | 5/hour | 1 |
 | `inquiry-messages` | user | 30/hour; only saved messages count, removed ones too, again in the database under a lock [implemented WP-2.6; provisional default, owner to confirm] | 2 |
-| `event-requests` | user | 5/day | 2 |
+| `event-requests` | user | 20 tries/min; 5 saved/day are counted in the database | 2 |
 | `proposals` | supplier | 60/day | 3 |
 | `applications` | user | 20/day [implemented WP-8.1] | 8 |
 | `payments` / `credits` | supplier | 10/min | 4 |
@@ -569,7 +569,7 @@ Public guest submission is now implemented at `POST /suppliers/{slug}/inquiries`
 
 | Method | Path | Body | Success |
 |---|---|---|---|
-| POST | `/suppliers/{slug}/inquiries` | `contact_name` (required); `contact_mobile` (at least 7 digits) or `contact_email`, one of them required unless signed in as an active customer (else 422 on `contact_mobile`); optional `event_type` (active slug), `event_date`, `location` (active slug), `guest_count`, `budget`; `interest` (optional; must exactly match one of the supplier's active service or package names, else 422 on `interest`; stored as an "Interested in: …" first line of the message; a package is also saved with the inquiry unless a service has the same name); `message` (optional, max 5000); `consent: true`. A signed-in active customer is linked as `customer_user_id` (WP-2.6); never returned to the supplier | `201` with inquiry ULID, `spam_flagged` status and derived Messenger URL |
+| POST | `/suppliers/{slug}/inquiries` | `contact_name` (required); `contact_mobile` (at least 7 digits) or `contact_email`, one of them required unless signed in as an active customer (else 422 on `contact_mobile`); optional `event_type` (active slug), `event_date`, `location` (active slug), `guest_count`, `budget`; `interest` (optional; must exactly match one of the supplier's active service or package names, else 422 on `interest`; stored as an "Interested in: …" first line of the message; a package is also saved with the inquiry unless a service has the same name); `message` (optional, max 5000); `consent: true`. A signed-in active customer is linked as `customer_user_id` (WP-2.6); never returned to the supplier | `201` with inquiry ULID, `spam_flagged` status and derived Messenger URL; `200` with the same body for a repeat of an inquiry saved in the last 24 hours (BR-120): nothing new is saved. `429 RATE_LIMITED` with `details.retry_after_seconds` over a BR-112 limit |
 
 The route accepts guests, but only for publicly eligible suppliers with a convertible Facebook link (a Page or a personal profile). The existing `facebook_url` field is reused; a Page vanity URL such as `https://www.facebook.com/pageusername` is converted to `https://m.me/pageusername`. A Page without a username is converted by its number (5 to 20 digits) from `profile.php?id=N`, `/people/Name/N` or `/N` (WP-9.11); a personal profile can look the same, so an admin checks it before publishing. Links inside `/groups/`, legacy `/pages/` paths and other unsupported formats are not guessed. The profile (not the list) also carries `inquiry_consent`, the active consent text with a `{supplier_name}` placeholder, or `null` when inquiries are closed. The public supplier resource includes the derived URL as `contact.messenger_url`; no separate Messenger field or migration is required.
 
@@ -684,7 +684,7 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers nev
 | Method | Path | Access | Body / query | Success |
 |---|---|---|---|---|
 | GET | `/me/event-requests?page=` | active customer (`role:customer`) | 20 per page, newest first, own rows only | `200` `{ data: EventRequest[], links, meta }` |
-| POST | `/me/event-requests` | active customer, `throttle:event-requests` (5 saved per day per account; validation errors do not count) | `categories` (1–5 distinct active category slugs), `event_type` (active slug), `event_date` (today or later), `location` (active city/municipality slug), `guest_count` (1–65535), `budget_total` (optional, ≥0), `notes` (optional, ≤2000), `consent` (accepted), `open_to_applications?` (boolean, WP-8.1) | `201` `{ data: EventRequest }` |
+| POST | `/me/event-requests` | active customer, `throttle:event-requests` (5 saved per day per account; validation errors and repeats do not count) | `categories` (1–5 distinct active category slugs), `event_type` (active slug), `event_date` (today or later), `location` (active city/municipality slug), `guest_count` (1–65535), `budget_total` (optional, ≥0), `notes` (optional, ≤2000), `consent` (accepted), `open_to_applications?` (boolean, WP-8.1) | `201` `{ data: EventRequest }`; `200` with the first one for a repeat while it is live (BR-120) |
 | GET | `/me/event-requests/{ulid}` | owner | — | `200`; another customer's request is `404` |
 | POST | `/me/event-requests/{ulid}/cancel` | owner | — | `200`; not live → `409 EVENT_REQUEST_NOT_OPEN` |
 | POST | `/me/event-requests/{ulid}/close-applications` | owner | — | `200` with `open_to_applications: false`; not live → `409 EVENT_REQUEST_NOT_OPEN`. Offers already received stay (WP-8.1) |

@@ -8,7 +8,6 @@ use App\Models\User;
 use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\Concerns\PublicPortfolioFixtures;
@@ -50,19 +49,18 @@ class Ipv6VisitorLimitsTest extends TestCase
         $this->visitor(1, '2001:db8:1:3')->postJson('/login', ['email' => 'person22@example.test', 'password' => 'wrong-password'])->assertUnprocessable();
     }
 
-    public function test_inquiries_from_one_block_share_the_hourly_limit_also_in_the_database(): void
+    public function test_inquiries_from_one_block_share_the_hourly_limit(): void
     {
         $this->seed(ConsentTextSeeder::class);
         $url = '/api/v1/suppliers/'.$this->publicSupplier()->slug.'/inquiries';
         $inquiry = fn (int $n) => ['contact_name' => 'Ana', 'contact_email' => "ana{$n}@example.test", 'message' => 'Are you free on our date?', 'consent' => true];
 
-        foreach (range(1, 5) as $n) {
+        foreach (range(1, 30) as $n) {
             $this->visitor($n)->postJson($url, $inquiry($n))->assertCreated();
         }
-        $this->visitor(6)->postJson($url, $inquiry(6))->assertTooManyRequests();
-        $this->withoutMiddleware(ThrottleRequests::class);
-        $this->visitor(7)->postJson($url, $inquiry(7))->assertTooManyRequests();
-        $this->assertSame(5, SupplierInquiry::count());
+        $this->visitor(31)->postJson($url, $inquiry(31))->assertTooManyRequests();
+        $this->visitor(1, '2001:db8:1:3')->postJson($url, $inquiry(32))->assertCreated();
+        $this->assertSame(31, SupplierInquiry::count());
     }
 
     public function test_one_block_reports_the_same_thing_once(): void

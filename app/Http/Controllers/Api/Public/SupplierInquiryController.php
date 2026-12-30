@@ -19,17 +19,25 @@ use App\Services\EventPlans\EventPlanService;
 use App\Support\LocalDate;
 use App\Support\Suppliers\FacebookMessengerUrl;
 use App\Support\VisitorAddress;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class SupplierInquiryController extends Controller
 {
-    /** BR-112. The route limiter (AppServiceProvider) uses the same numbers. */
-    public const HOURLY_IP_LIMIT = 5;
+    /** BR-112: saved inquiries an hour, per customer account, or per contact detail of a guest. */
+    public const HOURLY_LIMIT = 5;
+
+    /** BR-112: an hour, all guests behind one address together. Many people can share it, so signed-in customers do not count here. */
+    public const HOURLY_GUEST_IP_LIMIT = 30;
 
     public const DAILY_CONTACT_LIMIT = 3;
+
+    /** What must be equal, besides sender and supplier, for an inquiry to be a repeat (BR-120). */
+    private const SAME = ['contact_name', 'event_plan_id', 'supplier_package_id', 'event_type_id', 'event_date', 'location_id', 'guest_count', 'budget', 'message'];
 
     public function store(Request $request, Supplier $supplier, EventPlanService $plans): JsonResponse
     {
@@ -123,7 +131,12 @@ class SupplierInquiryController extends Controller
         $ipHash = hash_hmac('sha256', VisitorAddress::of($request), (string) config('app.key'));
 
         $inquiry = DB::transaction(function () use ($supplier, $data, $message, $consent, $eventTypeId, $locationId, $ipHash, $spamScore, $isSpam, $customerId, $plan, $plans, $user, $packageId) {
-            $this->assertUnderLimits($supplier, $data, $ipHash);
+            // One at a time per customer and per supplier, so parallel sends see each other below.
+            if ($customerId !== null) {
+                User::query()->whereKey($customerId)->lockForUpdate()->first();
+            }
+            Supplier::query()->whereKey($supplier->id)->lockForUpdate()->first();
+
             $inquiry = new SupplierInquiry;
             $inquiry->forceFill([
                 'supplier_id' => $supplier->id,
@@ -146,7 +159,13 @@ class SupplierInquiryController extends Controller
                 'ip_hash' => $ipHash,
                 'spam_score' => $spamScore,
                 'is_spam_flagged' => $isSpam,
-            ])->save();
+            ]);
+            // Before the limits: who sends the last allowed inquiry twice must hear that it was saved.
+            if ($first = $this->alreadySent($inquiry)) {
+                return $first;
+            }
+            $this->assertUnderLimits($inquiry, $user !== null);
+            $inquiry->save();
 
             // Spam-flagged inquiries are hidden from the supplier, so they get no notice either.
             if (! $isSpam) {
@@ -158,9 +177,9 @@ class SupplierInquiryController extends Controller
             }
 
             return $inquiry;
-        });
+        }, 3); // another change of the same account, supplier or plan at that moment can deadlock
 
-        if (! $isSpam) {
+        if (! $isSpam && $inquiry->wasRecentlyCreated) {
             SearchLog::credit($data['search'] ?? null, 'inquiries');
         }
 
@@ -168,32 +187,65 @@ class SupplierInquiryController extends Controller
             'data' => [
                 'id' => $inquiry->ulid,
                 'saved' => true,
-                'spam_flagged' => $isSpam,
+                'spam_flagged' => $inquiry->is_spam_flagged,
                 'supplier_name' => $supplier->name,
                 'messenger_url' => FacebookMessengerUrl::fromFacebookUrl($supplier->facebook_url),
             ],
-        ], 201);
+        ], $inquiry->wasRecentlyCreated ? 201 : 200);
     }
 
     /**
-     * The route limiter counts after the response, so parallel sends could all pass it. Count again here, one inquiry
-     * per supplier at a time.
-     * shortcut: parallel sends from one IP to different suppliers can still pass the hourly limit together; add a lock per IP if that is abused.
-     *
-     * @param  array<string, mixed>  $data
+     * The same inquiry to the same supplier in the last 24 hours (BR-120): a double click, or a retry after the answer got lost.
+     * Any change, or an inquiry the supplier closed, makes it a new one.
      */
-    private function assertUnderLimits(Supplier $supplier, array $data, string $ipHash): void
+    private function alreadySent(SupplierInquiry $inquiry): ?SupplierInquiry
     {
-        Supplier::query()->whereKey($supplier->id)->lockForUpdate()->first();
-        $over = SupplierInquiry::query()->where('ip_hash', $ipHash)->where('created_at', '>', now()->subHour())->count() >= self::HOURLY_IP_LIMIT;
-        foreach (['contact_email', 'contact_mobile'] as $field) {
-            $contact = mb_strtolower(trim((string) ($data[$field] ?? '')));
-            $over = $over || ($contact !== '' && SupplierInquiry::query()->where('supplier_id', $supplier->id)->where($field, $contact)
-                ->where('created_at', '>', now()->subDay())->count() >= self::DAILY_CONTACT_LIMIT);
+        $values = fn (SupplierInquiry $of) => array_map(fn (string $field) => (string) $of->{$field}, self::SAME);
+
+        return SupplierInquiry::query()
+            ->where('supplier_id', $inquiry->supplier_id)->where('customer_user_id', $inquiry->customer_user_id)
+            ->where('contact_email', $inquiry->contact_email)->where('contact_mobile', $inquiry->contact_mobile)
+            ->where('status', '!=', InquiryStatus::Closed)->where('created_at', '>', now()->subDay())
+            ->get()->first(fn (SupplierInquiry $sent) => $values($sent) === $values($inquiry));
+    }
+
+    /**
+     * BR-112, counted in the database under the locks above. Deleted inquiries count too.
+     * shortcut: parallel guests on one address writing to different suppliers can pass its limit together; add a lock per address if that is abused.
+     */
+    private function assertUnderLimits(SupplierInquiry $inquiry, bool $signedIn): void
+    {
+        $sent = fn (string $field) => SupplierInquiry::withTrashed()->where($field, $inquiry->{$field});
+        $contacts = array_filter(['contact_email', 'contact_mobile'], fn (string $field) => filled($inquiry->{$field}));
+        $own = 'You have sent '.self::HOURLY_LIMIT.' inquiries in the last hour.';
+
+        if ($inquiry->customer_user_id !== null) {
+            $this->refuseOver($sent('customer_user_id'), self::HOURLY_LIMIT, 60, $own);
+        } else {
+            foreach ($contacts as $field) {
+                $this->refuseOver($sent($field), self::HOURLY_LIMIT, 60, $own);
+            }
+            $this->refuseOver($sent('ip_hash')->whereNull('customer_user_id'), self::HOURLY_GUEST_IP_LIMIT, 60,
+                'Many inquiries were sent from your internet connection in the last hour.', $signedIn ? '' : ' Or sign in with Google to send yours now.');
         }
-        if ($over) {
-            throw new ApiException(429, 'RATE_LIMITED', 'You have sent several inquiries already. Please try again later.');
+        foreach ($contacts as $field) {
+            $this->refuseOver($sent($field)->where('supplier_id', $inquiry->supplier_id), self::DAILY_CONTACT_LIMIT, 24 * 60,
+                'You have sent this supplier '.self::DAILY_CONTACT_LIMIT.' inquiries in the last 24 hours.');
         }
+    }
+
+    /** @param  Builder<SupplierInquiry>  $sent */
+    private function refuseOver(Builder $sent, int $limit, int $minutes, string $why, string $also = ''): void
+    {
+        // The oldest one that still fills the limit: when it leaves the window, there is room again.
+        $oldest = $sent->where('created_at', '>', now()->subMinutes($minutes))->latest()->orderByDesc('id')->skip($limit - 1)->first()?->created_at;
+        if ($oldest === null) {
+            return;
+        }
+        $wait = max(1, (int) ceil(now()->diffInMinutes($oldest->addMinutes($minutes))));
+        $when = $wait > 90 ? 'in about '.ceil($wait / 60).' hours' : "in {$wait} ".Str::plural('minute', $wait);
+
+        throw new ApiException(429, 'RATE_LIMITED', "{$why} You can send another one {$when}.{$also}", ['retry_after_seconds' => $wait * 60]);
     }
 
     private function spamScore(string $message): int

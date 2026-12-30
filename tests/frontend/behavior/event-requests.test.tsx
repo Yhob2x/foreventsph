@@ -7,6 +7,7 @@ import * as adminApi from '@/lib/admin/event-requests-api'
 import * as eventRequests from '@/lib/public/event-requests'
 import type { MyEventRequest } from '@/lib/public/event-requests'
 import { getPlan, getPlanRecommendations } from '@/lib/event-plans'
+import { listEventTypes, listLocations } from '@/lib/taxonomy/public'
 import { createPlan, PLAN_ID } from '../fixtures/event-plan'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
@@ -92,6 +93,31 @@ describe('Ask for offers form', () => {
     expect(screen.queryByText(/notified|sent to suppliers|booked/i)).toBeNull()
     expect(screen.getByText(/We do not send emails yet/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View your requests' })).toHaveAttribute('href', '/account/event-requests')
+  })
+
+  it('cannot be filled in or sent before every list has loaded', async () => {
+    let answer = (_: { slug: string; name: string }[]) => {}
+    vi.mocked(listEventTypes).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    renderRoute('/account/event-requests/new')
+    expect(await screen.findByRole('checkbox', { name: 'Catering' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Loading…' })).toBeDisabled()
+    expect(screen.getByLabelText(/Guests/)).toBeDisabled()
+
+    answer([{ slug: 'birthday', name: 'Birthday' }])
+    expect(await screen.findByRole('button', { name: 'Send request' })).toBeEnabled()
+    expect(screen.getByRole('checkbox', { name: 'Catering' })).toBeEnabled()
+    expect(eventRequests.createEventRequest).not.toHaveBeenCalled()
+  })
+
+  it('says so when lists fail, and one Try again loads them all', async () => {
+    const down = new ApiError({ status: 500, code: 'SERVER_ERROR', message: 'Something went wrong on our side.' })
+    vi.mocked(listEventTypes).mockRejectedValueOnce(down)
+    vi.mocked(listLocations).mockRejectedValueOnce(down)
+    renderRoute('/account/event-requests/new')
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('button', { name: 'Send request' })).toBeEnabled()
+    expect(screen.getByRole('option', { name: 'Birthday' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'City of Kabankalan' })).toBeInTheDocument()
   })
 
   it('lets other suppliers apply only when the customer ticks it', async () => {

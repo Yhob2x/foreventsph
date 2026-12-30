@@ -335,7 +335,7 @@ class InquiryMessagesApiTest extends TestCase
 
     public function test_lists_can_be_narrowed_to_the_inquiry_a_notice_links_to(): void
     {
-        $this->inquire($this->customer);
+        $this->inquire($this->customer, ['message' => 'And for June?']);
         $this->as($this->customer)->getJson("/api/v1/me/inquiries?inquiry={$this->inquiry->ulid}")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $this->inquiry->ulid);
         $this->as($this->owner)->getJson("/api/v1/supplier/businesses/{$this->supplier->ulid}/inquiries?inquiry={$this->inquiry->ulid}")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $this->inquiry->ulid);
         $this->as($this->person('customer'))->getJson("/api/v1/me/inquiries?inquiry={$this->inquiry->ulid}")->assertOk()->assertJsonCount(0, 'data');

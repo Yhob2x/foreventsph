@@ -114,11 +114,14 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
   }
 
   const towns = (locations.data ?? []).filter((item) => item.type === 'city' || item.type === 'municipality')
-  const failed = [categories, eventTypes, locations].find((query) => query.isError && !query.data)
+  const lists = [categories, eventTypes, locations]
+  const failed = lists.filter((query) => query.isError && !query.data)
+  // The form waits for all of them: sent earlier, the browser refuses the empty lists although a plan has filled them in.
+  const loading = lists.some((query) => query.isPending)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (create.isPending || services.length === 0) return
+    if (create.isPending || loading || services.length === 0) return
     const data = new FormData(event.currentTarget)
     const value = (key: string) => String(data.get(key) ?? '').trim()
     const budget = cleanAmount(value('budget_total'))
@@ -141,12 +144,13 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
     <p className="mt-2 text-muted-foreground">Tell us about your event and the services you need. We share the event details, not your name, phone or email, with a few matching suppliers per service.</p>
     {plan && <p className="mt-2 text-sm">Filled in from your plan “{plan.title}”. Suppliers do not see the plan itself.</p>}
     {planFailed && <p role="alert" className="mt-2 text-sm">Your plan could not be loaded, so this request will not be linked to it.</p>}
-    {failed ? (
-      <div className="mt-8"><FormAlert error={toApiError(failed.error)} onRetry={() => void failed.refetch()} /></div>
+    {failed.length > 0 ? (
+      <div className="mt-8"><FormAlert error={toApiError(failed[0].error)} onRetry={() => failed.forEach((query) => void query.refetch())} /></div>
     ) : !consent ? (
       <p role="alert" className="mt-8 text-destructive">Event requests are temporarily unavailable. Please try again later.</p>
     ) : (
-      <form ref={form} onSubmit={submit} onChange={() => setDirty(true)} className="mt-8 grid gap-10">
+      <form ref={form} onSubmit={submit} onChange={() => setDirty(true)} aria-busy={loading} className="mt-8">
+        <fieldset disabled={loading} className="grid min-w-0 gap-10">
         <fieldset className="min-w-0">
           <legend className={headingClass}>What do you need? *</legend>
           <p role="status" className="mt-1 text-sm text-muted-foreground">{services.length === 0 ? `Choose up to ${MAX_SERVICES} services.` : `${services.length} of ${MAX_SERVICES} chosen.${services.length === MAX_SERVICES ? ' Untick one to choose another.' : ''}`}</p>
@@ -216,9 +220,10 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
           {create.isError && !shownInField && <FormAlert error={withFieldMessage(create.error)} />}
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
             <Button asChild variant="outline" className="h-11 px-5"><Link href={back.href}>Cancel</Link></Button>
-            <Button type="submit" className="h-11 px-6" disabled={create.isPending}>{create.isPending ? 'Sending…' : 'Send request'}</Button>
+            <Button type="submit" className="h-11 px-6" disabled={create.isPending || loading}>{create.isPending ? 'Sending…' : loading ? 'Loading…' : 'Send request'}</Button>
           </div>
         </section>
+        </fieldset>
       </form>
     )}
   </>)

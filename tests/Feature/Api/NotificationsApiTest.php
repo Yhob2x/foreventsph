@@ -75,11 +75,14 @@ class NotificationsApiTest extends TestCase
         return $user->notifications()->get()->map(fn ($n) => $n->data)->all();
     }
 
+    private int $sent = 0;
+
+    /** Each message differs: the same inquiry again would be answered with the first (BR-120). */
     private function sendInquiry(array $overrides = []): SupplierInquiry
     {
         $id = $this->postJson("/api/v1/suppliers/{$this->supplier->slug}/inquiries", array_merge([
             'contact_name' => 'Secret Inquirer', 'contact_email' => 'secret-inquirer@example.test', 'contact_mobile' => '09179990001',
-            'budget' => 76543, 'message' => 'SECRET-MESSAGE', 'consent' => true,
+            'budget' => 76543, 'message' => 'SECRET-MESSAGE'.str_repeat('.', $this->sent++), 'consent' => true,
         ], $overrides))->assertCreated()->json('data.id');
 
         return SupplierInquiry::where('ulid', $id)->sole();

@@ -41,7 +41,7 @@ class MyEventRequestController extends Controller
     {
         $eventRequest = $this->requests->submit($request->user(), $request->validated());
 
-        return MyEventRequestResource::make($eventRequest->load(self::WITH))->response()->setStatusCode(201);
+        return MyEventRequestResource::make($eventRequest->load(self::WITH))->response()->setStatusCode($eventRequest->wasRecentlyCreated ? 201 : 200);
     }
 
     public function cancel(Request $request, string $ulid): MyEventRequestResource

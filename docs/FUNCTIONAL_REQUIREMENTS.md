@@ -148,7 +148,7 @@ Acceptance criteria use **Given / When / Then**. "Published supplier" always mea
 | Req | Requirement | Refs |
 |---|---|---|
 | REQ-M07-01 | Form fields: name, optional email/mobile, event type, date, location, guest count, budget (optional), message and **consent checkbox**. Messenger is the primary handoff; contact email/mobile are not mandatory. | §9.1, FR-05 |
-| REQ-M07-02 | Server-side validation, a dedicated named `inquiries` rate limiter (IP + per-supplier contact when supplied) and a spam heuristic run before saving. The thresholds (owner approved 2026-12-23): 5 submissions/hour per IP and 3/day per contact per supplier. | FR-05, §9.1, §12, BR-112–BR-114 |
+| REQ-M07-02 | Server-side validation, rate limits and a spam heuristic run before saving. The thresholds (owner 2026-12-30, ADR-0011): 5 saved inquiries/hour per customer account, 30/hour per IP for guests, 5/hour per guest contact, 3/day per contact per supplier. The same inquiry sent again is saved once (BR-120). | FR-05, §9.1, §12, BR-112–BR-114, BR-120 |
 | REQ-M07-03 | Creates a `supplier_inquiries` record (`status = new`) with consent timestamp and wording version. The UI copies a formatted inquiry message and opens the supplier's Messenger destination; customer manually pastes and sends. | §9.1, §14.3, BR-111 |
 | REQ-M07-04 | Confirmation copy: "Your inquiry details have been saved. Messenger is opening—paste the copied message and tap Send to contact the supplier." Never claim that Messenger sent the message, a booking was made or a reply is guaranteed. | §9.1, BR-116 |
 | REQ-M07-05 | Guests may submit inquiries without an account or customer email/OTP verification. A consented, rate-limited form submission is stored, formatted for clipboard copying, and followed by opening the supplier's Messenger destination; the customer manually pastes and sends. | §3.1, OD-03 |
@@ -437,7 +437,7 @@ Markets outside Negros Island · video uploads · Elasticsearch or external sear
 | Q-07 | Minimum sample before response rate affects ranking; supplier-count threshold for indexing category/location pages (built with 3 for a service in a town and 1 for a town, BR-377; the owner may change it). | §7.4, OD-08 |
 | Q-08 | Where do suppliers manage unavailable dates (`supplier_unavailable_dates`)? No module owns it. | §7.3, §8.3 |
 | Q-09 | *Resolved in blueprint 2.0.2 (§10.1):* plan tables are created in Phase 1 with only the Free plan seeded. | §10.1 |
-| Q-10 | **Partially resolved:** inquiries use owner-approved (2026-12-23) thresholds of 5/hour per IP and 3/day per contact per supplier; remaining limiter values for registration and messages remain open. | §12, §13, BR-112 |
+| Q-10 | **Partially resolved:** inquiries use the owner's thresholds of 2026-12-30 (BR-112, ADR-0011; those of 2026-12-23 are superseded); remaining limiter values for registration and messages remain open. | §12, §13, BR-112 |
 | Q-11 | SEO rendering approach and production domain. | OD-08, OD-01 |
 | Q-12 | Email provider for verification and notifications. | OD-16 |
 | Q-13 | Review eligibility. | OD-14 |

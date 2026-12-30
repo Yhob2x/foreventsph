@@ -4,7 +4,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 
 // DRAFT legal text (OD-11): written from MASTER_BLUEPRINT §14, BUSINESS_RULES and the implemented API.
 // Not legally reviewed. Real users wait for owner and legal sign-off and a named privacy contact.
-const UPDATED = '25 December 2026'
+const UPDATED = '30 December 2026'
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   usePageTitle(title)
@@ -126,6 +126,7 @@ export function PrivacyPage() {
           <li><strong>Verification:</strong> the proof that your business is active, which you choose to send. We never ask for government ID.</li>
           <li><strong>Payments:</strong> the receipt picture you send for a plan or a featured week, and its reference number if you enter it.</li>
           <li><strong>Customers sending an inquiry:</strong> your name, an optional email or mobile number, your preferred contact method, event details and message, plus your consent with its time and wording version.</li>
+          <li><strong>Customers asking for offers (event requests):</strong> the services you need, event type, date, town, number of guests, an optional budget and notes, plus your consent with its time and wording version. You need an account for this.</li>
           <li><strong>Event plans:</strong> what you and the people you invite write in a plan, and the email addresses you invite.</li>
           <li><strong>Security:</strong> a scrambled (hashed) form of your IP address to stop spam and abuse, and records of admin actions.</li>
         </ul>
@@ -135,6 +136,7 @@ export function PrivacyPage() {
         <ul>
           <li>To run supplier accounts and show public business profiles.</li>
           <li>To deliver your inquiry to the supplier you chose.</li>
+          <li>To send your event request to suppliers that fit it, so they can make you an offer.</li>
           <li>To verify that businesses are real.</li>
           <li>To keep foreventsPh secure and stop spam.</li>
         </ul>
@@ -143,7 +145,11 @@ export function PrivacyPage() {
         <h2>4. Who can see it</h2>
         <ul>
           <li>Supplier business profiles are public, showing only what the supplier chooses to publish.</li>
-          <li>A customer's contact and event details are never public. They are shared only with the supplier the customer sends an inquiry to.</li>
+          <li>A customer's contact and event details are never public. Who gets them depends on what you send:</li>
+          <li><strong>An inquiry</strong> goes to one supplier only, the one you chose, with your name, contact details and event details.</li>
+          <li><strong>An event request (“Ask for offers”)</strong> goes to several suppliers: a limited number of matching suppliers for each service you ask for. If one declines, another can get it. They see the services, event type, date, town, number of guests, a budget range and your notes. They do not see your name, phone or email. We hide phone numbers and email addresses we find in your notes, but please do not write any there.</li>
+          <li>If you also let other suppliers apply, verified suppliers who offer those services can see the same event details without your notes. A supplier who applies then sees your notes too.</li>
+          <li>After an event request, a supplier gets your name, email and mobile number only when you accept its offer or choose to share them with it.</li>
           <li>An event plan is private to you and the people you invite. If you publish it, others see and may copy the version you previewed, under the name you chose. It never includes your event date, notes, spending or people. If you unpublish it, copies already made stay with their owners.</li>
           <li>A payment receipt is private: only the business owner and foreventsPh administrators can open it.</li>
           <li>Google handles sign-in. Messenger is run by Meta: what you send there follows Meta's privacy policy.</li>

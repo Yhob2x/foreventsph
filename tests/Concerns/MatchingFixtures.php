@@ -71,6 +71,9 @@ trait MatchingFixtures
         return $owner;
     }
 
+    private int $submitted = 0;
+
+    /** Each request differs in its notes: the same one again would be answered with the first (BR-120). */
     protected function submit(array $overrides = []): EventRequest
     {
         $id = $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', array_merge([
@@ -80,7 +83,7 @@ trait MatchingFixtures
             'location' => 'kabankalan-city',
             'guest_count' => 100,
             'budget_total' => 30000,
-            'notes' => 'SECRET-REQUEST-NOTES',
+            'notes' => 'SECRET-REQUEST-NOTES'.str_repeat('.', $this->submitted++),
             'consent' => true,
         ], $overrides))->assertCreated()->json('data.id');
 

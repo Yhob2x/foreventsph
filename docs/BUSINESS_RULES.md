@@ -116,7 +116,7 @@
 |---|---|---|---|---|
 | BR-110 | Direct inquiries stay available to **all** published suppliers, on every plan including Free. (§2.2) | [C] | Service | 1 |
 | BR-111 | An inquiry requires the consent checkbox; the consent timestamp and wording version are stored with it. (§9.1, §14.3, FR-05) | [C] | Validation, DB (non-null columns) | 1 |
-| BR-112 | Inquiries are rate-limited through the named `inquiries` limiter: 5/hour per IP and, when supplied, 3/day per contact per supplier. Thresholds owner approved 2026-12-23; review them against launch traffic and abuse patterns. The named `uploads` limiter is active at 10/min per authenticated user (IP fallback). | [R] (§9.1, §12; WP-1.6/WP-1.10) | Service (named rate limiter) | 1 |
+| BR-112 | Saved inquiries are limited: **5/hour per account** for signed-in customers, whatever their address; **30/hour per IP** for all guests together; 5/hour per contact (email or mobile) for guests; and 3/day per contact per supplier for everybody. A refusal says when the next one is possible. The named `inquiries` limiter only slows bursts (20 tries/min per account, 60/min per guest IP). Owner decision 2026-12-30 (ADR-0011); review against launch traffic. _Superseded: 5/hour per IP for everybody (owner approved 2026-12-23)._ The named `uploads` limiter is active at 10/min per authenticated user (IP fallback). | [C] owner 2026-12-30 (§9.1, §12; WP-1.6/WP-1.10, WP-9.32) | Service (counted under a row lock), named rate limiter | 1 |
 | BR-113 | A spam heuristic runs before saving; suspected spam is not delivered to the supplier as a normal inquiry. | [R] (§9.1) | Service | 1 |
 | BR-114 | Guests may submit inquiries without an account or customer email/OTP verification. Whoever is not signed in as a customer must leave a mobile number or an email, because the supplier cannot answer them in Messages (owner 2026-12-26). Submission requires consent, validation, rate limiting and spam checks; after saving, the browser copies a formatted inquiry message and opens the Messenger destination derived from the supplier's Facebook Page URL. The customer manually pastes and sends it. | [C] owner decision 2026-12-19 (OD-03) | Validation, Service, UI | 1 |
 | BR-115 | Inquiry states: `new` → `viewed` → `responded` → `closed`, with `outcome` ∈ {`booked`, `not_booked`, `no_response`, `spam`}. Outcome is self-reported and used for analytics only. From the day after the event date, the supplier is asked once in the app to record it, while the inquiry is still open (owner 2026-12-26, WP-9.16). (§9.2) | [R] | Service, DB (enum column) | 1 |
@@ -124,6 +124,7 @@
 | BR-117 | Inquiries can be sent only to publicly eligible suppliers, and a supplier member cannot send one to their own business. (§3.2) | [R] | Validation, Policy | 1 |
 | BR-118 | An inquiry is readable only by members of the addressed supplier, the sender (when signed in, Phase 2) and admins for moderation (audited). (§11.3) | [R] | Policy | 1 |
 | BR-119 | Whether receiving a direct inquiry can ever cost a supplier anything (e.g. under future lead credits) is not decided. | [TBD, new] | — | 4 |
+| BR-120 | The same inquiry sent again is saved once: same sender, supplier, contact details and content within 24 hours, while the supplier has not closed it. The sender gets the first inquiry back; the supplier gets no second notice, and it does not count toward BR-112. The same inquiry to another supplier, or with any change, is a new one. Event requests follow this rule while the first one is live. (ADR-0011) | [C] owner 2026-12-30 (WP-9.32) | Service (compared under a row lock) | 1 |
 
 ## 8. Event requests
 
@@ -349,6 +350,7 @@
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.11.0 | 2026-12-30 | BR-112 inquiry limits per account and per guest address, BR-120 repeats (ADR-0011, WP-9.32) |
 | 0.10.0 | 2026-12-27 | BR-002 pause and automatic publishing, BR-031 same photo, BR-084 prices per person, BR-097 dates; BR-050 text follows the code (WP-9.20) |
 | 0.9.0 | 2026-12-27 | BR-380 whole-event packages wait for every supplier's answer (WP-9.17) |
 | 0.8.0 | 2026-12-25 | BR-377 to BR-379 town pages, guides and opening towns (WP-5.2, WP-5.5) |

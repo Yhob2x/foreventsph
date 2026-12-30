@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Support\Audit\AuditLogger;
 use App\Support\LocalDate;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -51,13 +52,8 @@ class EventRequestService
         }
 
         $request = DB::transaction(function () use ($customer, $data, $consent, $applications, $plan) {
-            // The route limiter counts after the response, so parallel sends could all pass it. Count here,
-            // one request per customer at a time.
+            // One request per customer at a time, so parallel sends see each other below.
             User::query()->whereKey($customer->id)->lockForUpdate()->first();
-            if (EventRequest::query()->where('customer_user_id', $customer->id)->where('created_at', '>', now()->subDay())->sharedLock()->count() >= self::DAILY_LIMIT) {
-                throw new ApiException(429, 'RATE_LIMITED', 'You can send '.self::DAILY_LIMIT.' event requests a day. Please try again tomorrow.');
-            }
-
             $request = new EventRequest;
             $request->forceFill([
                 'customer_user_id' => $customer->id,
@@ -74,15 +70,42 @@ class EventRequestService
                 'open_to_applications' => $applications !== null,
                 'applications_consent_text_id' => $applications?->id,
                 'applications_consent_given_at' => $applications === null ? null : now(),
-            ])->save();
-            $request->categories()->attach(SupplierCategory::query()->whereIn('slug', $data['categories'])->pluck('id'));
+            ]);
+            $categories = SupplierCategory::query()->whereIn('slug', $data['categories'])->pluck('id');
+            // Before the limit: who sends the last request of the day twice must hear that it was saved.
+            if ($first = $this->alreadySent($request, $categories)) {
+                return $first;
+            }
+            if (EventRequest::query()->where('customer_user_id', $customer->id)->where('created_at', '>', now()->subDay())->sharedLock()->count() >= self::DAILY_LIMIT) {
+                throw new ApiException(429, 'RATE_LIMITED', 'You can send '.self::DAILY_LIMIT.' event requests a day. Please try again tomorrow.');
+            }
+            $request->save();
+            $request->categories()->attach($categories);
             $this->audit->record('event_request.submitted', $customer, $request);
 
             return $request;
         }, 3); // a change of the same plan at that moment can deadlock: person first here, plan first there
-        MatchEventRequest::dispatch($request->id);
+        if ($request->wasRecentlyCreated) {
+            MatchEventRequest::dispatch($request->id);
+        }
 
         return $request->refresh();
+    }
+
+    /**
+     * The same live request in the last 24 hours (BR-120): a double click, or a retry after the answer got lost.
+     *
+     * @param  Collection<int, int>  $categories
+     */
+    private function alreadySent(EventRequest $request, Collection $categories): ?EventRequest
+    {
+        $values = fn (EventRequest $of) => array_map(fn (string $field) => (string) $of->{$field},
+            ['event_plan_id', 'event_type_id', 'location_id', 'event_date', 'guest_count', 'budget_total', 'notes', 'open_to_applications']);
+
+        return EventRequest::query()->where('customer_user_id', $request->customer_user_id)->whereIn('status', EventRequestStatus::LIVE)
+            ->where('created_at', '>', now()->subDay())->with('categories')->get()
+            ->first(fn (EventRequest $sent) => $values($sent) === $values($request)
+                && $sent->categories->pluck('id')->sort()->values()->all() === $categories->sort()->values()->all());
     }
 
     public function cancel(EventRequest $request, User $customer): EventRequest

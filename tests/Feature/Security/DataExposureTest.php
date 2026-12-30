@@ -182,10 +182,10 @@ class DataExposureTest extends TestCase
 
     public function test_writes_need_the_csrf_token_and_a_forwarded_address_does_not_reset_the_limit(): void
     {
-        foreach (range(1, 5) as $n) {
+        foreach (range(1, 30) as $n) {
             $this->withHeader('X-Forwarded-For', "198.51.100.{$n}")->postJson("/api/v1/suppliers/{$this->studio->slug}/inquiries", $this->inquiry(['contact_email' => "p{$n}@example.test"]))->assertCreated();
         }
-        $this->withHeader('X-Forwarded-For', '198.51.100.99')->postJson("/api/v1/suppliers/{$this->studio->slug}/inquiries", $this->inquiry(['contact_email' => 'p9@example.test']))->assertTooManyRequests();
+        $this->withHeader('X-Forwarded-For', '198.51.100.99')->postJson("/api/v1/suppliers/{$this->studio->slug}/inquiries", $this->inquiry(['contact_email' => 'p99@example.test']))->assertTooManyRequests();
 
         $this->app['env'] = 'csrf-check';
         $this->actingAs($this->customer);

@@ -212,6 +212,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.28 | One foreventsPh template for update emails, marked as no-reply | Owner request 2026-12-30 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z43 | WP-9.14 |
 | WP-9.30 | Edit profile info shows one section at a time, in tabs | Owner request 2026-12-30 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z44 | WP-2.10 |
 | WP-9.31 | Going live needs a profile picture and a cover photo, not 3 photos of work | Owner request 2026-12-30 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z45 | WP-9.12 |
+| WP-9.32 | Fixes from the pre-launch audit: inquiry limits per account and guest address, a repeated inquiry or event request is saved once, Ask for offers waits for its lists, the draft Privacy Notice says that event requests go to several suppliers | Owner approval 2026-12-30 (`docs/pre-launch-audit/14_REMEDIATION_REPORT.md`) | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z46 | WP-1.10, WP-2.5 |
 
 ---
 

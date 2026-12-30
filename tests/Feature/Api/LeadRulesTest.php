@@ -218,13 +218,13 @@ class LeadRulesTest extends TestCase
     {
         $supplier = $this->supplier('Lens');
         $owner = $this->member($supplier, 'lens@example.test');
-        $inquire = function () use ($supplier): SupplierInquiry {
-            $id = $this->actingAs($this->customer)->postJson("/api/v1/suppliers/{$supplier->slug}/inquiries", ['contact_name' => 'Bea', 'message' => 'Hello', 'consent' => true])->assertCreated()->json('data.id');
+        $inquire = function (string $message) use ($supplier): SupplierInquiry {
+            $id = $this->actingAs($this->customer)->postJson("/api/v1/suppliers/{$supplier->slug}/inquiries", ['contact_name' => 'Bea', 'message' => $message, 'consent' => true])->assertCreated()->json('data.id');
 
             return SupplierInquiry::where('ulid', $id)->sole();
         };
         $url = fn (SupplierInquiry $inquiry): string => "/api/v1/supplier/businesses/{$supplier->ulid}/inquiries/{$inquiry->ulid}";
-        [$answered, , $spam] = [$inquire(), $inquire(), $inquire()];
+        [$answered, , $spam] = [$inquire('One'), $inquire('Two'), $inquire('Three')];
 
         $this->app['auth']->forgetGuards();
         $this->flushSession();

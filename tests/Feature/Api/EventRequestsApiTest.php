@@ -6,6 +6,7 @@ use App\Enums\EventRequestStatus;
 use App\Enums\LocationType;
 use App\Enums\SupplierMemberRole;
 use App\Enums\UserStatus;
+use App\Jobs\MatchEventRequest;
 use App\Models\AuditLog;
 use App\Models\ConsentText;
 use App\Models\EventRequest;
@@ -22,6 +23,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -150,16 +152,38 @@ class EventRequestsApiTest extends TestCase
     {
         $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload(['consent' => false]))->assertUnprocessable();
         for ($i = 0; $i < 5; $i++) {
-            $this->submit();
+            $this->submit(overrides: ['guest_count' => 100 + $i]);
         }
-        $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload())->assertStatus(429);
+        // The last one again is a repeat (BR-120), not a sixth.
+        $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload(['guest_count' => 104]))->assertOk();
+        $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload())->assertOk();
+        $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload(['guest_count' => 105]))->assertStatus(429);
+    }
+
+    /** BR-120: a double click or a retry after a lost answer. */
+    public function test_the_same_request_sent_again_is_saved_once(): void
+    {
+        Queue::fake();
+        $first = $this->submit();
+        $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload(['categories' => ['photography', 'catering']]))
+            ->assertOk()->assertJsonPath('data.id', $first->ulid);
+        $this->assertSame(1, EventRequest::count());
+        Queue::assertPushed(MatchEventRequest::class, 1);
+        $this->assertSame(1, AuditLog::where('action', 'event_request.submitted')->count());
+
+        // A change, another person, or a request that was cancelled: a new one.
+        $this->submit(overrides: ['categories' => ['catering']]);
+        $this->submit($this->user('customer', 'second@example.test'));
+        $this->actingAs($this->customer)->postJson("/api/v1/me/event-requests/{$first->ulid}/cancel")->assertOk();
+        $this->submit();
+        $this->assertSame(4, EventRequest::count());
     }
 
     public function test_expiry_command_expires_live_requests_after_the_event_date(): void
     {
         $past = $this->submit();
         $today = $this->submit(overrides: ['event_date' => LocalDate::today()]);
-        $cancelled = $this->submit();
+        $cancelled = $this->submit(overrides: ['guest_count' => 101]);
         $cancelled->forceFill(['status' => EventRequestStatus::Cancelled])->save();
         // Dates move into the past by hand, as time passing would.
         EventRequest::whereKey([$past->id, $cancelled->id])->update(['event_date' => LocalDate::now()->subDay()->toDateString()]);
@@ -253,7 +277,7 @@ class EventRequestsApiTest extends TestCase
     {
         $first = $this->submit();
         $this->travel(1)->minutes();
-        $second = $this->submit();
+        $second = $this->submit(overrides: ['guest_count' => 101]);
         $this->actingAs($this->user('admin', 'admin@example.test'));
 
         $this->getJson('/api/v1/admin/event-requests?status=submitted')->assertOk()->assertJsonPath('data.0.id', $first->ulid)->assertJsonPath('data.1.id', $second->ulid);
@@ -340,9 +364,9 @@ class EventRequestsApiTest extends TestCase
     public function test_daily_limit_holds_even_when_the_route_limiter_is_passed(): void
     {
         for ($i = 0; $i < 5; $i++) {
-            $this->submit();
+            $this->submit(overrides: ['guest_count' => 10 + $i]);
         }
-        Cache::flush(); // as when parallel sends all pass the limiter before it counts
+        Cache::flush();
 
         $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload())
             ->assertStatus(429)->assertJsonPath('error.code', 'RATE_LIMITED');

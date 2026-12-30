@@ -247,7 +247,7 @@ Update this table each time a work package is handed off, with the date and the 
   4. **Validation:** each rule → 422 `VALIDATION_ERROR` with the field key in `error.details`.
   5. **Leakage:** public responses never contain private fields (customer contact details, event details, internal ids, emails of other users, `deleted_at`, verification evidence). Assert with `assertJsonMissingPath` and by searching the raw body for known secret values (NFR-07).
   6. **Pagination bounds** on list endpoints: `per_page` > 50 is clamped or rejected (NFR-08).
-  7. **Rate limits** on login, register, inquiries and uploads: the request after the limit returns 429 `RATE_LIMITED`.
+  7. **Rate limits** on login, register, inquiries and uploads: the request after the limit returns 429 `RATE_LIMITED`. For inquiries (BR-112, BR-120, since 2026-12-30): 5 an hour per customer account from any address; a full guest address does not stop a signed-in customer; 30 an hour per guest address; 5 an hour per guest contact; the same inquiry again returns `200` with the first one, at the limit too; the same text to another supplier is a new inquiry (`SupplierPublicInquiryApiTest`, `EventRequestsApiTest`, `Ipv6VisitorLimitsTest`).
 - **Factories for all models**, with states for lifecycle values (e.g. `Supplier::factory()->published()->verified()`). No hand-written SQL fixtures.
 - **`RefreshDatabase`** for anything that touches tables. Exception: MySQL FULLTEXT and locking tests (§7).
 - **Fake external effects:** `Notification::fake()`, `Mail::fake()`, `Queue::fake()` (or run jobs synchronously), `Storage::fake('s3')`, `Http::fake()`. Never call real external services.

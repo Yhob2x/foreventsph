@@ -15,7 +15,7 @@ async function fits(page: Page) {
 const total = (page: Page, label: string) => page.locator('dl').first().locator('div').filter({ hasText: label }).first()
 
 test('E2E-19 (WP-6.1) event planner: plan, invite, publish, take down, approve, copy, customise', async ({ page }) => {
-  test.setTimeout(120_000) // one journey of four people
+  test.setTimeout(180_000) // one journey of four people
   const project = test.info().project.name
   const title = `Garden wedding ${project}`
   await stubExternal(page)

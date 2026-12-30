@@ -47,6 +47,7 @@ const FAILING: [Role, string, string][] = [
   ['guest', '/', '**/api/v1/portfolio*'],
   ['guest', '/?view=suppliers', '**/api/v1/suppliers?*'],
   ['customer', '/account/inquiries', '**/api/v1/me/inquiries*'],
+  ['customer', '/account/event-requests/new', '**/api/v1/event-types*'],
   ['supplier', `${s}/inquiries`, '**/api/v1/supplier/**/inquiries*'],
   ['admin', '/admin/payments', '**/api/v1/admin/payments*'],
 ]

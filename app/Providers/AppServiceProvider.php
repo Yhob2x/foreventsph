@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\ThrottleVisitors;
-use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Entitlements\EntitlementService;
 use App\Services\EventRequests\EventRequestService;
@@ -141,11 +140,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('contact-clicks', fn (Request $request) => Limit::perMinute(60)
             ->by('contact-clicks:'.self::limiterKey((string) ($request->user('sanctum')?->id ?: VisitorAddress::of($request)))));
 
-        // Event requests (WP-2.5): signed-in customers only, so one bucket per account. Only saved
-        // requests count, so fixing a form error does not use up the day's allowance.
-        RateLimiter::for('event-requests', fn (Request $request) => Limit::perDay(EventRequestService::DAILY_LIMIT)
-            ->by('event-requests:'.self::limiterKey((string) $request->user()?->id))
-            ->after(fn ($response) => $response->getStatusCode() === 201));
+        // Event requests (WP-2.5): only a brake on bursts. EventRequestService counts the saved ones of the day, after it
+        // looked for a repeat, so a retry of the last allowed request is answered.
+        RateLimiter::for('event-requests', fn (Request $request) => Limit::perMinute(20)
+            ->by('event-requests:'.self::limiterKey((string) $request->user()?->id)));
 
         // Event planner (WP-6.1): making, copying, inviting and publishing, per account. A refused form does not count.
         foreach (['event-plan-creates' => 20, 'event-plan-copies' => 10, 'event-plan-invites' => 20, 'event-plan-publish' => 10] as $name => $perHour) {
@@ -178,29 +176,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('proposals', fn (Request $request) => Limit::perHour(30)
             ->by('proposals:'.self::limiterKey((string) $request->user()?->id)));
 
-        // Direct inquiries use independent IP and per-supplier contact buckets. All identifiers
-        // are hashed before becoming cache keys; the raw contact values never enter the cache.
-        RateLimiter::for('inquiries', function (Request $request) {
-            $supplier = $request->route('supplier');
-            $supplierKey = $supplier instanceof Supplier
-                ? (string) $supplier->getKey()
-                : (string) $supplier;
-
-            // Only saved inquiries count; a mistyped form must not use up someone's messages.
-            $saved = fn ($response) => $response->getStatusCode() === 201;
-            $limits = [
-                Limit::perHour(SupplierInquiryController::HOURLY_IP_LIMIT)->by('inquiries:ip:'.self::limiterKey(VisitorAddress::of($request)))->after($saved),
-            ];
-
-            foreach (['contact_email', 'contact_mobile'] as $field) {
-                $contact = mb_strtolower(self::text($request, $field));
-                if ($contact !== '') {
-                    $limits[] = Limit::perDay(SupplierInquiryController::DAILY_CONTACT_LIMIT)->by('inquiries:contact:'.self::limiterKey($supplierKey.'|'.$field.'|'.$contact))->after($saved);
-                }
-            }
-
-            return $limits;
-        });
+        // Direct inquiries: only a brake on bursts, refused forms included. How many may be saved (BR-112) is counted in
+        // SupplierInquiryController, which can tell a repeat of a saved inquiry from a new one.
+        RateLimiter::for('inquiries', fn (Request $request) => ($user = $request->user('sanctum'))
+            ? Limit::perMinute(20)->by('inquiries:user:'.self::limiterKey((string) $user->getKey()))
+            : Limit::perMinute(60)->by('inquiries:ip:'.self::limiterKey(VisitorAddress::of($request))));
 
         // Content reports (WP-2.11): 5 an hour per IP, and per account when signed in.
         RateLimiter::for('reports', function (Request $request) {

@@ -29,6 +29,7 @@ Transparency, legitimate purpose, proportionality (collect only what is needed),
 
 - Customer contact details and event details are **never public** [C].
 - Sharing with suppliers follows explicit consent captured at submission, stored with a timestamp and the consent-text version [C]. Customer contact is revealed only per `MASTER_BLUEPRINT.md` §8.5.
+- An inquiry goes to one supplier. An event request goes to several: a limited number of matching suppliers per requested service, a new one when somebody declines, and other verified suppliers only when the customer allows applications. They see event details, a budget range and the notes with contact details masked; the customer's contact only after acceptance or a deliberate share (BR-154, BR-162 to BR-171). The draft Privacy Notice says so since 2026-12-30.
 - **No PhilSys or government-ID collection** for supplier verification [R] (OD-02).
 - Data-subject rights: access, correction, deletion and data export via account settings plus a privacy contact address [R].
 - A privacy notice and terms are published **before** any real personal data is collected [R].

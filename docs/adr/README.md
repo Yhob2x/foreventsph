@@ -12,5 +12,6 @@
 | [ADR-0008](ADR-0008-event-planner.md) | Event planner, published plans and "Use this plan" (amends ADR-0005 §5) | Accepted | 2026-12-25 |
 | [ADR-0009](ADR-0009-event-organizer.md) | Event organizer: private records, roles, proposals, and what waits for the owner (replaces ADR-0008 decision 8) | Accepted | 2026-12-25 |
 | [ADR-0010](ADR-0010-photos-on-google-drive.md) | Supplier photos on Google Drive, moved by a command (amends ADR-0002 for photos) | Accepted | 2026-12-30 |
+| [ADR-0011](ADR-0011-inquiry-limits-and-repeats.md) | Inquiry limits per account, and one saved inquiry per repeat (supersedes the BR-112 numbers of 2026-12-23) | Accepted | 2026-12-30 |
 
 New ADRs: copy the structure of ADR-0002 (context, decision, consequences, rollback), number sequentially, and add a row here and an entry in `../CHANGELOG.md`. A proposal is not a decision until the owner accepts it.

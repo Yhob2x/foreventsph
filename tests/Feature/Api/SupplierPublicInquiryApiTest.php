@@ -15,7 +15,6 @@ use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Routing\Middleware\ThrottleRequests;
 use Tests\TestCase;
 
 class SupplierPublicInquiryApiTest extends TestCase
@@ -185,34 +184,145 @@ class SupplierPublicInquiryApiTest extends TestCase
         $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload())->assertCreated();
     }
 
-    public function test_ip_rate_limit_rejects_the_sixth_submission_in_one_hour(): void
+    private function url(?Supplier $supplier = null): string
     {
-        for ($attempt = 0; $attempt < 5; $attempt++) {
-            $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload())
-                ->assertCreated();
-        }
-
-        $this->postJson('/api/v1/suppliers/'.$this->supplier->slug.'/inquiries', $this->payload())
-            ->assertTooManyRequests();
-
-        $this->assertDatabaseCount('supplier_inquiries', 5);
+        return '/api/v1/suppliers/'.($supplier ?? $this->supplier)->slug.'/inquiries';
     }
 
-    public function test_the_contact_and_ip_limits_hold_without_the_route_limiter(): void
+    /** Another person's request: the guards remember who the last one was. */
+    private function switchTo(?User $user): static
     {
-        $url = '/api/v1/suppliers/'.$this->supplier->slug.'/inquiries';
-        // A request sent while another is still running: the route limiter has not counted the first one yet.
-        $this->withoutMiddleware(ThrottleRequests::class);
-        foreach (range(1, 3) as $n) {
-            $this->postJson($url, $this->payload(['contact_email' => 'Same@Example.test']))->assertCreated();
+        $this->app['auth']->forgetGuards();
+
+        return $user === null ? $this : $this->actingAs($user);
+    }
+
+    private function customer(): User
+    {
+        $this->seed(RoleSeeder::class);
+
+        return tap(User::factory()->create(), fn (User $user) => $user->assignRole('customer'));
+    }
+
+    private function otherSupplier(): Supplier
+    {
+        $other = Supplier::factory()->published()->create(['facebook_url' => 'https://www.facebook.com/other.event.page']);
+        $other->categories()->attach($this->supplier->categories()->value('supplier_categories.id'), ['is_primary' => true, 'sort_order' => 0]);
+        $other->serviceAreas()->attach($this->supplier->serviceAreas()->value('locations.id'));
+
+        return $other;
+    }
+
+    /** BR-112: 30 an hour for all guests on one address, and a signed-in customer there is not held back by them. */
+    public function test_guests_share_thirty_an_hour_per_address_and_a_customer_there_is_not_affected(): void
+    {
+        for ($n = 0; $n < 30; $n++) {
+            $this->postJson($this->url(), $this->payload())->assertCreated();
         }
-        $this->postJson($url, $this->payload(['contact_email' => 'same@example.test']))->assertTooManyRequests()->assertJsonPath('error.code', 'RATE_LIMITED');
-        $this->postJson($url, $this->payload())->assertCreated();
-        $this->postJson($url, $this->payload())->assertCreated();
-        $this->postJson($url, $this->payload())->assertTooManyRequests(); // sixth from this IP
-        $this->assertDatabaseCount('supplier_inquiries', 5);
+        $refused = $this->postJson($this->url(), $this->payload())->assertTooManyRequests()->assertJsonPath('error.code', 'RATE_LIMITED');
+        $this->assertSame('Many inquiries were sent from your internet connection in the last hour. You can send another one in 60 minutes. Or sign in with Google to send yours now.', $refused->json('error.message'));
+        $this->assertSame(3600, $refused->json('error.details.retry_after_seconds'));
+        $this->assertDatabaseCount('supplier_inquiries', 30);
+
+        // Another address, and a signed-in customer on the full one.
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])->postJson($this->url(), $this->payload())->assertCreated();
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])->switchTo($this->customer())->postJson($this->url(), $this->payload())->assertCreated();
+
+        $this->switchTo(null);
         $this->travel(61)->minutes();
-        $this->postJson($url, $this->payload())->assertCreated();
+        $this->postJson($this->url(), $this->payload())->assertCreated();
+    }
+
+    public function test_a_customer_sends_five_an_hour_from_any_address_and_others_on_it_are_free(): void
+    {
+        $customer = $this->customer();
+        foreach (range(1, 5) as $n) {
+            $this->withServerVariables(['REMOTE_ADDR' => "203.0.113.{$n}"])->switchTo($customer)->postJson($this->url(), $this->payload())->assertCreated();
+            $this->travel(1)->minutes();
+        }
+        $refused = $this->switchTo($customer)->postJson($this->url($this->otherSupplier()), $this->payload())->assertTooManyRequests();
+        $this->assertSame('You have sent 5 inquiries in the last hour. You can send another one in 55 minutes.', $refused->json('error.message'));
+
+        // Same address, another account and a guest.
+        $this->switchTo($this->customer())->postJson($this->url(), $this->payload())->assertCreated();
+        $this->switchTo(null);
+        $this->postJson($this->url(), $this->payload())->assertCreated();
+
+        // The first one leaves the hour, so there is room for exactly one.
+        $this->travel(55)->minutes();
+        $this->switchTo($customer)->postJson($this->url(), $this->payload())->assertCreated();
+        $this->switchTo($customer)->postJson($this->url(), $this->payload())->assertTooManyRequests();
+    }
+
+    public function test_one_guest_contact_reaches_five_suppliers_an_hour_and_one_supplier_three_times_a_day(): void
+    {
+        $same = fn (int $n) => $this->payload(['contact_email' => $n % 2 ? 'Same@Example.test' : 'same@example.test', 'message' => "Question {$n}"]);
+        foreach (range(1, 3) as $n) {
+            $this->postJson($this->url(), $same($n))->assertCreated();
+        }
+        $this->assertStringStartsWith('You have sent this supplier 3 inquiries in the last 24 hours. You can send another one in about 24 hours.',
+            $this->postJson($this->url(), $same(4))->assertTooManyRequests()->json('error.message'));
+        $this->postJson($this->url($this->otherSupplier()), $same(5))->assertCreated();
+        $this->postJson($this->url($this->otherSupplier()), $same(6))->assertCreated();
+        $this->assertStringStartsWith('You have sent 5 inquiries in the last hour.',
+            $this->postJson($this->url($this->otherSupplier()), $same(7))->assertTooManyRequests()->json('error.message'));
+        $this->postJson($this->url(), $this->payload())->assertCreated(); // somebody else
+    }
+
+    /** BR-120: a double click or a retry after a lost answer. */
+    public function test_the_same_inquiry_sent_again_is_saved_once(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $owner = User::factory()->create();
+        $this->supplier->members()->attach($owner->id, ['role' => 'owner', 'accepted_at' => now()]);
+        $inquiry = $this->payload(['event_date' => now()->addMonth()->toDateString(), 'guest_count' => 80, 'budget' => 15000.5, 'contact_mobile' => '0917 123 4567']);
+
+        $first = $this->postJson($this->url(), $inquiry)->assertCreated()->json('data');
+        $this->travel(5)->minutes();
+        $this->assertSame($first, $this->postJson($this->url(), $inquiry)->assertOk()->json('data'));
+        $this->assertDatabaseCount('supplier_inquiries', 1);
+        $this->assertSame(1, $owner->notifications()->count());
+
+        // Another supplier, a changed detail, another person: all real inquiries.
+        $this->postJson($this->url($this->otherSupplier()), $inquiry)->assertCreated();
+        $this->postJson($this->url(), ['guest_count' => 90] + $inquiry)->assertCreated();
+        $this->postJson($this->url(), ['contact_email' => 'other@example.test', 'contact_mobile' => null] + $inquiry)->assertCreated();
+        $this->assertDatabaseCount('supplier_inquiries', 4);
+    }
+
+    public function test_a_repeat_after_a_day_or_after_the_supplier_closed_it_is_a_new_inquiry(): void
+    {
+        $inquiry = $this->payload();
+        $this->postJson($this->url(), $inquiry)->assertCreated();
+        SupplierInquiry::query()->update(['status' => 'closed']);
+        $this->postJson($this->url(), $inquiry)->assertCreated();
+        $this->travel(25)->hours();
+        $this->postJson($this->url(), $inquiry)->assertCreated();
+        $this->assertDatabaseCount('supplier_inquiries', 3);
+    }
+
+    public function test_repeating_the_last_allowed_inquiry_is_answered_and_a_guest_never_gets_a_customers_inquiry(): void
+    {
+        $customer = $this->customer();
+        foreach (range(1, 4) as $n) {
+            $this->switchTo($customer)->postJson($this->url(), $this->payload())->assertCreated();
+        }
+        $last = $this->payload();
+        $id = $this->postJson($this->url(), $last)->assertCreated()->json('data.id');
+        $this->postJson($this->url(), $last)->assertOk()->assertJsonPath('data.id', $id);
+
+        $this->switchTo(null);
+        $this->assertNotSame($id, $this->postJson($this->url(), $last)->assertCreated()->json('data.id'));
+    }
+
+    public function test_bursts_are_stopped_before_the_form_is_read(): void
+    {
+        $this->switchTo($this->customer());
+        for ($n = 0; $n < 20; $n++) {
+            $this->postJson($this->url(), [])->assertUnprocessable();
+        }
+        $this->postJson($this->url(), [])->assertTooManyRequests()->assertHeader('Retry-After');
+        $this->assertDatabaseCount('supplier_inquiries', 0);
     }
 
     public function test_a_wrong_mobile_number_gets_an_example(): void
@@ -236,7 +346,7 @@ class SupplierPublicInquiryApiTest extends TestCase
         $supplier = User::factory()->create();
         $supplier->assignRole('supplier');
         $this->actingAs($supplier)->postJson($url, $this->payload(['contact_email' => null]))->assertUnprocessable()->assertJsonPath('error.details.contact_mobile.0', $needed);
-        $this->app['auth']->forgetGuards(); // the API guard keeps the first user of a test
+        $this->switchTo(null); // the API guard keeps the first user of a test
         $customer = User::factory()->create();
         $customer->assignRole('customer');
         $this->actingAs($customer->fresh())->postJson($url, $this->payload(['contact_email' => null]))->assertCreated();

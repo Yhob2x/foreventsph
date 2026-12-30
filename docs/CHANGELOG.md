@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-30 - Fixes from the pre-launch audit (WP-9.32)
+
+- **Owner decision (ADR-0011, BR-112):** a signed-in customer may send 5 inquiries an hour, counted per account. Guests may send 30 an hour per internet address, together. Before, 5 an hour per address held for everybody, so people on one mobile network blocked each other. For guests, one email or mobile number may be used 5 times an hour. 3 a day per contact and supplier stays.
+- A refusal now says when the next inquiry is possible, and tells a guest at the address limit that signing in helps.
+- **The same inquiry sent again is saved once (BR-120):** a double click, or a retry after the connection dropped, gives back the first one. The supplier gets one notice. The same holds for event requests.
+- **Ask for offers** cannot be filled in or sent before its lists have loaded. Before, a fast click was refused by the browser although the plan had filled the form. When several lists fail, one Try again loads them all.
+- **Privacy Notice (still a draft, OD-11):** it now says that an event request goes to several suppliers, what they see, and when they get the contact details. It said that details go to one supplier only. The consent texts already said this and are unchanged.
+- No migration; run `npm run build`.
+
 ## 2026-12-30 - Going live needs a profile picture and a cover photo (WP-9.31)
 
 - **Owner decision:** the Photos step of Go live asks only for a profile picture and a cover photo. It replaces the 3 photos of work of 2026-12-26 (WP-9.12). Photos of work are optional and offered on the Review step. The server checks the same two images. No migration; run `npm run build`.
