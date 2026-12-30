@@ -300,8 +300,9 @@
 | BR-315 | Changes to `platform_settings` (caps, tolerances, grace periods) are audited. | [R] (§13) | Service | 1 |
 | BR-316 | The affected side reads the written reason of a suspension, rejection, unpublishing, photo or message removal, badge removal, ranking exclusion or account suspension, and is told of each one in the app (a suspended account at its next sign-in attempt). The reason never names the admin or who reported it. For a content report the admin writes a separate note that only admins see. For a month's Best of list, the supplier of a photo is told when an admin leaves it out, with the reason, or counts it again. When a published month is taken down, every supplier on the list is told why. When the corrected list is published, every supplier on it is told their place, and one that lost its place is told so. (O-05, O-06, 2026-12-24) | [C] | Service, API Resource | 2 |
 | BR-317 | The owner of a business, or the holder of a suspended account, can ask once per decision for a review. An admin undoes the decision or keeps it with an answer the person can read. Not for a removed message, a featured place or a month's Best of list, nor for a rejected submission: the owner changes that and submits again. Deleting a removed photo ends its review. (O-05, 2026-12-24) | [C] | Policy, Service | 2 |
-| BR-382 | A notice is also emailed when it is about a sale, about money, about a decision that stops a business, or is an answer somebody waits for (`InAppNotice::EMAILED`). Every other notice stays in the app. Emails go only to confirmed addresses. (WP-9.28, WP-9.33) | [R] | Service | 2 |
+| BR-382 | A notice is also emailed when it is about a sale, about money, about a decision that stops a business, is an answer somebody waits for, or reminds a supplier who left halfway (`InAppNotice::EMAILED`). Every other notice stays in the app. Emails go only to confirmed addresses. A supplier's answer to an inquiry is emailed once until the customer opens the conversation. (WP-9.28, WP-9.33, WP-9.35) | [R] | Service | 2 |
 | BR-383 | An admin can take one package, service, profile picture or cover photo offline with a reason. The supplier may still edit the package or service, but cannot show it until an admin restores it. For a package or service the owner can ask for a review (BR-317). A removed picture is deleted; uploading another one is allowed. (WP-9.33) | [R] | Policy, Service | 2 |
+| BR-384 | A supplier is reminded once of an inquiry that nobody opened for two days, with at most one reminder a day for a business. Inquiries older than seven days, spam and past events are left out. (WP-9.35) | [R] | Job | 2 |
 
 ## 19. Accounts, roles and content honesty
 
@@ -353,6 +354,7 @@
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.13.0 | 2026-12-31 | BR-382 reminders and inquiry answers are emailed, BR-384 reminder for unopened inquiries (WP-9.35) |
 | 0.12.0 | 2026-12-30 | BR-232 payment limit and reference check, BR-381 renewal reminders, BR-382 emailed notices, BR-383 removal of one item (WP-9.33) |
 | 0.11.0 | 2026-12-30 | BR-112 inquiry limits per account and per guest address, BR-120 repeats (ADR-0011, WP-9.32) |
 | 0.10.0 | 2026-12-27 | BR-002 pause and automatic publishing, BR-031 same photo, BR-084 prices per person, BR-097 dates; BR-050 text follows the code (WP-9.20) |

@@ -21,7 +21,7 @@ State on 31 December 2026, **before** WP-9.34. A ticked item was seen in this au
 
 ## After the improvements
 
-Ticked: checked by an automated test or by reading the code after WP-9.34. The others wait for a later step or for real people.
+Ticked: checked by an automated test or by reading the code after WP-9.34 and WP-9.35. The others wait for a later step or for real people.
 
 - [x] No page says that emails are not sent
 - [x] A guest reads where the reply arrives
@@ -34,7 +34,7 @@ Ticked: checked by an automated test or by reading the code after WP-9.34. The o
 - [x] Each link names an answer that exists (checked by the type check)
 - [x] The answers were compared with the app
 - [ ] The owner read the answers
-- [ ] A reminder is sent once, never again for the same step
-- [ ] A profile preview is not visible to other people or search engines
+- [x] A reminder is sent once, never again for the same step
+- [x] A profile preview is not visible to other people or search engines
 - [x] All existing tests pass
 - [ ] Five real people finished their task without help

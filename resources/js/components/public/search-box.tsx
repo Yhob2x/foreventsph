@@ -1,12 +1,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { router } from '@inertiajs/react'
-import { ClockIcon, SearchIcon, StoreFrontIcon, TagsIcon, TrendUpIcon, type DafynIcon } from 'dafyn'
+import { ClockIcon, MapPinIcon, SearchIcon, TagsIcon, TrendUpIcon, type DafynIcon } from 'dafyn'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
-import { getSuggestions } from '@/lib/public/search'
+import { getSuggestions, type SearchSuggestions } from '@/lib/public/search'
 import { clearRecentSearches, recentSearches } from '@/lib/public/search-session'
 import { cn } from '@/lib/utils'
 
-type Option = { key: string; label: string; detail?: string; icon: DafynIcon; pick: () => void }
+type Supplier = SearchSuggestions['suppliers'][number]
+/** A supplier shows its picture, business type and place instead of an icon. */
+type Option = { key: string; label: string; pick: () => void } & ({ icon: DafynIcon } | { supplier: Supplier })
 type Group = { label: string; options: Option[] }
 
 /**
@@ -68,7 +70,7 @@ export function SearchBox({ id, label, placeholder, defaultValue = '', className
     ? [
         { label: 'Searches', options: (data?.terms ?? []).map((term) => searchFor(term, SearchIcon, 'term')) },
         { label: 'Categories', options: (data?.categories ?? []).map((c) => ({ key: `category:${c.slug}`, label: c.name, icon: TagsIcon, pick: () => router.visit(categoryHref(c.slug)) })) },
-        { label: 'Suppliers', options: (data?.suppliers ?? []).map((s) => ({ key: `supplier:${s.slug}`, label: s.name, detail: s.category ?? undefined, icon: StoreFrontIcon, pick: () => router.visit(`/suppliers/${s.slug}`) })) },
+        { label: 'Suppliers', options: (data?.suppliers ?? []).map((s) => ({ key: `supplier:${s.slug}`, label: s.name, supplier: s, pick: () => router.visit(`/suppliers/${s.slug}`) })) },
       ]
     : [
         { label: 'Recent searches', options: recent.map((term) => searchFor(term, ClockIcon, 'recent')) },
@@ -132,43 +134,81 @@ export function SearchBox({ id, label, placeholder, defaultValue = '', className
         <div
           // Keeps the focus in the field, so the phone's keyboard stays where it is.
           onMouseDown={(event) => event.preventDefault()}
-          className={cn('absolute inset-x-0 top-full z-40 mt-2 max-h-[min(26rem,60dvh)] overflow-y-auto rounded-xl border border-border bg-white p-2 text-left shadow-lg', panelClass)}
+          className={cn('absolute inset-x-0 top-full z-40 mt-2 flex max-h-[min(30rem,60dvh)] flex-col overflow-hidden rounded-xl border border-border bg-white text-left shadow-lg', panelClass)}
         >
-          <div id={listId} role="listbox" aria-label="Search suggestions">
-            {groups.map((group) => (
-              <div key={group.label} role="group" aria-label={group.label}>
-                <p aria-hidden="true" className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground">{group.label}</p>
-                {group.options.map((option) => {
-                  index += 1
-                  const at = index
-                  const Icon = option.icon
-                  return (
-                    <div
-                      key={option.key}
-                      id={optionId(at)}
-                      role="option"
-                      aria-selected={at === active}
-                      ref={at === active ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
-                      onClick={() => pick(option)}
-                      className={cn('flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm hover:bg-muted', at === active && 'bg-muted')}
-                    >
-                      <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                      {option.detail && <span className="max-w-[45%] truncate text-muted-foreground">{option.detail}</span>}
-                    </div>
-                  )
-                })}
-              </div>
-            ))}
+          <div className="min-h-0 overflow-y-auto p-2">
+            <div id={listId} role="listbox" aria-label="Search suggestions">
+              {groups.map((group) => (
+                <div key={group.label} role="group" aria-label={group.label}>
+                  <p aria-hidden="true" className="px-3 pt-2 pb-1 text-xs font-semibold text-muted-foreground">{group.label}</p>
+                  {group.options.map((option) => {
+                    index += 1
+                    const at = index
+                    return (
+                      <div
+                        key={option.key}
+                        id={optionId(at)}
+                        role="option"
+                        aria-selected={at === active}
+                        ref={at === active ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
+                        onClick={() => pick(option)}
+                        className={cn('flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 text-sm hover:bg-muted', at === active && 'bg-muted')}
+                      >
+                        {'supplier' in option ? <SupplierRow supplier={option.supplier} /> : (
+                          <>
+                            <option.icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                            <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                          </>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+            {!typed && recent.length > 0 && (
+              <button type="button" onClick={() => { clearRecentSearches(); setRecent([]); input.current?.focus() }} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-brand-strong hover:bg-muted">
+                Clear recent searches
+              </button>
+            )}
           </div>
-          {!typed && recent.length > 0 && (
-            <button type="button" onClick={() => { clearRecentSearches(); setRecent([]); input.current?.focus() }} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-brand-strong hover:bg-muted">
-              Clear recent searches
-            </button>
-          )}
+          {/* Screen readers hear the same in the live text below. */}
+          <p aria-hidden="true" className="hidden shrink-0 gap-4 border-t border-border bg-muted px-4 py-2 text-xs text-muted-foreground md:flex">
+            <span><Key>↑</Key> <Key>↓</Key> choose</span>
+            <span><Key>↵</Key> open</span>
+            <span><Key>esc</Key> close</span>
+          </p>
         </div>
       )}
       <span aria-live="polite" className="sr-only">{visible ? `${options.length} ${options.length === 1 ? 'suggestion' : 'suggestions'}. Use the arrow keys to choose.` : ''}</span>
     </div>
   )
+}
+
+function SupplierRow({ supplier }: { supplier: Supplier }) {
+  return (
+    <>
+      <span aria-hidden="true" className="my-2 flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-foreground font-bold text-white">
+        {supplier.logo_url ? <img src={supplier.logo_url} alt="" decoding="async" className="size-full object-cover" /> : supplier.name.charAt(0).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-semibold">{supplier.name}</span>
+        {/* On phones the place stands here: beside the name it would be cut off. */}
+        <span className="block truncate text-xs text-muted-foreground">
+          {supplier.category}
+          {supplier.location && <span className="sm:hidden">{supplier.category && ' · '}{supplier.location}</span>}
+        </span>
+      </span>
+      {supplier.location && (
+        <span className="hidden max-w-[40%] items-center gap-1 text-xs text-muted-foreground sm:flex">
+          <MapPinIcon aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate">{supplier.location}</span>
+        </span>
+      )}
+    </>
+  )
+}
+
+function Key({ children }: { children: string }) {
+  return <kbd className="inline-block min-w-5 rounded border border-border bg-white px-1 text-center font-sans">{children}</kbd>
 }

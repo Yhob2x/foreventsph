@@ -2,6 +2,23 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-31 - Search shows who a supplier is (WP-9.36)
+
+Owner request. No migration; run `npm run build`.
+
+- While you type, each supplier in the list shows its **profile picture, name, business type and place**. Without a picture there is the first letter; an unknown type or place is left out. Words and categories keep their icons.
+- On wider screens a line below the list explains the keys: arrows choose, Enter opens, Esc closes.
+- `GET /search/suggestions` also returns `location` and `logo_url` for each supplier.
+
+## 2026-12-31 - Reminders by email and a preview of the profile (WP-9.35)
+
+Step 3 of the self-service audit. **It has a migration:** back up the database, then run `php artisan migrate` and `npm run build`.
+
+- **Emails (BR-382):** the two reminders for a supplier who stopped halfway (go live, send proof) are also emailed, each once. A customer gets an email when a supplier answers an inquiry on foreventsPh: one, until the customer opens the conversation. The email never holds the message itself.
+- **Inquiries nobody opened (BR-384):** after two days the supplier gets one notice and one email, once per inquiry and one per day for a business. Inquiries older than seven days, spam and past events are left out. New daily job `inquiries:remind-unanswered`, 09:30.
+- **Preview my profile:** the team of a business sees its page as customers will see it, also before it is online, at `/supplier/{slug}/preview`. Nobody else can open it. Nothing is counted there, and photos do not open.
+- The texts about emails on My inquiries and the Help page follow this.
+
 ## 2026-12-31 - Help page and clearer waiting texts (WP-9.34)
 
 Steps 1 and 2 of the self-service audit (`docs/self-service-audit/`). No migration; run `npm run build`.

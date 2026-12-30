@@ -512,7 +512,7 @@ All endpoints are public and use published supplier slugs. A supplier is discove
 
 | Method | Path | Query | Success |
 |---|---|---|---|
-| GET | `/search/suggestions` | `q?` (≤ 100); throttle `search-suggestions`, 120/min | `200 { data: { terms: [string] (≤ 3), categories: [{ slug, name }] (≤ 3), suppliers: [{ slug, name, category }] (≤ 4), popular: [string] (≤ 5) } }`. `popular` only without text. Not logged |
+| GET | `/search/suggestions` | `q?` (≤ 100); throttle `search-suggestions`, 120/min | `200 { data: { terms: [string] (≤ 3), categories: [{ slug, name }] (≤ 3), suppliers: [{ slug, name, category, location, logo_url }] (≤ 4; the last three may be `null`, WP-9.36), popular: [string] (≤ 5) } }`. `popular` only without text. Not logged |
 | GET | `/search/alternatives` | the filters of `GET /suppliers` | `200 { data: { relaxed: "location" \| "filters" \| null, query: {…}, total, suppliers: [public supplier] (≤ 4), related_categories } }`. `query` holds the wider search that found them |
 
 `POST /suppliers/{slug}/views` and `POST /suppliers/{slug}/inquiries` accept `search` (the token): the visit or the inquiry is then counted for that search, for 24 hours. An unknown or old token changes nothing. `GET /featured` accepts `q` and `exact`: a paid place shows only when it matches.
@@ -559,7 +559,9 @@ The supplier inbox endpoints are implemented as the first WP-1.10 increment. All
 | PATCH | /supplier/businesses/{supplier}/inquiries/{inquiry} | status: viewed, responded or closed; optional outcome only when closing | 200 data; 422 for invalid transition |
 | POST | /supplier/businesses/{supplier}/inquiries/{inquiry}/inbox | Moves an inquiry the spam check held back to the inbox (WP-7.1); owner or editor, audited | 200 data; 404 when it is not held back |
 
-Schedule: `inquiries:remind-outcomes` every day at 08:00 Manila (WP-9.16) sends one in-app notice (`inquiry.outcome_due`) per business for open inquiries whose event date was 1 to 7 days ago, and asks about each inquiry once.
+Schedule: `inquiries:remind-outcomes` every day at 08:00 Manila (WP-9.16) sends one in-app notice (`inquiry.outcome_due`) per business for open inquiries whose event date was 1 to 7 days ago, and asks about each inquiry once. `inquiries:remind-unanswered` every day at 09:30 (WP-9.35, BR-384) sends one notice and email (`inquiry.waiting`) per business for inquiries still new after 2 to 7 days, once per inquiry.
+
+**Preview of a profile — implemented (WP-9.35).** `GET /supplier/businesses/{supplier}/preview` (supplier role, members only; others `404`, guests `401`). `200 { data }`, the same shape as `GET /suppliers/{slug}`, also while the business is not online. The page is `/supplier/{slug}/preview`; it records no view.
 
 The supplier resource is an explicit allowlist. It returns customer contact and inquiry/event details only to accepted members of the addressed supplier, and omits sequential IDs, IP hashes, spam score and consent internals. Status changes are transactionally locked and audited without recording customer contact values. The enforced transition sequence is new → viewed → responded → closed. Each row also has `thread: { total, unread, can_send }`, or `null` for an inquiry sent without an account (§5.12a). Tests cover supplier isolation, unverified inquiry visibility, spam exclusion, private-field leakage, status transitions and audit records. Closing with `outcome: "spam"` sends the customer no notice. Any open inquiry may also go straight to `closed` with any outcome or none; closing never sets `responded_at`. The supplier inbox marks a `new` inquiry `viewed` when the supplier opens its row.
 

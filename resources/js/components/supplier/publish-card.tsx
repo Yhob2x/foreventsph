@@ -161,6 +161,7 @@ function ReviewStep({ business, steps, back, onStep }: { business: Business; ste
             <ul className="mt-1">{extras.map(({ key, label, to }) => <li key={key}><Link href={`/supplier/${business.slug}${to}`} className="inline-flex min-h-11 items-center text-brand-strong underline">{label}</Link></li>)}</ul>
           </details>
         )}
+        <Link href={`/supplier/${business.slug}/preview`} className="inline-flex min-h-11 items-center justify-self-start font-medium text-brand-strong underline underline-offset-4">Preview my profile</Link>
         {publish.isError && <FormAlert error={withFieldMessage(publish.error)} />}
         {missing.length === 0 && <HelpLink to="review-time" className="justify-self-start">How long does the check take?</HelpLink>}
         {!owner && <p className="text-muted-foreground">Only the owner can submit this business for review.</p>}

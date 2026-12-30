@@ -6,7 +6,7 @@ const linkSchema = z.object({ slug: z.string(), name: z.string() })
 const suggestionsSchema = z.object({
   terms: z.array(z.string()),
   categories: z.array(linkSchema),
-  suppliers: z.array(linkSchema.extend({ category: z.string().nullable() })),
+  suppliers: z.array(linkSchema.extend({ category: z.string().nullable(), location: z.string().nullable(), logo_url: z.string().nullable() })),
   popular: z.array(z.string()),
 })
 const alternativesSchema = z.object({

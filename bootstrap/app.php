@@ -38,6 +38,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('event-plans:remind')->dailyAt('08:00')->timezone('Asia/Manila')->withoutOverlapping(60);
         // Asks suppliers, once per inquiry, whether they were hired after the event (WP-9.16).
         $schedule->command('inquiries:remind-outcomes')->dailyAt('08:00')->timezone('Asia/Manila')->withoutOverlapping(60);
+        // Inquiries nobody opened for two days, once each (WP-9.35).
+        $schedule->command('inquiries:remind-unanswered')->dailyAt('09:30')->timezone('Asia/Manila')->withoutOverlapping(60);
         // One email a day to each admin while work waits for them (WP-9.33).
         $schedule->command('admin:remind-queues')->dailyAt('08:30')->timezone('Asia/Manila')->withoutOverlapping(60);
         // Owners whose next step is waiting, once per step (WP-9.20).

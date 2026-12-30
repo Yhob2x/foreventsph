@@ -196,6 +196,9 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       </ul>
       <div className="mt-6 grid gap-3 empty:hidden">
         {!locked && <Button size="lg" variant={noPhotos || goingLive ? 'outline' : 'default'} className="w-full" onClick={() => edit('details')}>Edit profile info</Button>}
+        {!published && !locked && (
+          <Button asChild variant="outline" size="lg" className="w-full"><Link href={`/supplier/${data.slug}/preview`}>Preview my profile</Link></Button>
+        )}
         {published && (
           <>
             <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setSharing({})}><ShareIcon aria-hidden="true" /> Share profile</Button>

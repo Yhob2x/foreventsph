@@ -49,7 +49,7 @@ export function AccountInquiriesPage() {
   return (
     <AccountLayout current="/account/inquiries">
       <h1 className="text-3xl font-semibold tracking-tight">Inquiries</h1>
-      <p className="mt-2 text-muted-foreground">Inquiries you sent to suppliers while signed in. Only you can see this list. We do not email you about answers, so come back here to see them in Messages. Suppliers can also answer in Messenger.</p>
+      <p className="mt-2 text-muted-foreground">Inquiries you sent to suppliers while signed in. Only you can see this list. We email you when a supplier answers here. Suppliers can also answer in Messenger.</p>
       {only && <Button variant="outline" className="mt-4 h-11 px-5" onClick={() => { if (mayLeave()) setParams({}) }}>Show all inquiries</Button>}
       {inquiries.isError && !result ? (
         <div className="mt-8"><FormAlert error={toApiError(inquiries.error)} onRetry={() => void inquiries.refetch()} /></div>

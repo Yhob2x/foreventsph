@@ -85,6 +85,7 @@ async function get<T>(path: string, schema: z.ZodType<T>, params?: Record<string
 export const discoveryKeys = {
   list: (filters: DiscoveryFilters) => ['public-suppliers', filters] as const,
   detail: (slug: string) => ['public-supplier', slug] as const,
+  preview: (id: string) => ['supplier-preview', id] as const,
   category: (slug: string) => ['public-category', slug] as const,
   location: (slug: string) => ['public-location', slug] as const,
 }
@@ -98,6 +99,8 @@ export const listSuppliers = (filters: DiscoveryFilters = {}) => get('/suppliers
 /** Whether the supplier marked this date as taken (BR-097). `false` means it said nothing, not that it is free. */
 export const isUnavailable = (slug: string, date: string) => get(`/suppliers/${encodeURIComponent(slug)}/availability`, z.object({ data: z.object({ unavailable: z.boolean() }) }).transform(v => v.data.unavailable), { date })
 export const getSupplier = (slug: string) => get(`/suppliers/${encodeURIComponent(slug)}`, z.object({ data: supplierSchema }).transform(v => v.data))
+/** The same profile for its own team, also while it is not online (WP-9.35). */
+export const getSupplierPreview = (id: string) => get(`/supplier/businesses/${id}/preview`, z.object({ data: supplierSchema }).transform(v => v.data))
 
 const inquiryResultSchema = z.object({ id: z.string().length(26), saved: z.boolean(), spam_flagged: z.boolean(), supplier_name: z.string(), messenger_url: z.string().url() })
 export type PublicInquiryInput = {

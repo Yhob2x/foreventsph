@@ -290,6 +290,7 @@ Route::prefix('v1')
                 Route::get('/', [BusinessController::class, 'index'])->name('index');
                 Route::post('/', [BusinessController::class, 'store'])->name('store');
                 Route::get('/{supplier:ulid}', [BusinessController::class, 'show'])->name('show');
+                Route::get('/{supplier:ulid}/preview', [BusinessController::class, 'preview'])->name('preview');
                 Route::patch('/{supplier:ulid}', [BusinessController::class, 'update'])->name('update');
                 Route::delete('/{supplier:ulid}', [BusinessController::class, 'destroy'])->name('destroy');
                 Route::post('/{supplier:ulid}/decisions/{action}/review', [BusinessController::class, 'askReview'])->middleware('throttle:10,1')->name('decisions.review');

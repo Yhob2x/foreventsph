@@ -80,6 +80,12 @@ class SupplierDiscoveryController extends Controller
     {
         abort_unless(Supplier::query()->whereKey($supplier->getKey())->publiclyEligible()->exists(), 404);
 
+        return $this->profile($supplier);
+    }
+
+    /** What customers see of a business. The caller decides who may see it: everybody (show) or its own team (a preview). */
+    public function profile(Supplier $supplier): PublicSupplierResource
+    {
         $supplier->load([
             'baseLocation' => fn ($q) => $q->where('locations.is_active', true)->with('parent'),
             'categories' => fn ($q) => $q->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order'),

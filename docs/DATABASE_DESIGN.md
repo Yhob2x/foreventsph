@@ -1222,6 +1222,7 @@ Columns: std, `event_request_id` FK→event_requests **CASCADE**, `supplier_cate
 | outcome | VARCHAR(32) | yes | NULL | `booked`, `not_booked`, `no_response`, `spam`. Self-reported, analytics only |
 | viewed_at, responded_at, closed_at | TIMESTAMP | yes | NULL | |
 | outcome_reminded_at | TIMESTAMP | yes | NULL | The supplier was asked for the outcome after the event (WP-9.16) |
+| reply_reminded_at | TIMESTAMP | yes | NULL | The supplier was reminded that nobody opened this inquiry (WP-9.35) |
 | consent_text_id | BIGINT UNSIGNED | no | — | FK→consent_texts **RESTRICT** |
 | consent_given_at | TIMESTAMP | no | — | |
 | ip_hash | CHAR(64) | yes | NULL | Rate-limit and spam analysis. Never a raw IP |

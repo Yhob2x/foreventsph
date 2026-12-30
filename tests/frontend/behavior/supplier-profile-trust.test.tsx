@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as discovery from '@/lib/public/discovery'
 import type { PublicSupplier } from '@/lib/public/discovery'
@@ -15,7 +16,7 @@ vi.mock('@/lib/auth/api', async (importOriginal) => {
 })
 vi.mock('@/lib/public/discovery', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/discovery')>()
-  return { ...actual, getSupplier: vi.fn() }
+  return { ...actual, getSupplier: vi.fn(), getSupplierPreview: vi.fn() }
 })
 vi.mock('@/lib/public/favorites', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/favorites')>()), listFavorites: vi.fn(async () => []), saveFavorite: vi.fn() }))
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
@@ -44,6 +45,18 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
   })
   afterEach(() => {
     Reflect.deleteProperty(navigator, 'share')
+  })
+
+  it('previews the page for its team: says so, and counts, saves and shares nothing (WP-9.35)', async () => {
+    vi.mocked(discovery.getSupplierPreview).mockResolvedValue(supplier)
+    const post = vi.spyOn(api, 'post')
+    renderRoute('/supplier/bloom-studio/preview')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bloom Studio' })).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('Only your team can open this page.')
+    expect(screen.getByRole('link', { name: 'Back to editing' })).toHaveAttribute('href', '/supplier/bloom-studio')
+    for (const name of [/^Save/, 'Share', /^Report/, /Send inquiry|Message/]) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    expect(discovery.getSupplier).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
   })
 
   it('lists badges and explains one when tapped', async () => {

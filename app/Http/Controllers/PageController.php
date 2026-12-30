@@ -298,6 +298,10 @@ class PageController extends Controller
             }
         }
 
+        if ($tab === 'preview') {
+            return Inertia::render('public/supplier', ['slug' => $slug, 'preview' => ($businesses->firstWhere('slug', $slug) ?? abort(404))->ulid]);
+        }
+
         return Inertia::render('supplier/profile', ['slug' => $slug, 'tab' => $tab]);
     }
 

@@ -22,7 +22,9 @@ class InAppNotice extends Notification
         // Suppliers who are stopped or must act (WP-9.33).
         'payment_rejected', 'subscription_ending', 'subscription_past_due', 'verification.needs_info', 'verification.rejected',
         'supplier.rejected', 'supplier.unpublished', 'supplier.suspended',
-        'proposal.received', // customers
+        // Somebody who left does not see a notice in the app; each is sent once (WP-9.35).
+        'supplier.reminder_go_live', 'verification.reminder', 'inquiry.waiting',
+        'proposal.received', 'inquiry.reply', // customers
         'support.reply', // anyone with an account
     ];
 

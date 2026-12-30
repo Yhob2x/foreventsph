@@ -215,6 +215,8 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.32 | Fixes from the pre-launch audit: inquiry limits per account and guest address, a repeated inquiry or event request is saved once, Ask for offers waits for its lists, the draft Privacy Notice says that event requests go to several suppliers | Owner approval 2026-12-30 (`docs/pre-launch-audit/14_REMEDIATION_REPORT.md`) | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z46 | WP-1.10, WP-2.5 |
 | WP-9.33 | The remaining fixes from the pre-launch audit: payment limit and reference check, plan reminders, more emails to suppliers, removal of one package, service or image, All suppliers and Inquiries for admins, sign-up and plan figures | Owner request 2026-12-30 (`docs/pre-launch-audit/15_REMEDIATION_REPORT_2.md`) | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z47 | WP-9.32, WP-4.10 |
 | WP-9.34 | Help page with search and links from the pages, waiting times, true texts about emails, errors at the field in the inquiry form | Owner approval 2026-12-31 (`docs/self-service-audit/`, roadmap steps 1 and 2) | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z48 | WP-9.15 |
+| WP-9.35 | Reminders by email, one reminder for an unopened inquiry, email for the first unread reply, preview of the profile | Owner approval 2026-12-31 (`docs/self-service-audit/`, roadmap step 3) | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z49 | WP-9.34 |
+| WP-9.36 | Search list shows the picture, name, business type and place of a supplier | Owner request 2026-12-31 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z49 | WP-9.8 |
 
 ---
 

@@ -6,6 +6,7 @@ use App\Enums\LocationType;
 use App\Models\AuditLog;
 use App\Models\ConsentText;
 use App\Models\Location;
+use App\Models\MediaAsset;
 use App\Models\SearchLog;
 use App\Models\SearchTerm;
 use App\Models\Supplier;
@@ -24,6 +25,7 @@ use Database\Seeders\RoleSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /** WP-9.8: misspelled, foreign, vague and empty searches, their order, their analytics and their administration. */
@@ -239,6 +241,27 @@ class SearchEngineApiTest extends TestCase
         $this->getJson('/api/v1/search/suggestions?q=%25')->assertOk()->assertJsonPath('data.suppliers', []);
         $this->getJson('/api/v1/search/suggestions?q='.str_repeat('a', 101))->assertUnprocessable();
         $this->assertSame(0, SearchLog::count());
+    }
+
+    public function test_a_suggested_supplier_shows_its_picture_type_and_place(): void
+    {
+        $photos = $this->supplier('Zyx Photos', 'photography', ['base_location_id' => $this->town->id]);
+        $private = $this->supplier('Zyx Private', 'catering');
+        foreach ([[$photos, 'public'], [$private, 'private']] as [$supplier, $visibility]) {
+            $logo = MediaAsset::forceCreate([
+                'ulid' => (string) Str::ulid(), 'supplier_id' => $supplier->id, 'collection' => 'logo', 'disk' => 'local',
+                'path' => "logos/{$visibility}.jpg", 'visibility' => $visibility, 'mime_type' => 'image/jpeg', 'size_bytes' => 1000,
+                'checksum_sha256' => str_repeat('a', 64), 'processing_status' => 'ready',
+                'variants' => ['card' => ['disk' => 'public', 'path' => "logos/{$visibility}-card.webp"]],
+            ]);
+            $supplier->forceFill(['logo_media_asset_id' => $logo->id])->save();
+        }
+
+        $found = collect($this->getJson('/api/v1/search/suggestions?q=zyx')->assertOk()->json('data.suppliers'))->keyBy('name');
+        $this->assertSame(['Photography', 'City of Kabankalan'], [$found['Zyx Photos']['category'], $found['Zyx Photos']['location']]);
+        $this->assertStringEndsWith('/logos/public-card.webp', $found['Zyx Photos']['logo_url']);
+        // A picture that is not public, and a place nobody gave, stay out.
+        $this->assertSame([null, null], [$found['Zyx Private']['logo_url'], $found['Zyx Private']['location']]);
     }
 
     public function test_popular_searches_never_show_what_people_typed_about_people(): void

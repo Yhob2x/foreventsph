@@ -1,6 +1,6 @@
 # Self-service implementation roadmap
 
-**Steps 1 and 2 are built (WP-9.34, 31 December 2026). Steps 3 to 5 are not, and each needs the owner's approval.** No step needs a new package or another architecture.
+**Steps 1 and 2 are built in WP-9.34 and step 3 in WP-9.35 (31 December 2026). Steps 4 and 5 are not done, and each needs the owner's approval.** No step needs a new package or another architecture.
 
 ## Step 1. Correct and complete the texts (built)
 
@@ -24,7 +24,7 @@
 
 **Database change:** none. **Risk:** wrong answers. Every answer is compared with the code, and the owner reads them once.
 
-## Step 3. Bring people back
+## Step 3. Bring people back (built)
 
 | Finding | Change | Size |
 |---|---|---|
@@ -33,7 +33,7 @@
 | SS-06 | Email the first unread reply | Small to medium |
 | SS-11 | Preview of the whole profile | Medium |
 
-**Database change:** probably one column. **Risk:** more emails through one Gmail account. Count them during the beta.
+**Database change:** one column. **Risk:** more emails through one Gmail account. Count them during the beta.
 
 ## Step 4. Watch real people
 

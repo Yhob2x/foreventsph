@@ -36,6 +36,7 @@ class SupplierInquiry extends Model
             'responded_at' => 'datetime',
             'closed_at' => 'datetime',
             'outcome_reminded_at' => 'datetime',
+            'reply_reminded_at' => 'datetime',
             'consent_given_at' => 'datetime',
             'is_spam_flagged' => 'boolean',
             'anonymized_at' => 'datetime',

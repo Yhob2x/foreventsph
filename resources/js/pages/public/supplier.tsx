@@ -28,7 +28,7 @@ import { compactCount } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { PRICE_ON_REQUEST, packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
 import { setAppreciated, takePendingAppreciation } from '@/lib/public/appreciations'
-import { discoveryKeys, getSupplier, type PublicSupplier } from '@/lib/public/discovery'
+import { discoveryKeys, getSupplier, getSupplierPreview, type PublicSupplier } from '@/lib/public/discovery'
 import { albumPhotos, toViewer } from '@/lib/public/viewer-photos'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { shareLink, supplierShareUrl } from '@/lib/public/share'
@@ -171,7 +171,7 @@ function OffersDialog({ supplier, focus, only, onClose, onMessage }: { supplier:
 }
 
 /** Public supplier profile, Behance profile layout (ADR-0005, UI_UX_GUIDELINES §9). */
-export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRanking | null }) {
+export function SupplierPage({ slug, more, preview }: { slug: string; more?: MoreFromRanking | null; /** ULID: the team looks at its own page, which may not be online (WP-9.35). Nothing is counted, saved or shared. */ preview?: string }) {
   const [params, setParams] = useSearchParams()
   // The server never sees the #photo-… fragment, so read it from the browser.
   const { hash } = window.location
@@ -191,7 +191,12 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
     setViewedSlug(slug)
     setViewer(null)
   }
-  const query = useQuery({ queryKey: discoveryKeys.detail(slug), queryFn: () => getSupplier(slug), enabled: !!slug })
+  const query = useQuery({
+    queryKey: preview ? discoveryKeys.preview(preview) : discoveryKeys.detail(slug),
+    queryFn: () => preview ? getSupplierPreview(preview) : getSupplier(slug),
+    enabled: !!slug,
+    ...(preview && { staleTime: 0 }), // they come here right after an edit
+  })
   // Tabs live in the URL so a shared link opens the same tab (UI_UX_GUIDELINES §7).
   const presentation = query.data?.presentation ?? 'gallery'
   const photoLink = hash.startsWith('#photo-')
@@ -214,7 +219,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   // One profile view per page load once the profile is shown (WP-2.8); the server skips members, admins and repeats.
   const viewRecorded = useRef('')
   useEffect(() => {
-    if (!query.data || viewRecorded.current === slug) return
+    if (preview || !query.data || viewRecorded.current === slug) return
     viewRecorded.current = slug
     const ref = params.get('ref')
     void recordProfileView(slug, ref === 'featured' ? params.get('place') ?? '' : undefined)
@@ -227,7 +232,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
     }
     // Came through a shared link: counted privately for the supplier's "Your shares" (owner request 2026-12-24).
     if (isShareRef(ref)) void recordShareVisit(slug, ref)
-  }, [query.data, slug, params, setParams])
+  }, [preview, query.data, slug, params, setParams])
 
   // Back from sign-in with ?save=1 (guest tapped Save): save once, then drop the param.
   const me = useMe()
@@ -247,7 +252,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   // so a shared link must never appreciate a photo for someone.
   const client = useQueryClient()
   useEffect(() => {
-    if (!query.data || me.isLoading) return
+    if (preview || !query.data || me.isLoading) return
     const id = takePendingAppreciation()
     const item = id && me.data ? query.data.portfolio.find((entry) => entry.id === id) : undefined
     if (!item?.id || item.appreciated) return
@@ -257,7 +262,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
         return client.invalidateQueries({ queryKey: discoveryKeys.detail(slug) })
       })
       .catch(() => toast('The appreciation could not be saved. Open the photo to try again.', { tone: 'error' }))
-  }, [query.data, me.isLoading, me.data, slug, client])
+  }, [preview, query.data, me.isLoading, me.data, slug, client])
 
   if (query.isPending) return <SkeletonProfile />
   if (!query.data) {
@@ -274,7 +279,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
     ['TikTok', supplier.contact.tiktok],
     ['Website', supplier.contact.website],
   ] as const
-  const own = me.data?.suppliers.some((s) => s.slug === slug) ?? false
+  const own = !!preview || (me.data?.suppliers.some((s) => s.slug === slug) ?? false)
   // The API refuses an inquiry to your own business, so do not offer the form.
   const canMessage = !!supplier.contact.messenger_url && !own
   const web = supplier.contact.website ?? supplier.contact.facebook
@@ -393,7 +398,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
         </Button>
       )}
       {/* Stacked full-width actions, Behance profile pattern. */}
-      <div className="mt-4 flex gap-2 lg:mt-3 lg:flex-col lg:gap-3">
+      {!preview && <div className="mt-4 flex gap-2 lg:mt-3 lg:flex-col lg:gap-3">
         <SaveButton slug={supplier.slug} variant="block" onNote={saveFailed} className={ACTION} />
         <Button
           type="button"
@@ -411,7 +416,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
           Share
         </Button>
         <AddToPlanButton target={{ supplier }} variant="block" className={ACTION} />
-      </div>
+      </div>}
       {/* Phones: one row that opens the same dialog. The full box would push the work off the first screens. */}
       {hasOffers && <button type="button" onClick={() => setOffers({ focus: null })} className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-lg border border-border px-4 py-2 text-left text-sm transition-colors duration-150 hover:bg-muted lg:hidden">
         <TagIcon aria-hidden="true" className="size-5 shrink-0 text-brand-strong" />
@@ -460,6 +465,13 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   )
 
   return (
+    <>
+    {preview && (
+      <div role="note" className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border bg-brand-subtle px-4 py-2 text-sm sm:px-6">
+        <p><strong>Preview.</strong> This is what customers will see. Only your team can open this page. Photos do not open here.</p>
+        <Link href={`/supplier/${slug}`} className="inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4">Back to editing</Link>
+      </div>
+    )}
     <ProfileLayout name={supplier.name} bannerUrl={supplier.cover_url} bannerSrcSet={supplier.cover_srcset} avatarUrl={supplier.logo_url} side={side}>
       <Tabs.Root value={tab} onValueChange={(next) => setTab(next as Tab)}>
       <Tabs.List aria-label="Supplier information" className={tabBarClass}>
@@ -473,7 +485,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
             <ul aria-label="Albums" className="mb-8 grid gap-x-6 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
               {albums.map((album) => (
                 <li key={album.id}>
-                  <button id={`album-${album.id}`} type="button" onClick={() => setViewer({ album: album.id })} className="group block w-full scroll-mt-24 text-left">
+                  <button id={`album-${album.id}`} type="button" disabled={!!preview} onClick={() => setViewer({ album: album.id })} className="group block w-full scroll-mt-24 text-left">
                     <span className="block aspect-[4/3] overflow-hidden rounded bg-muted">
                       {album.cover ? (
                         <FadeImage src={album.cover.url} srcSet={album.cover.srcset ?? undefined} sizes={IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover group-hover:scale-[1.02] group-focus-visible:scale-[1.02]" />
@@ -504,12 +516,12 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
               {loose.map((item, index) => (
                 <li key={item.id ?? item.image_url}>
                   {item.video ? (
-                    <button id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setViewer({ index })} aria-label={`Play video: ${item.caption ?? supplier.name}`} className="group relative block aspect-[4/3] w-full scroll-mt-24 overflow-hidden rounded bg-foreground text-white">
+                    <button id={item.id ? `photo-${item.id}` : undefined} type="button" disabled={!!preview} onClick={() => setViewer({ index })} aria-label={`Play video: ${item.caption ?? supplier.name}`} className="group relative block aspect-[4/3] w-full scroll-mt-24 overflow-hidden rounded bg-foreground text-white">
                       {/* Branded placeholder: third-party thumbnails are never hotlinked (UI_UX §19). */}
                       <span className="flex h-full items-center justify-center"><PlayIcon aria-hidden="true" className="size-10" /></span>
                     </button>
                   ) : (
-                    <button id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setViewer({ index })} className="group relative block aspect-[4/3] w-full scroll-mt-24 overflow-hidden rounded bg-muted">
+                    <button id={item.id ? `photo-${item.id}` : undefined} type="button" disabled={!!preview} onClick={() => setViewer({ index })} className="group relative block aspect-[4/3] w-full scroll-mt-24 overflow-hidden rounded bg-muted">
                       <FadeImage
                         src={item.image_url ?? undefined}
                         srcSet={item.srcset ?? undefined}
@@ -599,9 +611,9 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
                 ))}
               </div>
             )}
-            <button type="button" onClick={() => setReportOpen(true)} className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground underline hover:text-foreground">
+            {!preview && <button type="button" onClick={() => setReportOpen(true)} className="mt-6 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground underline hover:text-foreground">
               <FlagIcon aria-hidden="true" className="size-4" /> Report this profile
-            </button>
+            </button>}
           </div>
           <aside className="self-start rounded-lg border border-border p-5">
             <h2 className="font-semibold">Contact information</h2>
@@ -672,6 +684,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
       {inquiryOpen && canMessage && <SupplierInquiryDialog supplier={supplier} interest={offer?.interest} returnTo={offer?.opener} onClose={() => { setInquiryOpen(false); setOffer(undefined) }} />}
       {reportOpen && <ReportDialog target={{ type: 'supplier', slug: supplier.slug }} subject="this profile" onClose={() => setReportOpen(false)} />}
     </ProfileLayout>
+    </>
   )
 }
 

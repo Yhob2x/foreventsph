@@ -143,7 +143,7 @@ Route::prefix('supplier')->middleware(['active', 'role.page:supplier,/supplier/l
     // Plan notices link here (WP-4.2).
     Route::get('/plan', [PageController::class, 'supplierTab'])->defaults('tab', 'plan');
     Route::get('/{slug}/{tab?}', [PageController::class, 'business'])
-        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'promo', 'verification', 'dashboard', 'recognition', 'plan'])
+        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'promo', 'verification', 'dashboard', 'recognition', 'plan', 'preview'])
         ->name('supplier.business');
 });
 

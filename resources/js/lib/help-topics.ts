@@ -37,6 +37,7 @@ const TOPICS = [
   ] },
   { id: 'profile', title: 'Your profile', items: [
     { id: 'change-profile', q: 'How do I change my name, categories or towns?', a: 'Open your profile and press Edit profile info. Save each section. Customers see most changes right away. A new name or Facebook link hides the Verified badge until we check the business again.', words: 'edit update area address link' },
+    { id: 'preview', q: 'Can I see my profile before it is online?', a: 'Yes. Open your profile and press Preview my profile. Only you and your team can open it. It shows what customers will see; photos do not open there.', words: 'preview look draft' },
     { id: 'personal-facebook', q: 'Do I need a Facebook Page?', a: 'No. The link of your personal Facebook profile works too. Customers message you there in Messenger, so use a profile you read often.', words: 'messenger link fb' },
     { id: 'pause', q: 'Can I take my profile offline for a while?', a: 'Yes. Press Edit profile info, open Manage business and press Pause my profile. Customers cannot find you, and nothing is deleted. You put it back online yourself.', words: 'pause hide vacation close stop' },
     { id: 'second-business', q: 'Can I list a second business?', a: 'Yes. Press Edit profile info, open Manage business and use Add another business. Each business has its own photos, plan and inquiries.', words: 'another multiple brand' },
@@ -75,7 +76,7 @@ const TOPICS = [
     { id: 'report', q: 'How do I report something that is wrong?', a: 'Use Report on the photo, the message or the shared plan, or Report this profile at the bottom of a supplier’s page. An admin checks it.', words: 'scam fake abuse stolen copyright' },
   ] },
   { id: 'problems', title: 'Problems', items: [
-    { id: 'no-emails', q: 'I do not get emails from foreventsPh.', a: 'Look in your spam folder. We send email only for important things, like a new offer or a decision about your business. Everything else is under the bell at the top when you are signed in.', words: 'notification missing' },
+    { id: 'no-emails', q: 'I do not get emails from foreventsPh.', a: 'Look in your spam folder. We send email only for important things, like a new offer, an answer to your inquiry or a decision about your business. Everything else is under the bell at the top when you are signed in.', words: 'notification missing' },
     { id: 'page-fails', q: 'A page does not load or a button does nothing.', a: 'Check your connection, then load the page again. If it still fails, tell us below which page it was and what you pressed.', words: 'error bug broken slow offline' },
   ] },
 ] as const satisfies readonly Topic[]

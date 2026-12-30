@@ -86,7 +86,9 @@ class InquiryMessageService
             // One notice until the other side opens the thread, so a burst of messages is not a burst of notices.
             if (! $alreadyWaiting) {
                 $what = $on instanceof LeadDistribution ? 'offer' : 'inquiry';
-                $this->notify($locked, $side->other(), "{$what}.message", "New message on an {$what}", $side === InquiryMessageSender::Customer
+                // A supplier's answer to an inquiry is also emailed (WP-9.35), so it has a type of its own.
+                $type = $what === 'inquiry' && $side === InquiryMessageSender::Supplier ? 'inquiry.reply' : "{$what}.message";
+                $this->notify($locked, $side->other(), $type, "New message on an {$what}", $side === InquiryMessageSender::Customer
                     ? "A customer sent {$locked->supplier->name} a message on ".($what === 'offer' ? 'your offer.' : 'their inquiry.')
                     : "{$locked->supplier->name} sent you a message on ".($what === 'offer' ? 'their offer.' : 'your inquiry.'));
             }
@@ -97,7 +99,7 @@ class InquiryMessageService
         return response()->json(['data' => new InquiryMessageResource($message)], 201);
     }
 
-    /** In-app only (OD-16 open), and never the message text (REQ-M19-02). */
+    /** In the app, and by email for the types in InAppNotice::EMAILED; never the message text (REQ-M19-02). */
     public function notify(SupplierInquiry|LeadDistribution $on, InquiryMessageSender $recipient, string $type, string $title, string $body): void
     {
         if ($recipient === InquiryMessageSender::Customer) {

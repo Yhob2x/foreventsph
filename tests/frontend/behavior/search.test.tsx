@@ -79,7 +79,7 @@ describe('Search results say how the words were read (WP-9.8)', () => {
 
 describe('Suggestions while typing (WP-9.8)', () => {
   it('asks once per pause, and the arrow keys choose', async () => {
-    suggest({ terms: ['photography'], suppliers: [{ slug: 'photo-house', name: 'Photo House', category: 'Photography' }] })
+    suggest({ terms: ['photography'], suppliers: [{ slug: 'photo-house', name: 'Photo House', category: 'Photography', location: 'Kabankalan City', logo_url: null }] })
     const { router } = renderRoute('/')
     const input = await box()
     await userEvent.type(input, 'photogr')
@@ -93,17 +93,30 @@ describe('Suggestions while typing (WP-9.8)', () => {
   })
 
   it('opens a suggested supplier; Escape closes the list and keeps the text', async () => {
-    suggest({ suppliers: [{ slug: 'photo-house', name: 'Photo House', category: 'Photography' }] })
+    suggest({ suppliers: [{ slug: 'photo-house', name: 'Photo House', category: 'Photography', location: 'Kabankalan City', logo_url: null }] })
     const { router } = renderRoute('/')
     const input = await box()
     await userEvent.type(input, 'photo')
-    await screen.findByRole('option', { name: /Photo House/ })
+    // Picture (or first letter), name, business type and place (owner request 2026-12-31).
+    const row = await screen.findByRole('option', { name: /Photo House/ })
+    // The place is in the row twice: beside the type on phones, at the right on wider screens; CSS shows one.
+    expect(row).toHaveTextContent('PPhoto HousePhotography · Kabankalan CityKabankalan City')
+    expect(row.querySelector('img')).toBeNull()
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
     expect(input).toHaveValue('photo')
     await userEvent.keyboard('{ArrowDown}')
     await userEvent.click(await screen.findByRole('option', { name: /Photo House/ }))
     expect(router.state.location.pathname).toBe('/suppliers/photo-house')
+  })
+
+  it('shows the picture of a supplier, and only what is known about it', async () => {
+    suggest({ suppliers: [{ slug: 'photo-house', name: 'Photo House', category: null, location: null, logo_url: '/storage/logo.webp' }] })
+    renderRoute('/')
+    await userEvent.type(await box(), 'photo')
+    const row = await screen.findByRole('option', { name: 'Photo House' })
+    expect(row.querySelector('img')).toHaveAttribute('src', '/storage/logo.webp')
+    expect(row).toHaveTextContent(/^Photo House$/)
   })
 
   it('searches the typed words when suggestions never arrive', async () => {

@@ -13,11 +13,14 @@ use App\Models\InquiryMessage;
 use App\Models\Supplier;
 use App\Models\SupplierInquiry;
 use App\Models\User;
+use App\Notifications\InAppNotice;
+use App\Notifications\NoticeMail;
 use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\PublicPortfolioFixtures;
 use Tests\TestCase;
@@ -327,10 +330,18 @@ class InquiryMessagesApiTest extends TestCase
         $this->customerSays('PRIVATE-TEXT three');
         $this->assertSame(2, $this->owner->notifications()->count());
 
+        Notification::fake();
         $this->supplierSays('PRIVATE-TEXT reply');
-        $notice = $this->customer->notifications()->sole();
-        $this->assertSame("/account/inquiries?inquiry={$this->inquiry->ulid}", $notice->data['link']);
-        $this->assertStringNotContainsString('PRIVATE-TEXT', json_encode($notice->data));
+        $this->supplierSays('PRIVATE-TEXT reply two');
+        // One email until the customer reads; a customer's message is not emailed to the supplier (WP-9.35).
+        Notification::assertSentToTimes($this->customer, NoticeMail::class, 1);
+        Notification::assertSentTo($this->customer, NoticeMail::class, fn (NoticeMail $mail): bool => ! str_contains($mail->body, 'PRIVATE-TEXT'));
+        $this->customerSays('PRIVATE-TEXT four');
+        Notification::assertNotSentTo($this->owner, NoticeMail::class);
+        Notification::assertSentToTimes($this->customer, InAppNotice::class, 1);
+        Notification::assertSentTo($this->customer, InAppNotice::class, fn (InAppNotice $notice): bool => $notice->type === 'inquiry.reply'
+            && $notice->link === "/account/inquiries?inquiry={$this->inquiry->ulid}"
+            && ! str_contains(json_encode($notice->toArray($this->customer)), 'PRIVATE-TEXT'));
     }
 
     public function test_lists_can_be_narrowed_to_the_inquiry_a_notice_links_to(): void

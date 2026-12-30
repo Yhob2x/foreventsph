@@ -2,7 +2,7 @@
 
 **Date:** 31 December 2026. **Code:** commit `bf1ec30`. **Changed by the audit:** nothing.
 
-> **Update, same day:** the owner approved roadmap steps 1 and 2. They are built in WP-9.34: SS-01 to SS-04, SS-07, SS-08 and SS-12 to SS-15. Open: SS-05, SS-06, SS-09, SS-10 and SS-11. The text below describes the state before.
+> **Update, same day:** the owner approved roadmap steps 1 and 2. They are built in WP-9.34: SS-01 to SS-04, SS-07, SS-08 and SS-12 to SS-15. Step 3 is built in WP-9.35: SS-05, SS-06, SS-09 and SS-11. Open: SS-10. The text below describes the state before.
 
 ## Answer
 

@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api\Supplier;
 
+use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Supplier\StoreSupplierBusinessRequest;
 use App\Http\Requests\Supplier\UpdateSupplierProfileRequest;
+use App\Http\Resources\Public\PublicSupplierResource;
 use App\Http\Resources\Supplier\SupplierBusinessResource;
 use App\Models\ModerationAction;
 use App\Models\Supplier;
@@ -55,6 +57,14 @@ class BusinessController extends Controller
         Gate::authorize('view', $supplier);
 
         return $this->resource($request, $supplier)->response();
+    }
+
+    /** The public profile for its own team, also while it is not online (WP-9.35). */
+    public function preview(Supplier $supplier, SupplierDiscoveryController $public): PublicSupplierResource
+    {
+        Gate::authorize('view', $supplier);
+
+        return $public->profile($supplier);
     }
 
     public function update(UpdateSupplierProfileRequest $request, Supplier $supplier): JsonResponse

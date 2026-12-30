@@ -2,6 +2,7 @@
 
 namespace App\Services\Discovery;
 
+use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\CategoryAttributeOption;
 use App\Models\SearchLog;
 use App\Models\Supplier;
@@ -78,8 +79,8 @@ class SearchGuide
         $suppliers = trim($like, '%') === '' ? new Collection : Supplier::query()->publiclyEligible()->where('name', 'like', $like)
             ->orderByRaw('CASE WHEN name LIKE ? THEN 0 ELSE 1 END', [$start])
             ->tap(SearchQuery::orderByFairness(...))
-            ->with(['categories' => fn ($q) => $q->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order')])
-            ->limit(4)->get(['suppliers.id', 'slug', 'name']);
+            ->with(['logo', 'baseLocation' => fn ($q) => $q->where('locations.is_active', true), 'categories' => fn ($q) => $q->where('supplier_categories.is_active', true)->orderBy('supplier_category_assignments.sort_order')])
+            ->limit(4)->get(['suppliers.id', 'slug', 'name', 'logo_media_asset_id', 'base_location_id']);
         $terms = [
             ...($search->corrected() ? [$search->used] : []),
             ...($search->suggestion !== null ? [$search->suggestion] : []),
@@ -89,7 +90,10 @@ class SearchGuide
         return [
             'terms' => array_slice(array_values(array_unique(array_diff($terms, [mb_strtolower($text)]))), 0, 3),
             'categories' => $this->cards($categories),
-            'suppliers' => $suppliers->map(fn (Supplier $s): array => ['slug' => $s->slug, 'name' => $s->name, 'category' => $s->categories->first()?->name])->all(),
+            'suppliers' => $suppliers->map(fn (Supplier $s): array => [
+                'slug' => $s->slug, 'name' => $s->name, 'category' => $s->categories->first()?->name,
+                'location' => $s->baseLocation?->name, 'logo_url' => PublicSupplierResource::publicMediaUrl($s->logo),
+            ])->all(),
             'popular' => [],
         ];
     }
