@@ -2,6 +2,28 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-30 - Edit profile info shows one section at a time (WP-9.30)
+
+- **Owner request:** the window is no longer one long page. Its sections are tabs: a list at the left on a computer, a row that scrolls sideways on a phone. Pause, add another business and delete business stand together under Manage business. No migration; run `npm run build`.
+- The title, the tabs and the Save button of a long form stay in view. Text that is not saved stays when another tab is opened, and that tab gets a dot. Closing still asks first.
+- Links to a section (`?edit=contact`) open its tab.
+
+## 2026-12-30 - One template for update emails (WP-9.28)
+
+- **Owner request:** update emails (notices, admin messages to suppliers, Help answers) share one foreventsPh look: the name, the title, the text, a button to the page it is about, and a footer that says not to reply and links to Help. A plain-text version goes with each. No migration.
+- **Owner decision:** a confirmed payment, for Pro or a featured week, is now also emailed to the business's members with a confirmed email address. A payment that is not confirmed and a refund stay in-app only.
+- **Owner decision:** fewer emails, because all mail goes through one free Gmail account. Emailed notices are now only: new inquiry, new event request lead, proposal accepted, payment confirmed and profile published (suppliers), new proposal (customers), and an answer on a support ticket. Every other notice stays in-app. Help answers to visitors, messages an admin writes to suppliers, password reset and email check are still sent.
+- An admin's message is still plain text without a button. The password reset and email check emails keep Laravel's layout.
+
+## 2026-12-30 - Pay with the GCash QR code and send the receipt (WP-4.10)
+
+- **Owner decision:** Pro costs ₱299 a month or ₱2,990 a year (₱399 and ₱3,990 before). A price an admin changed is kept, and a payment already sent or a plan already paid keeps its price (BR-221, BR-226, OD-04).
+- **Has a migration:** back up the database, then run `php artisan migrate` and `npm run build`.
+- **Pay window, for Pro and a featured week:** the QR code with four steps and "Save QR picture", then the receipt and "Send for approval". The receipt picture is required; the reference number is optional. The choice between GCash and bank transfer is gone: the InstaPay code works from GCash, Maya and bank apps.
+- **Admin:** Payments shows "View receipt" next to the reference; opening it is recorded. Confirm and Reject work as before.
+- **The QR picture** is uploaded, replaced or removed under Plans by a super admin. It is a private file on the server and is not in the repository. The payment instructions still switch payments on and off.
+- **Receipts** are private files for admins who check payments and the business owner. The Privacy Notice says so. How long they are kept is TBD (legal review).
+
 ## 2026-12-30 - Photos sent together become one album (WP-9.27)
 
 - **Owner request:** many photos of one event are one picture on the profile, and opening it shows all of them. No migration; run `npm run build`.

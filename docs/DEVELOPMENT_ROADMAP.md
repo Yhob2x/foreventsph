@@ -146,6 +146,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-4.7 | Fair billing: two plans (Free, Pro ₱399 or ₱3,990 a year), a payment never loses days, refund that can take time back, income per month, promo templates by ranking only in the top 3 of 20 (spec `docs/superpowers/specs/2026-12-25-paid-plans-worth-buying-design.md`) | M26, M27 | Done in code and tests on branch `wp-4.7-paid-plans`; owner check open (`progress/HANDOFF.md` step 0z21) | WP-4.2 |
 | WP-4.8 | Pro saves work: saved replies, branded quotations, 14-day free trial, "Introducing Pro" window (same spec) | M26, M27 | Done in code and tests on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z22) | WP-4.7 |
 | WP-4.9 | Featured weeks a supplier buys, ₱99 each (same spec) | M28 | Done in code and tests on `main`, pushed; owner check open (`progress/HANDOFF.md` step 0z23) | WP-4.7 |
+| WP-4.10 | Pay with the GCash QR code, receipt picture, Pro ₱299 or ₱2,990 a year (spec `docs/superpowers/specs/2026-12-30-gcash-qr-payment-design.md`) | M27 | Done in code and tests, not committed; owner check open (`progress/HANDOFF.md` step 0z42) | WP-4.7 |
 
 **Exit gate:** pricing and terms approved; payment idempotency tests pass.
 
@@ -208,6 +209,8 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.25 | Faster first visit: less script before a page shows, own request client instead of Axios | Owner request 2026-12-28 | Done in code and tests | WP-9.24 |
 | WP-9.26 | Supplier photos on Google Drive: `photos:to-drive` and `photos:from-drive`, same photo addresses | Owner request 2026-12-30, ADR-0010 | Done in code and tests. Tried with the real Drive on 2026-12-30: 9 photos (27 files) moved and shown from the local site. Owner check `progress/HANDOFF.md` step 0z40 | WP-9.25 |
 | WP-9.27 | Photos sent together become one album; an album is one picture on the profile and in Explore, and opens as a masonry window | Owner request 2026-12-30 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z41 | WP-2.10 |
+| WP-9.28 | One foreventsPh template for update emails, marked as no-reply | Owner request 2026-12-30 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z43 | WP-9.14 |
+| WP-9.30 | Edit profile info shows one section at a time, in tabs | Owner request 2026-12-30 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z44 | WP-2.10 |
 
 ---
 
