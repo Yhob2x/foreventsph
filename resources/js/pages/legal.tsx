@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/react'
 import { usePageTitle } from '@/hooks/use-page-title'
 
 // DRAFT legal text (OD-11): written from MASTER_BLUEPRINT §14, BUSINESS_RULES and the implemented API.
-// Not legally reviewed. Real users wait for owner and legal sign-off and a named privacy contact.
+// Not legally reviewed. Real users wait for legal sign-off.
 const UPDATED = '31 December 2026'
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
@@ -25,7 +25,7 @@ function LegalPage({ title, children }: { title: string; children: ReactNode }) 
 
 const contactLine = (
   <p>
-    Our privacy contact will be published on the <Link href="/contact" className="font-medium text-brand-strong underline-offset-4 hover:underline">Contact page</Link> before launch.
+    For privacy questions and requests, write to <a href="mailto:foreventsph@gmail.com" className="font-medium text-brand-strong underline-offset-4 hover:underline">foreventsph@gmail.com</a>.
   </p>
 )
 
@@ -40,13 +40,19 @@ export function TermsPage() {
           to any agreement between them. An inquiry is not a booking. Suppliers can pay foreventsPh for a plan or a featured
           week (section 8).
         </p>
+        <p>
+          By creating an account you accept these terms. They also apply when you send an inquiry without an account. You must
+          be at least 18 years old. If you are younger, ask a parent or guardian to use foreventsPh for you.
+        </p>
       </section>
       <section>
-        <h2>2. Supplier accounts</h2>
+        <h2>2. Accounts</h2>
+        <p>You sign in with your Google account, keep it secure and use your real name. You can download your data and delete your account on your account page at any time.</p>
+        <p>If you have a supplier account:</p>
         <ul>
-          <li>You sign in with your Google account and keep it secure.</li>
           <li>The business information, services, packages and prices you publish must be true and kept up to date.</li>
-          <li>You may upload only photos you own or have permission to use.</li>
+          <li>You may upload only photos you own or have permission to use. If people can be recognized in them, you need their permission too.</li>
+          <li>Your photos and texts stay yours. You allow foreventsPh to store them, resize them and show them on foreventsPh and in link previews while they are published. We use them in our own social media posts only if you agree to that separately.</li>
           <li>A public profile needs a link to your Facebook Page or profile, because customers continue the conversation with you in Messenger.</li>
           <li>You reply to inquiries yourself and are responsible for the services you agree to provide.</li>
         </ul>
@@ -83,7 +89,11 @@ export function TermsPage() {
         <h2>6. Moderation</h2>
         <p>
           foreventsPh may review, hide or remove content and suspend businesses or accounts that break these terms. Admin
-          decisions are recorded with a reason.
+          decisions are recorded with a reason. You can read the reason, and for most decisions you can ask us once to review it.
+        </p>
+        <p>
+          If you see something false, copied or harmful, use the Report button. If your photo is used without your
+          permission, report it or write to us in the Help chat, and we will check it.
         </p>
       </section>
       <section>
@@ -114,12 +124,22 @@ export function TermsPage() {
         <h2>9. Responsibility</h2>
         <p>
           Arrangements, prices and payments for an event are between customers and suppliers. foreventsPh is provided as it is and is
-          not responsible for a supplier's services or a customer's conduct, as far as Philippine law allows.
+          not responsible for a supplier's services or a customer's conduct, as far as Philippine law allows. We work to keep
+          it running, but we cannot promise that it is always available or free of errors.
+        </p>
+        <p>
+          Before you pay a supplier, check who you deal with and agree in writing on the price, the date and what happens if
+          one of you cancels. If something goes wrong, talk to each other first. You can report the supplier or customer to us.
+          Nothing in these terms takes away your rights as a consumer.
         </p>
       </section>
       <section>
         <h2>10. Changes and contact</h2>
-        <p>We will post changes to these terms on this page. These terms follow the laws of the Philippines.</p>
+        <p>
+          We will post changes to these terms on this page with a new date. We announce important changes on
+          foreventsPh before they start. These terms follow the laws of the Philippines, and its courts decide disputes.
+        </p>
+        <p>For questions about these terms, use the Help chat on the <Link href="/contact" className="font-medium text-brand-strong underline-offset-4 hover:underline">Contact page</Link>.</p>
         {contactLine}
       </section>
     </LegalPage>
@@ -159,8 +179,17 @@ export function PrivacyPage() {
           <li>To deliver your inquiry to the supplier you chose.</li>
           <li>To send your event request to suppliers that fit it, so they can make you an offer.</li>
           <li>To verify that businesses are real.</li>
+          <li>To check payments for plans and featured weeks.</li>
+          <li>To tell you about replies, offers, payments and decisions, in the app and sometimes by email.</li>
+          <li>To count visits and searches, so suppliers and we can see what is useful. These counts do not show who you are.</li>
           <li>To keep foreventsPh secure and stop spam.</li>
         </ul>
+        <p>
+          We use your data because you agreed to it, because we need it for the service you asked for, because the law requires
+          it, or because we need it to keep foreventsPh safe. You can take back your agreement at any time by deleting your
+          account or writing to us. That does not change what was already shared before.
+        </p>
+        <p>A computer chooses which suppliers fit an event request, by service, place, date, number of guests and budget. It does not judge customers.</p>
       </section>
       <section>
         <h2>4. Who can see it</h2>
@@ -175,6 +204,8 @@ export function PrivacyPage() {
           <li>A payment receipt is private: only the business owner and foreventsPh administrators can open it.</li>
           <li>A help chat is private: only you and foreventsPh administrators can open it and its files.</li>
           <li>Google handles sign-in. Photos suppliers publish may be stored in foreventsPh's Google Drive. An email provider delivers our emails. Messenger is run by Meta: what you send there follows Meta's privacy policy.</li>
+          <li>These companies may keep data on computers outside the Philippines.</li>
+          <li>We give data to the authorities only when the law requires it.</li>
           <li>We do not sell personal data, show outside ads, or use outside analytics tools. Featured places are paid for by suppliers and labelled.</li>
         </ul>
       </section>
@@ -190,6 +221,9 @@ export function PrivacyPage() {
           <li>Event plans: while your account exists. A deleted plan is erased after 30 days.</li>
           <li>Deleted businesses: contact details, texts, services, packages and photo files are erased after 30 days. The business name and payment records, with their receipts, stay.</li>
           <li>Verification proof: deleted 90 days after the decision.</li>
+          <li>Notices in the app: 90 days after you read them, or 180 days if you do not.</li>
+          <li>Payment records and receipts: as long as Philippine tax law requires. The exact period is not decided yet.</li>
+          <li>Reports, admin decisions and the record of admin actions: the period is not decided yet.</li>
           <li>Raw IP addresses in server logs: 30 days or less, to be set on the server before launch.</li>
         </ul>
       </section>
@@ -204,20 +238,30 @@ export function PrivacyPage() {
       <section>
         <h2>8. Your rights</h2>
         <p>
-          You can ask to access, correct, delete or get a copy of your personal data, and object to how it is used. You can
-          also complain to the National Privacy Commission. Send requests to our privacy contact once it is published.
+          You have the right to be informed, to see your data, to correct it, to have it deleted or blocked, to object to how it
+          is used, to get a copy you can take with you, and to be paid for harm caused by wrong use of it. You can complain to the
+          National Privacy Commission.
+        </p>
+        <p>
+          You can download your data and delete your account yourself on your account page. For anything else, also when you have
+          no account, write to our privacy contact (section 1).
+        </p>
+        <p>
+          If a customer put your name on a guest list or a photo shows you, you have the same rights. Accounts are for people
+          of 18 and older. Event photos and guest lists can include children: whoever adds them needs permission from a parent
+          or guardian, and a parent or guardian can ask us to remove them.
         </p>
       </section>
       <section>
         <h2>9. Security</h2>
         <p>
           We limit access to personal data and record admin actions. If a breach puts your data at risk, we will notify the
-          National Privacy Commission within 72 hours, as the law requires.
+          National Privacy Commission and the people affected within 72 hours, as the law requires.
         </p>
       </section>
       <section>
         <h2>10. Changes</h2>
-        <p>We will post changes to this notice on this page with a new date.</p>
+        <p>We will post changes to this notice on this page with a new date, and announce important changes on foreventsPh.</p>
       </section>
     </LegalPage>
   )

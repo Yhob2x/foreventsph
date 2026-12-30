@@ -24,7 +24,7 @@ Ticked items were proved in this audit. Everything else is open.
 - [x] No government ID is collected
 - [ ] Terms, privacy notice and consent texts approved by a lawyer (H-01)
 - [x] The draft privacy notice describes event requests and the missing items (H-03, M-08); a lawyer must still approve it
-- [ ] Privacy contact published
+- [x] Privacy contact published (`foreventsph@gmail.com`)
 - [ ] Data protection registration duties checked with the lawyer
 
 ## Server

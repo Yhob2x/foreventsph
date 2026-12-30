@@ -5,6 +5,8 @@ All significant changes and decisions. Newest first. Dates in Asia/Manila.
 ## 2026-12-31 - Draft terms for plans and refunds (WP-9.33)
 
 - **Owner request:** the draft Terms have a section 8 on price, payment, trial, renewal, cancelling and refunds for plans and featured weeks. It follows what the app does. **The refund rule for a plan is a proposal** that the owner and a lawyer must approve (OD-11): money back when it was paid twice or too much, when the plan could not start, or when foreventsPh stops the plan; otherwise a period that has started is not refunded.
+- The draft Terms and Privacy Notice are complete as far as we can write them without a lawyer: age, who owns photos, reviews of decisions, advice before paying a supplier, the reasons for using data, storage abroad, every right of the Data Privacy Act, and more keeping periods. They still say that no lawyer has approved them. The six consent texts were compared with the code, are correct and stay as they are.
+- **Owner decision:** `foreventsph@gmail.com` is the privacy contact on the Contact page, the Terms and the Privacy Notice (OD-11).
 - The GitHub checks also run the PHP tests on MySQL 8, the database of production (job `test-mysql`).
 - The Terms and the About page no longer say that foreventsPh takes no payments at all. The stored consent text is unchanged. No migration; run `npm run build`.
 

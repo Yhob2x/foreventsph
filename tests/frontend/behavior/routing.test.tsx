@@ -40,19 +40,19 @@ describe('routing and layout', () => {
   it.each([
     ['/terms', 'foreventsPh Terms of Use'],
     ['/privacy', 'foreventsPh Privacy Notice'],
-  ])('renders %s as a labeled draft with no invented contact address', (path, heading) => {
+  ])('renders %s as a labeled draft with the privacy contact', (path, heading) => {
     renderRoute(path)
 
     expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
     expect(screen.getByRole('note')).toHaveTextContent('Draft, pending legal review.')
-    expect(screen.getByRole('main')).not.toHaveTextContent('@')
+    expect(screen.getByRole('link', { name: 'foreventsph@gmail.com' })).toHaveAttribute('href', 'mailto:foreventsph@gmail.com')
   })
 
-  it('renders the Contact page without an invented contact address', async () => {
+  it('renders the Contact page with the privacy contact', async () => {
     renderRoute('/contact')
 
     expect(screen.getByRole('heading', { level: 1, name: 'Contact' })).toBeInTheDocument()
-    expect(screen.getByRole('main')).not.toHaveTextContent('@')
+    expect(screen.getByRole('link', { name: 'foreventsph@gmail.com' })).toHaveAttribute('href', 'mailto:foreventsph@gmail.com')
     await waitFor(() => expect(document.title).toBe('Contact | foreventsPh'))
   })
 

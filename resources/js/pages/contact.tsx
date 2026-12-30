@@ -3,7 +3,7 @@ import { HelpChat } from '@/components/help/help-chat'
 import { Button } from '@/components/ui/button'
 import { usePageTitle } from '@/hooks/use-page-title'
 
-// The privacy (DPO) contact is an open owner decision (OD-11); never show an invented address. Notices about an answer link here.
+// The privacy contact was chosen by the owner (OD-11, 2026-12-31). Notices about an answer link here.
 export function ContactPage() {
   usePageTitle('Contact')
 
@@ -20,7 +20,7 @@ export function ContactPage() {
       <HelpChat />
       <h2 className="mt-8 text-lg font-semibold">Privacy requests</h2>
       <p className="mt-2 text-muted-foreground">
-        A contact address for privacy requests under the Data Privacy Act of 2012 will be published here before launch.
+        To see, correct or delete your personal data under the Data Privacy Act of 2012, write to <a href="mailto:foreventsph@gmail.com" className="font-medium text-brand-strong underline-offset-4 hover:underline">foreventsph@gmail.com</a>. With an account, you can also download your data and delete the account on your account page.
       </p>
     </div>
   )

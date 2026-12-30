@@ -19,7 +19,7 @@ Read this first, then `CLAUDE.md` (especially working rules 7–10). The governi
 |---|---|---|
 | OD-16 mail provider | WP-2.7, email part | Real delivery for admin password resets, email address checks and admin messages; then which notices also go by email. The provider's keys go only in `.env` |
 | OD-09 hosting and OD-01 domain | Launch (§6) | Production setup: queue worker, cron, HTTPS, storage, backups. Search engines stay blocked until launch |
-| OD-11 lawyer and privacy contact | WP-1.11, WP-4.6 | The approved Terms, Privacy and consent texts replace the drafts; Contact shows the privacy contact |
+| OD-11 lawyer and privacy contact | WP-1.11, WP-4.6 | The approved Terms, Privacy and consent texts replace the drafts |
 | OD-12 monitoring | Launch (§6) | Error and uptime alerts |
 | OD-06 payment gateway | WP-4.3 | Online payment. Not needed to launch: payments are confirmed by hand now |
 | OD-19 order of towns | Opening a town after the six launch towns (BR-046) | Nothing: an admin opens it in Locations |
@@ -465,7 +465,7 @@ This section was removed in `a333fe5` while §0 still pointed to it; it is resto
 **Owner decisions needed first:**
 
 1. **OD-09 hosting and OD-01 domain.** Needs PHP 8.4 with `gd` and `intl`, MySQL 8 or MariaDB, a long-running queue worker, a cron for `schedule:run`, HTTPS, and image storage (local disk or S3-compatible). A small VPS fits; plain shared hosting struggles with the queue worker.
-2. **OD-11 legal.** A lawyer reviews `/terms`, `/privacy` and the consent texts (all still `draft-v1`). Name a privacy (DPO) contact.
+2. **OD-11 legal.** A lawyer reviews `/terms`, `/privacy` and the consent texts (all still `draft-v1`). The privacy contact is `foreventsph@gmail.com` (owner, 2026-12-31).
 3. **OD-16 mail provider.** Mail only goes to the log file now, so admin password reset emails and admin emails to suppliers are not delivered (KI-013).
 4. **OD-12 monitoring:** tools for errors and uptime.
 5. **KI-009:** allow the Have I Been Pwned password check (external call; it only affects admin passwords).

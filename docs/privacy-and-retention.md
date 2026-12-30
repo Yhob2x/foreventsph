@@ -34,7 +34,7 @@ Transparency, legitimate purpose, proportionality (collect only what is needed),
 - Data-subject rights: access, correction, deletion and data export via account settings plus a privacy contact address [R].
 - A privacy notice and terms are published **before** any real personal data is collected [R].
 - Breach notification to the NPC within 72 hours, per `SECURITY_GUIDELINES.md` [R].
-- Data Protection Officer contact: **TBD** (OD-11).
+- Privacy contact: `foreventsph@gmail.com` (owner, 2026-12-31). Naming a Data Protection Officer: **TBD** (OD-11).
 
 ## 4. Implementation status (2026-12-24)
 
