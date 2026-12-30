@@ -7,6 +7,8 @@ use App\Enums\MediaProcessingStatus;
 use App\Models\MediaAsset;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -24,6 +26,36 @@ final class DrivePhotos
     public static function ids(MediaAsset $asset): array
     {
         return array_values(array_filter(array_column($asset->variants ?? [], 'drive_id')));
+    }
+
+    /** Null when the file is not on Drive any more, for example deleted there by hand. */
+    public function fetch(string $driveId): ?string
+    {
+        $bytes = $this->drive->download($driveId);
+        if ($bytes === null) {
+            report(new RuntimeException("Photo {$driveId} is missing on Google Drive."));
+        }
+
+        return $bytes;
+    }
+
+    /** Keeps a temporary copy for the web server to answer with. False when the photo may not be seen by everyone any more. */
+    public function keepCopy(MediaAsset $asset, string $name, string $bytes): bool
+    {
+        // Locked, so a photo being hidden right now is seen here, or its hiding deletes this copy.
+        return DB::transaction(function () use ($asset, $name, $bytes): bool {
+            $variant = MediaAsset::query()->whereKey($asset->id)->lockForUpdate()->first()?->variants[$name] ?? null;
+            if (! isset($variant['path'], $variant['drive_id']) || ($variant['disk'] ?? 'public') !== 'public') {
+                return false;
+            }
+            // Moved into place, so nobody receives half a photo.
+            $temporary = $variant['path'].'.'.Str::random(8);
+            if (Storage::disk('public')->put($temporary, $bytes)) {
+                Storage::disk('public')->move($temporary, $variant['path']);
+            }
+
+            return true;
+        });
     }
 
     /** Uploads each local version and deletes the local file once Drive has it and its id is saved. */

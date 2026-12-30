@@ -7,9 +7,11 @@ use App\Http\Controllers\RankingController;
 use App\Http\Controllers\SearchEngineController;
 use App\Http\Controllers\ShareCardController;
 use App\Http\Controllers\SharePreviewController;
+use App\Http\Controllers\SupplierPhotoController;
 use App\Models\ConsentText;
 use App\Services\EventRequests\EventRequestService;
 use App\Services\Proposals\ContactShareService;
+use App\Support\Media\DrivePhotos;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
@@ -27,6 +29,10 @@ use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 | session (hybrid loading). Data endpoints keep their own authorization.
 |
 */
+
+// Photos on Google Drive (ADR-0010) and hidden ones; the web server answers when the file is in public storage.
+Route::get('/storage/suppliers/{supplier}/{collection}/{asset}/{file}', SupplierPhotoController::class)->withoutMiddleware('web')
+    ->whereIn('collection', array_column(DrivePhotos::COLLECTIONS, 'value'))->whereIn('file', ['thumb.webp', 'card.webp', 'large.webp'])->name('supplier-photo');
 
 // Public pages.
 Route::get('/', [PageController::class, 'home'])->name('home');

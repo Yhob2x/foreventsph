@@ -15,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use RuntimeException;
 use Tests\Concerns\PublicPortfolioFixtures;
 use Tests\TestCase;
@@ -220,6 +221,80 @@ class PhotosOnDriveTest extends TestCase
         $this->actingAs($owner);
 
         return "/api/v1/supplier/businesses/{$this->supplier->ulid}/portfolio/{$photo->ulid}";
+    }
+
+    public function test_a_public_drive_photo_is_shown_and_kept_as_a_temporary_copy(): void
+    {
+        $path = $this->drivePhoto()->mediaAsset->variants['card']['path'];
+
+        $response = $this->get("/storage/{$path}")->assertOk()->assertHeader('Content-Type', 'image/webp')->assertHeaderMissing('Set-Cookie');
+
+        $this->assertSame('bytes of card', $response->getContent());
+        $this->assertStringContainsString('max-age=2592000', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('public', $response->headers->get('Cache-Control'));
+        $this->assertSame('bytes of card', Storage::disk('public')->get($path));
+        $this->assertCount(1, Storage::disk('public')->allFiles());
+    }
+
+    public function test_a_hidden_drive_photo_needs_a_signed_link(): void
+    {
+        $asset = $this->drivePhoto()->mediaAsset;
+        $path = $asset->variants['card']['path'];
+        $this->setDisk($asset, 'local');
+
+        $this->get("/storage/{$path}")->assertNotFound();
+        $response = $this->get($this->signedUrl($path))->assertOk();
+
+        $this->assertSame('bytes of card', $response->getContent());
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertNoLocalFile($path);
+    }
+
+    public function test_a_signed_link_to_a_hidden_photo_that_is_not_on_drive_still_works(): void
+    {
+        $asset = $this->localPhoto()->mediaAsset;
+        app(PortfolioService::class)->takeOffline($asset);
+        $path = $asset->variants['card']['path'];
+
+        $this->get("/storage/{$path}")->assertNotFound();
+        $this->assertSame('bytes of card', $this->get($this->signedUrl($path))->assertOk()->streamedContent());
+    }
+
+    public function test_a_photo_hidden_during_the_download_leaves_no_public_copy(): void
+    {
+        $asset = $this->drivePhoto()->mediaAsset;
+        $path = $asset->variants['card']['path'];
+        $this->duringTransfer = fn () => $this->setDisk($asset, 'local');
+
+        $this->get("/storage/{$path}")->assertNotFound();
+
+        $this->assertNoLocalFile($path);
+    }
+
+    public function test_an_address_with_another_supplier_or_a_deleted_photo_is_not_found(): void
+    {
+        $asset = $this->drivePhoto()->mediaAsset;
+        $path = $asset->variants['card']['path'];
+
+        $this->get('/storage/'.str_replace($this->supplier->ulid, 'another', $path))->assertNotFound();
+        $asset->delete();
+        $this->get("/storage/{$path}")->assertNotFound();
+    }
+
+    public function test_drive_down_gives_an_answer_that_browsers_do_not_keep(): void
+    {
+        $path = $this->drivePhoto()->mediaAsset->variants['card']['path'];
+        $this->driveIsDown = true;
+
+        $response = $this->get("/storage/{$path}")->assertStatus(503);
+
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+    }
+
+    /** The address of the real private disk; a faked disk makes links without a signature. */
+    private function signedUrl(string $path): string
+    {
+        return URL::temporarySignedRoute('storage.local', now()->addHour(), ['path' => $path], absolute: false);
     }
 
     /** A public photo whose card and large files are on the public disk. */
