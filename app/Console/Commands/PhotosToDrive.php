@@ -52,7 +52,15 @@ class PhotosToDrive extends Command
                     }
                 }
             }
-            $this->info("Moved {$moved} photo(s) to Google Drive, {$failed} failed, deleted {$photos->pruneCopies()} old temporary file(s).");
+            $deleted = 0;
+            try {
+                $deleted = $photos->pruneCopies();
+            } catch (Throwable $exception) {
+                report($exception);
+                $this->error("Temporary copies stay, because Google Drive could not confirm the photos: {$exception->getMessage()}");
+                $failed++;
+            }
+            $this->info("Moved {$moved} photo(s) to Google Drive, {$failed} failed, deleted {$deleted} old temporary file(s).");
         } finally {
             $lock->release();
         }

@@ -229,7 +229,7 @@ final class PromoContentBuilder
 
     private function open(?string $path): ?GdImage
     {
-        return $this->decode(app(DrivePhotos::class)->read($path));
+        return $this->decode(app(DrivePhotos::class)->read($path, required: true));
     }
 
     /** At most 1600 px on the long side, so five photos fit in memory together. */

@@ -65,7 +65,7 @@ final class ContentPhotos
     /** At most 1600 px on the long side, so three photos fit in memory. */
     public static function open(?string $path): ?GdImage
     {
-        $bytes = app(DrivePhotos::class)->read($path);
+        $bytes = app(DrivePhotos::class)->read($path, required: true);
         $image = $bytes === null ? false : @imagecreatefromstring($bytes);
         if ($image === false) {
             return null;

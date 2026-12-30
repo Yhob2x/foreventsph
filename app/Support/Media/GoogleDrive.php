@@ -50,7 +50,24 @@ class GoogleDrive
     {
         $response = $this->send(fn (PendingRequest $http) => $http->get(self::FILES.'/'.rawurlencode($id), ['alt' => 'media']));
 
-        return $response->notFound() ? null : $response->throw()->body();
+        if ($response->notFound()) {
+            return null;
+        }
+        $bytes = $response->throw()->body();
+
+        return $bytes !== '' ? $bytes : throw new RuntimeException('Google Drive sent an empty photo.');
+    }
+
+    /** What Drive has now, or null. A file in the bin still exists but is deleted after 30 days. @return array{md5: ?string, trashed: bool}|null */
+    public function check(string $id): ?array
+    {
+        $response = $this->send(fn (PendingRequest $http) => $http->get(self::FILES.'/'.rawurlencode($id), ['fields' => 'md5Checksum,trashed']));
+        if ($response->notFound()) {
+            return null;
+        }
+        $file = $response->throw()->json();
+
+        return ['md5' => $file['md5Checksum'] ?? null, 'trashed' => (bool) ($file['trashed'] ?? false)];
     }
 
     public function delete(string $id): void

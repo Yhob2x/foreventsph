@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\ApiException;
 use App\Models\MediaAsset;
 use App\Models\PortfolioItem;
 use App\Models\Supplier;
@@ -40,7 +41,11 @@ class PhotosOnDriveTest extends TestCase
 
     private bool $driveBreaksFiles = false;
 
+    private bool $driveBreaksDownloads = false;
+
     private ?Closure $duringTransfer = null;
+
+    private ?Closure $duringCheck = null;
 
     private Supplier $supplier;
 
@@ -463,6 +468,97 @@ class PhotosOnDriveTest extends TestCase
         $this->assertSame([], array_filter(app(Schedule::class)->events(), fn ($event) => str_contains((string) $event->command, 'photos:')));
     }
 
+    public function test_a_temporary_copy_stays_when_drive_cannot_confirm_the_photo(): void
+    {
+        $path = $this->oldCopy($this->drivePhoto());
+        $this->driveIsDown = true;
+
+        $this->artisan('photos:to-drive')->assertFailed();
+
+        Storage::disk('public')->assertExists($path);
+    }
+
+    public function test_a_copy_whose_drive_file_is_gone_becomes_the_lasting_file_and_moves_again(): void
+    {
+        $photo = $this->drivePhoto();
+        $path = $this->oldCopy($photo);
+        $lost = $photo->mediaAsset->variants['card']['drive_id'];
+        unset($this->drive[$lost]);
+
+        $this->artisan('photos:to-drive')->assertSuccessful();
+        Storage::disk('public')->assertExists($path);
+        $this->assertArrayNotHasKey('drive_id', $photo->mediaAsset->fresh()->variants['card']);
+
+        $this->artisan('photos:to-drive')->assertSuccessful();
+        $this->assertContains('bytes of card', $this->drive);
+        $this->assertNoLocalFile($path);
+    }
+
+    public function test_cleaning_does_not_delete_a_photo_brought_back_meanwhile(): void
+    {
+        $photo = $this->drivePhoto();
+        $path = $this->oldCopy($photo);
+        $this->duringCheck = function () use ($photo): void {
+            $asset = MediaAsset::query()->findOrFail($photo->media_asset_id);
+            $asset->forceFill(['variants' => array_map(fn (array $variant) => array_diff_key($variant, ['drive_id' => true]), $asset->variants)])->save();
+        };
+
+        $this->artisan('photos:to-drive')->assertSuccessful();
+
+        Storage::disk('public')->assertExists($path);
+    }
+
+    public function test_bringing_back_a_damaged_download_keeps_the_photo_on_drive(): void
+    {
+        $asset = $this->drivePhoto()->mediaAsset;
+        $this->driveBreaksDownloads = true;
+
+        $this->artisan('photos:from-drive')->assertFailed();
+
+        $this->assertCount(2, DrivePhotos::ids($asset->fresh()));
+        $this->assertCount(2, $this->drive);
+    }
+
+    public function test_while_drive_is_down_only_the_first_visitor_waits(): void
+    {
+        $variants = $this->drivePhoto()->mediaAsset->variants;
+        $this->driveIsDown = true;
+        $this->get("/storage/{$variants['card']['path']}")->assertStatus(503);
+        $sent = Http::recorded()->count();
+
+        $this->get("/storage/{$variants['large']['path']}")->assertStatus(503);
+        $this->assertSame($sent, Http::recorded()->count());
+
+        $this->driveIsDown = false;
+        $this->travel(1)->minutes();
+        $this->get("/storage/{$variants['large']['path']}")->assertOk();
+    }
+
+    public function test_a_finished_post_is_never_made_without_its_photo_while_drive_is_down(): void
+    {
+        $path = $this->drivePhoto()->mediaAsset->variants['large']['path'];
+        $this->driveIsDown = true;
+
+        foreach ([fn () => ContentPhotos::open($path), fn () => (new ReflectionMethod(PromoContentBuilder::class, 'open'))->invoke(app(PromoContentBuilder::class), $path)] as $open) {
+            try {
+                $open();
+                $this->fail('The picture would be made without its photo.');
+            } catch (ApiException $exception) {
+                $this->assertSame(503, $exception->status);
+            }
+        }
+    }
+
+    /** A temporary copy of the card that is due for cleaning. */
+    private function oldCopy(PortfolioItem $photo): string
+    {
+        $path = $photo->mediaAsset->variants['card']['path'];
+        Storage::disk('public')->put($path, 'bytes of card');
+        touch(Storage::disk('public')->path($path), now()->subDays(8)->getTimestamp());
+
+        return $path;
+    }
+
     /** A public photo whose card and large files are on the public disk. */
     private function localPhoto(array $item = []): PortfolioItem
     {
@@ -518,7 +614,15 @@ class PhotosOnDriveTest extends TestCase
 
             return Http::response('', 204);
         }
+        if (str_contains($request->url(), 'fields=md5Checksum')) {
+            $this->duringCheck?->__invoke();
+
+            return isset($this->drive[$id]) ? Http::response(['md5Checksum' => md5($this->drive[$id]), 'trashed' => false]) : Http::response('', 404);
+        }
         $this->duringTransfer?->__invoke();
+        if ($this->driveBreaksDownloads) {
+            return Http::response('half');
+        }
 
         return isset($this->drive[$id]) ? Http::response($this->drive[$id]) : Http::response('', 404);
     }
