@@ -6,7 +6,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { AddToPlanButton } from '@/components/planner/add-to-plan-button'
 import { InfoRow, ProfileLayout } from '@/components/profile/profile-layout'
-import { AlbumGallery } from '@/components/public/album-gallery'
+import { OpenAlbum } from '@/components/public/album-gallery'
 import { CollaboratorsPopover } from '@/components/public/collaborators-popover'
 import { BadgeChip } from '@/components/public/badge-chip'
 import { Count } from '@/components/public/feed-card'
@@ -170,8 +170,8 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
   const [params, setParams] = useSearchParams()
   // The server never sees the #photo-… fragment, so read it from the browser.
   const { hash } = window.location
-  // What is open: an album's items, or the loose "More work" items (album null). Index null: the album page, no photo.
-  const [viewer, setViewer] = useState<{ album: string | null; index: number | null } | null>(null)
+  // What is open: an album, or the loose "More work" items at `index`.
+  const [viewer, setViewer] = useState<{ album: string } | { index: number } | null>(null)
   // ?inquire=1 (a collaborator's Contact link, WP-2.17) opens the inquiry form once the profile loads.
   const [inquiryOpen, setInquiryOpen] = useState(() => params.get('inquire') === '1')
   // The package a "Message about this package" button picked, so the inquiry form starts on it.
@@ -309,14 +309,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
     ['Saves', supplier.saves],
   ] as const).filter(([, n]) => n > 0)
   const since = supplier.published_at ? formatDate(supplier.published_at) : null
-  const openAlbum = viewer?.album ? albums.find((album) => album.id === viewer.album) : undefined
-  const viewerItems = openAlbum
-    ? openAlbum.items.map((id) => portfolio.find((item) => item.id === id)).filter((item) => item !== undefined)
-    : loose
-  const viewerPhotos = viewerItems.map(toViewer)
-  // One photo needs no page of its own, and before-and-after photos are looked at in pairs.
-  const gallery = openAlbum && openAlbum.layout !== 'pairs' && viewerPhotos.length > 1 ? openAlbum : undefined
-  const viewerIndex = viewer && (viewer.index ?? (gallery ? null : 0))
+  const openAlbum = viewer && 'album' in viewer ? albums.find((album) => album.id === viewer.album) : undefined
 
   // Only a place the business serves has an open page of its own.
   const place = ({ slug, name }: { slug: string; name: string }) => supplier.service_areas.some((area) => area.slug === slug)
@@ -488,7 +481,7 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
             <ul aria-label="Albums" className="mb-8 grid gap-x-6 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">
               {albums.map((album) => (
                 <li key={album.id}>
-                  <button id={`album-${album.id}`} type="button" onClick={() => setViewer({ album: album.id, index: null })} className="group block w-full scroll-mt-24 text-left">
+                  <button id={`album-${album.id}`} type="button" onClick={() => setViewer({ album: album.id })} className="group block w-full scroll-mt-24 text-left">
                     <span className="block aspect-[4/3] overflow-hidden rounded bg-muted">
                       {album.cover ? (
                         <FadeImage src={album.cover.url} srcSet={album.cover.srcset ?? undefined} sizes={IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover group-hover:scale-[1.02] group-focus-visible:scale-[1.02]" />
@@ -519,12 +512,12 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
               {loose.map((item, index) => (
                 <li key={item.id ?? item.image_url}>
                   {item.video ? (
-                    <button id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setViewer({ album: null, index })} aria-label={`Play video: ${item.caption ?? supplier.name}`} className="group relative block aspect-[4/3] w-full scroll-mt-24 overflow-hidden rounded bg-foreground text-white">
+                    <button id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setViewer({ index })} aria-label={`Play video: ${item.caption ?? supplier.name}`} className="group relative block aspect-[4/3] w-full scroll-mt-24 overflow-hidden rounded bg-foreground text-white">
                       {/* Branded placeholder: third-party thumbnails are never hotlinked (UI_UX §19). */}
                       <span className="flex h-full items-center justify-center"><PlayIcon aria-hidden="true" className="size-10" /></span>
                     </button>
                   ) : (
-                    <button id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setViewer({ album: null, index })} className="group relative block aspect-[4/3] w-full scroll-mt-24 overflow-hidden rounded bg-muted">
+                    <button id={item.id ? `photo-${item.id}` : undefined} type="button" onClick={() => setViewer({ index })} className="group relative block aspect-[4/3] w-full scroll-mt-24 overflow-hidden rounded bg-muted">
                       <FadeImage
                         src={item.image_url ?? undefined}
                         srcSet={item.srcset ?? undefined}
@@ -656,25 +649,17 @@ export function SupplierPage({ slug, more }: { slug: string; more?: MoreFromRank
         </div>
       )}
 
-      {gallery && (
-        <AlbumGallery
-          title={gallery.title}
+      {openAlbum && (
+        <OpenAlbum
+          title={openAlbum.title}
           name={supplier.name}
-          photos={viewerPhotos}
-          covered={viewerIndex !== null}
-          onOpen={(index) => setViewer({ album: gallery.id, index })}
+          photos={openAlbum.items.map((id) => portfolio.find((item) => item.id === id)).filter((item) => item !== undefined).map(toViewer)}
+          pairs={openAlbum.layout === 'pairs'}
           onClose={() => setViewer(null)}
         />
       )}
-      {viewer !== null && viewerIndex !== null && viewerPhotos[viewerIndex] && (
-        <PhotoViewer
-          photos={viewerPhotos}
-          index={viewerIndex}
-          onIndex={(index) => setViewer({ ...viewer, index })}
-          onClose={() => setViewer(gallery ? { album: gallery.id, index: null } : null)}
-          title={openAlbum?.title}
-          pairs={openAlbum?.layout === 'pairs'}
-        />
+      {viewer && 'index' in viewer && loose[viewer.index] && (
+        <PhotoViewer photos={loose.map(toViewer)} index={viewer.index} onIndex={(index) => setViewer({ index })} onClose={() => setViewer(null)} />
       )}
       {offers && (
         <OffersDialog

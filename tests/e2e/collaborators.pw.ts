@@ -36,6 +36,14 @@ test('E2E-17 (WP-2.17) event collaborators: invite, accept, public team list, co
   await expect(picker.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true')
   await expect(albumDialog.getByText('Photos in this album (1)')).toBeVisible()
   await albumDialog.getByRole('button', { name: 'Cancel' }).click()
+
+  // The owner's own profile shows the album as one picture too, before the other work (WP-9.27).
+  const manage = page.url()
+  await page.goto(`/supplier/${slug}`)
+  await expect(page.getByRole('list', { name: 'Albums' }).getByRole('button', { name: title })).toContainText('1 item')
+  await expect(page.getByRole('list', { name: 'Work' }).getByRole('listitem')).toHaveCount(1)
+  await test.info().attach('own-work', { body: await page.screenshot(), contentType: 'image/png' })
+  await page.goto(manage)
   await expect(row).toContainText('1 item')
 
   // Credits: search, give a role, invite; the same supplier cannot be invited twice.

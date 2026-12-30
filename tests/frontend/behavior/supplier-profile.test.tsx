@@ -21,7 +21,12 @@ vi.mock('@/lib/supplier/api', async (importOriginal) => {
 })
 vi.mock('@/lib/supplier/portfolio-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/supplier/portfolio-api')>()
-  return { ...actual, getPortfolio: vi.fn(async () => []) }
+  return { ...actual, getPortfolio: vi.fn(async () => []), getAlbums: vi.fn(async () => []) }
+})
+// The photo viewer asks for the public profile.
+vi.mock('@/lib/public/discovery', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/public/discovery')>()
+  return { ...actual, getSupplier: vi.fn(() => new Promise<never>(() => {})) }
 })
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
@@ -484,6 +489,44 @@ describe('supplier business profile', () => {
     expect(await screen.findByRole('img', { name: 'Stage lights' }, { timeout: 5000 })).toBeInTheDocument()
     vi.mocked(portfolioApi.getPortfolio).mockResolvedValue([])
   }, 10_000)
+
+  it('Work tab: shows an album as one picture that opens all its photos, then the other work', async () => {
+    const user = userEvent.setup()
+    const item = (n: number, album: string | null, overrides: Partial<portfolioApi.PortfolioItem> = {}): portfolioApi.PortfolioItem => ({
+      id: `01jphoto000000000000000000${n}`, type: 'image', video: null, album, caption: null, alt_text: `Photo ${n}`, visibility: 'visible', moderation_status: 'approved',
+      sort_order: n, processing_status: 'ready', size_bytes: 1, created_at: null,
+      image: { card: { disk: 'public', path: 'x', url: `/storage/${n}.webp`, width: 8, height: 6, mime_type: 'image/webp' } }, ...overrides,
+    })
+    const albumId = '01jalbum0000000000000000001'
+    const album: portfolioApi.PortfolioAlbum = {
+      id: albumId, title: 'Team shoot', description: null, event_type: null, location: null, event_month: null, category: null, service: null,
+      cover: item(2, null).id, layout: 'gallery', tags: [], visibility: 'hidden', sort_order: 0, items_count: 3,
+    }
+    vi.mocked(portfolioApi.getPortfolio).mockResolvedValue([item(1, albumId), item(2, albumId), item(3, albumId, { processing_status: 'pending', image: {} }), item(4, null)])
+    vi.mocked(portfolioApi.getAlbums).mockResolvedValue([album, { ...album, id: '01jalbum0000000000000000002', title: 'Empty album' }])
+    supplier.getBusiness.mockResolvedValue(createBusiness({ status: 'published' }))
+    renderRoute('/supplier/test-supplier')
+
+    const albums = await screen.findByRole('list', { name: 'Albums' })
+    const card = within(albums).getByRole('button', { name: /Team shoot/ })
+    expect(within(albums).getAllByRole('button')).toEqual([card])
+    expect(card).toHaveTextContent('3 items · Hidden')
+    expect(card.querySelector('img')).toHaveAttribute('src', '/storage/2.webp')
+    expect(screen.queryByRole('img', { name: 'Photo 1' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Work' })).getByRole('img', { name: 'Photo 4' })).toBeInTheDocument()
+
+    await user.click(card)
+    const gallery = await screen.findByRole('dialog', { name: 'All photos in Team shoot' })
+    expect(within(gallery).getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual(['Photo 1', 'Photo 2'])
+    await user.click(within(gallery).getByRole('button', { name: 'Photo 2' }))
+    expect(await screen.findByRole('dialog', { name: /^Team shoot by / })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(card).toHaveFocus()
+    vi.mocked(portfolioApi.getPortfolio).mockResolvedValue([])
+    vi.mocked(portfolioApi.getAlbums).mockResolvedValue([])
+  })
 
   it('shows a refused deletion and stays on the page', async () => {
     const user = userEvent.setup()

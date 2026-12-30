@@ -88,8 +88,3 @@ export function InfoRow({ icon, className, children }: { icon: ReactNode; classN
     </li>
   )
 }
-
-/** CSS-columns masonry. DOM order is the reading and keyboard order (UI_UX_GUIDELINES §9). */
-export function Masonry({ children }: { children: ReactNode }) {
-  return <div className="columns-2 gap-3 sm:gap-5 lg:columns-3 2xl:columns-4 [&>*]:mb-3 sm:[&>*]:mb-5 [&>*]:break-inside-avoid">{children}</div>
-}

@@ -1,16 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheckIcon, CameraIcon, ChatIcon, CloseIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlayIcon, PlusIcon, QuoteIcon, ShareIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
+import { BadgeCheckIcon, CameraIcon, ChatIcon, CloseIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, QuoteIcon, ShareIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
 import { FormAlert } from '@/components/auth/form-alert'
-import { InfoRow, Masonry, ProfileLayout, ProfileNav } from '@/components/profile/profile-layout'
+import { InfoRow, ProfileLayout, ProfileNav } from '@/components/profile/profile-layout'
 import { tabClass } from '@/components/profile/tab-class'
 import { ProfileChecklist } from '@/components/profile/profile-checklist'
 import { OfflineBanner } from '@/components/supplier/offline-banner'
+import { OwnWork } from '@/components/supplier/own-work'
 import { PlanBadge } from '@/components/supplier/plan-compare'
 import { PublishCard } from '@/components/supplier/publish-card'
-import { FadeImage } from '@/components/public/fade-image'
 import { AddBusiness } from '@/components/supplier/add-business'
 import { AttributesSection } from '@/components/supplier/attributes-section'
 import { AddAnotherSection, PauseSection } from '@/components/supplier/business-controls'
@@ -34,7 +34,7 @@ import { toApiError } from '@/lib/api'
 import type { Business } from '@/lib/supplier/api'
 import { attributesKey, getAttributes } from '@/lib/supplier/attributes-api'
 import { businessStatusLabel, canSubmitForReview, isStarting, missingItems, missingItemTab } from '@/lib/supplier/status'
-import { getPortfolio, isPublicPhoto, pollWhileProcessing, portfolioKey } from '@/lib/supplier/portfolio-api'
+import { albumsKey, getAlbums, getPortfolio, pollWhileProcessing, portfolioKey } from '@/lib/supplier/portfolio-api'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { UnsavedContext, confirmDiscard } from '@/lib/unsaved'
 
@@ -102,6 +102,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
   })
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories, staleTime: 300_000 })
   const eventTypes = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, staleTime: 300_000 })
+  const albums = useQuery({ queryKey: albumsKey(active?.id ?? ''), queryFn: () => getAlbums(active!.id), enabled: !!active && !outlet })
   const places = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, staleTime: 300_000 })
   // Tab badges; the same cached counts as the dashboard's next steps. A failed count just shows no badge.
   const newCounts = useNewCounts(active?.id)
@@ -295,7 +296,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
             <div className="mb-6 empty:hidden"><PublishCard business={data} /></div>
             {/* While going live, photos are added in the card above; an empty second upload box only confuses. */}
             <h2 className="sr-only">Your portfolio</h2>
-            {portfolio.isPending ? (
+            {portfolio.isPending || (albums.isPending && items.some((item) => item.album)) ? (
               <SkeletonPhotos label="Loading your photos…" />
             ) : !portfolio.data ? (
               <FormAlert error={toApiError(portfolio.error)} onRetry={() => void portfolio.refetch()} />
@@ -314,31 +315,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
                     <Button asChild variant="outline" size="lg"><Link href={`/supplier/${data.slug}/photos`}>Add or manage photos</Link></Button>
                   </div>
                 )}
-                <Masonry>
-                  {items.map((item) => {
-                    const image = item.image.card ?? item.image.thumb
-                    return image ? (
-                      <div key={item.id} className="group relative overflow-hidden rounded bg-muted">
-                        <FadeImage key={image.url} src={image.url} width={image.width} height={image.height} alt={item.alt_text ?? item.caption ?? ''} loading="lazy" className="h-auto w-full group-hover:scale-[1.02]" />
-                        <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-black/0 transition-colors duration-200 ease-out group-hover:bg-black/15 motion-reduce:transition-none" />
-                        {published && isPublicPhoto(item) && (
-                          <button type="button" aria-label={`Share ${item.caption || 'this work'}`} onClick={() => setSharing({ photo: item.id })} className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                            <ShareIcon aria-hidden="true" className="size-5" />
-                          </button>
-                        )}
-                      </div>
-                    ) : item.type === 'video_link' && item.moderation_status !== 'removed' ? (
-                      <p key={item.id} className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded bg-foreground px-3 text-center text-sm text-white">
-                        <PlayIcon aria-hidden="true" className="size-8" />
-                        <span className="line-clamp-2">{item.caption || <><span className="capitalize">{item.video?.provider}</span> video</>}</span>
-                      </p>
-                    ) : (
-                      <p key={item.id} className="flex aspect-[4/3] items-center justify-center rounded bg-muted text-sm text-muted-foreground">
-                        {item.moderation_status === 'removed' ? 'Removed by foreventsPh' : item.processing_status === 'failed' ? 'Could not process' : 'Processing…'}
-                      </p>
-                    )
-                  })}
-                </Masonry>
+                <OwnWork business={data} items={items} albums={albums.data ?? []} onShare={(photo) => setSharing({ photo })} />
               </>
             )}
           </section>
