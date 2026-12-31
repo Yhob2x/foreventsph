@@ -368,7 +368,7 @@ class LeadMatchingApiTest extends TestCase
         $this->withoutMiddleware(ThrottleRequests::class);
         $this->setting(LeadMatchingService::MONTHLY_CAP_KEY, 1);
         $this->supplier('Capped');
-        $newYear = Carbon::create(now()->year + 1, 1, 1, 0, 0, 0, LocalDate::TIMEZONE)->utc(); // forward only: consent text
+        $newYear = Carbon::create(now()->addDay()->year + 1, 1, 1, 0, 0, 0, LocalDate::TIMEZONE)->utc(); // forward only: consent text; addDay: also when run on 31 December
 
         $this->travelTo($newYear->copy()->subHours(8)); // 16:00 on 31 December in Manila
         $this->assertSame(['Capped'], $this->recipients($this->submit()));
