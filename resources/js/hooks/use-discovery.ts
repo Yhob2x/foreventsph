@@ -1,8 +1,9 @@
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import type { FilterValues, SidebarValues } from '@/components/public/filter-sidebar'
 import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
+import { getBestOf } from '@/lib/public/best-of'
 import { rememberSearch } from '@/lib/public/search-session'
-import { feedKey, getFeed, type FeedFilters, type WorkSort } from '@/lib/public/feed'
+import { feedKey, getFeed, type FeedFilters, type FeedItem, type WorkSort } from '@/lib/public/feed'
 
 // Filter panel keys (WP-2.2b); `sort` and `page` belong to the Suppliers tab only.
 const PANEL_KEYS = ['location', 'event', 'date', 'max_price', 'verified', 'packages', 'guests', 'attr'] as const
@@ -132,4 +133,19 @@ export function useWorkFeed(state: DiscoveryState, followed: string[] = [], read
     getNextPageParam: (last) => last.meta.next_cursor,
     placeholderData: keepPreviousData,
   })
+}
+
+/** "Best of foreventsPh": the newest admin picks (WP-2.4). */
+export const useBestOf = (enabled = true) => useQuery({ queryKey: ['public-feed', 'curated'], queryFn: () => getBestOf(null, 12), enabled })
+
+/**
+ * Photos for the supplier slide of the home hero (WP-9.40): admin picks first, then the feed in its own order. An album
+ * with a pick does not come again. Undefined until both are known, so photos do not change places on screen.
+ */
+export function useWallWorks(feed: FeedItem[] | undefined, enabled = true) {
+  const best = useBestOf(enabled)
+  if (!feed || best.isLoading) return undefined
+  const picks = best.data?.data ?? []
+  const shown = new Set(picks.flatMap((item) => [item.id, item.album?.id]).filter(Boolean))
+  return [...picks, ...feed.filter((item) => !shown.has(item.id) && !(item.album && shown.has(item.album.id)))]
 }

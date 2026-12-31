@@ -17,10 +17,9 @@ import { SupplierResults } from '@/components/public/supplier-results'
 import { Loading, SkeletonPortfolio, SkeletonSuppliers, SkeletonWork, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { useLoadMoreOnScroll } from '@/hooks/use-load-more-on-scroll'
-import type { DiscoveryState } from '@/hooks/use-discovery'
+import { useBestOf, type DiscoveryState } from '@/hooks/use-discovery'
 import { toApiError } from '@/lib/api'
 import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
-import { getBestOf } from '@/lib/public/best-of'
 import { getFeatured } from '@/lib/public/featured'
 import { rememberResults } from '@/lib/public/search-session'
 import { getSpotlight } from '@/lib/public/spotlight'
@@ -286,7 +285,7 @@ function toViewerPhoto(item: FeedItem) {
  * Hidden on error and when there are no picks. Never called "Featured" (BR-251, BR-253).
  */
 export function BestOfRow() {
-  const picks = useQuery({ queryKey: ['public-feed', 'curated'], queryFn: () => getBestOf(null, 12) })
+  const picks = useBestOf()
   const items = picks.data?.data ?? []
   const [openId, setOpenId] = useState<string | null>(null)
   const openPhoto = openId ? items.findIndex((item) => item.id === openId) : -1

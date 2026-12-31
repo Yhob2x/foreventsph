@@ -7,6 +7,7 @@ use App\Models\SupplierCategory;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\PublicPortfolioFixtures;
 use Tests\TestCase;
@@ -80,6 +81,19 @@ class PageRoutesTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('public/location')->where('slug', 'kabankalan-city')->where('location.name', 'City of Kabankalan'));
         // A category with no published supplier is not a page (MASTER_BLUEPRINT §19).
         $this->get('/categories/catering')->assertNotFound();
+    }
+
+    public function test_home_shows_guests_the_owners_hero_photos_in_name_order(): void
+    {
+        Storage::fake('public');
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('heroPhotos', []));
+        foreach (['10.jpg', '2 beach.webp', 'notes.txt'] as $name) {
+            Storage::disk('public')->put("hero/{$name}", 'x');
+        }
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->has('heroPhotos', 2)
+            ->where('heroPhotos.0', fn (string $url) => str_ends_with($url, '/hero/2%20beach.webp'))
+            ->where('heroPhotos.1', fn (string $url) => str_ends_with($url, '/hero/10.jpg')));
+        $this->actingAs(User::factory()->create())->get('/')->assertInertia(fn (Assert $page) => $page->where('heroPhotos', []));
     }
 
     public function test_home_holds_a_place_for_picks_only_when_the_public_can_see_one(): void

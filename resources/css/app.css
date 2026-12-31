@@ -232,3 +232,16 @@ main:has(.skeleton) ~ footer:not(.fixed) {
     scroll-behavior: auto !important;
   }
 }
+
+/* Photos on the home garland settle once, as if just hung (home-hero.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-sway {
+    animation: hero-sway 1.8s ease-out both;
+  }
+}
+@keyframes hero-sway {
+  0% { transform: rotate(7deg); }
+  30% { transform: rotate(-4deg); }
+  60% { transform: rotate(2deg); }
+  100% { transform: rotate(0); }
+}

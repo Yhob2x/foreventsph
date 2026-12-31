@@ -17,6 +17,7 @@ use App\Models\PortfolioItem;
 use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierSlugRedirect;
+use App\Services\Discovery\HomeHero;
 use App\Services\Discovery\LandingPages;
 use App\Services\EventPlans\EventPlanSnapshot;
 use App\Services\Rankings\MonthlyRankingService;
@@ -50,7 +51,7 @@ class PageController extends Controller
         return redirect()->route((string) $request->route()->getName(), ['supplier' => $supplier->slug, ...$request->query()], 301);
     }
 
-    public function home(Request $request, SupplierRankingService $rankings): Response
+    public function home(Request $request, SupplierRankingService $rankings, HomeHero $hero): Response
     {
         // Last month's "Best of the month" link, only once it is published.
         $ranking = MonthlyRanking::query()->where('month', MonthlyRankingService::previousMonth())->whereNotNull('published_at')->first(['month', 'title']);
@@ -63,7 +64,9 @@ class PageController extends Controller
         $plain = $request->query() === [];
         $market = Location::marketName();
 
-        return Inertia::render('home', ['bestOfMonth' => $ranking?->only(['month', 'title']), 'signedIn' => auth()->check(), 'hasPicks' => $hasPicks, 'hasRankings' => $rankings->hub()['lists'] !== [],
+        return Inertia::render('home', ['heroSlides' => auth()->check() ? [] : array_values(array_filter($hero->slides(), fn (array $slide) => $slide['enabled'])),
+            'heroPhotos' => auth()->check() ? [] : array_slice(array_column($hero->photos(), 'url'), 0, HomeHero::MAX_PHOTOS),
+            'bestOfMonth' => $ranking?->only(['month', 'title']), 'signedIn' => auth()->check(), 'hasPicks' => $hasPicks, 'hasRankings' => $rankings->hub()['lists'] !== [],
             // A row of one or two would look like an empty shop.
             'hasNew' => Supplier::query()->publiclyEligible()->where('published_at', '>=', now()->subDays(60))->count() >= 4])->withViewData('meta', [
                 'title' => "foreventsPh | Event suppliers in {$market}",

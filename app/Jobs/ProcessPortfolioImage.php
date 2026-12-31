@@ -62,7 +62,7 @@ class ProcessPortfolioImage implements ShouldQueue
                 throw new \RuntimeException('The uploaded image could not be decoded.');
             }
 
-            $image = $this->orient($image, $source, $asset->mime_type);
+            $image = self::orient($image, $source, $asset->mime_type);
             $width = imagesx($image);
             $height = imagesy($image);
             $base = self::directory($asset, $asset->supplier);
@@ -176,13 +176,14 @@ class ProcessPortfolioImage implements ShouldQueue
         return "suppliers/{$supplier->ulid}/{$asset->collection->value}/{$asset->ulid}";
     }
 
-    private function orient(\GdImage $image, string $source, string $mime): \GdImage
+    /** Turns a phone photo upright; also used for the home hero (HomeHero). */
+    public static function orient(\GdImage $image, string $source, string $mime): \GdImage
     {
         if ($mime !== 'image/jpeg') {
             return $image;
         }
 
-        $orientation = $this->jpegOrientation($source);
+        $orientation = self::jpegOrientation($source);
         $angle = match ($orientation) {
             3 => 180,
             5, 6, 7 => -90,
@@ -215,7 +216,7 @@ class ProcessPortfolioImage implements ShouldQueue
     }
 
     /** Reads the TIFF orientation tag without requiring PHP's optional EXIF extension. */
-    private function jpegOrientation(string $jpeg): int
+    private static function jpegOrientation(string $jpeg): int
     {
         if (substr($jpeg, 0, 2) !== "\xFF\xD8") {
             return 1;

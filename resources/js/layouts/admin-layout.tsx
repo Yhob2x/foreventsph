@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { AuditLogIcon, AwardIcon, BookmarkIcon, BookOpenIcon, CalendarHeartIcon, ChartBarIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HelpIcon, HomeIcon, InboxIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, ShareIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
+import { AuditLogIcon, AwardIcon, BookmarkIcon, BookOpenIcon, CalendarHeartIcon, ChartBarIcon, ClipboardListIcon, CreditCardIcon, FlagIcon, HelpIcon, HomeIcon, ImagesIcon, InboxIcon, LayersIcon, MailIcon, MapPinIcon, MegaphoneIcon, PaletteIcon, PartyPopperIcon, PodiumIcon, ReplyIcon, ShareIcon, ShieldCheckIcon, StoreFrontIcon, TagsIcon, TrophyIcon, UsersIcon } from 'dafyn'
 import { DashboardShell, type DashboardNavGroup } from '@/components/layout/dashboard-shell'
 import { useAdminQueues } from '@/hooks/use-admin-queues'
 import { useMe } from '@/hooks/use-me'
@@ -25,6 +25,7 @@ const NAV: DashboardNavGroup[] = [
   {
     label: 'Promote',
     items: [
+      { to: '/admin/home-hero', label: 'Home hero', icon: ImagesIcon },
       { to: '/admin/best-of', label: 'Best of foreventsPh', icon: AwardIcon },
       { to: '/admin/best-of-month', label: 'Best of the month', icon: TrophyIcon },
       { to: '/admin/rankings', label: 'Rankings review', icon: PodiumIcon },

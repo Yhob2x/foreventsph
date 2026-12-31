@@ -2,6 +2,32 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2026-12-31 - Supplier slide of the home hero redesigned (WP-9.40)
+
+- **Slide 2 is a photo wall:** rounded photos in columns that step up and down on white, paler toward the sides, with the supplier's name under each. It replaces the arch-shaped cards.
+- **Fade:** the columns fade in from the middle each time the slide comes into view, not with reduced motion. A photo under the mouse turns and gets its full color.
+- **Photos:** the "Best of foreventsPh" picks of the admins come first, newest pick first. The newest work fills the other places in the feed's own order, where suppliers take turns. Never paid, never random. An album with a pick does not come again.
+- **Category buttons:** each category shows its own photo. Before, a business in several categories gave all of them the same one.
+
+## 2026-12-31 - Admins control the home hero (WP-9.39)
+
+Owner request. No migration; run `npm run build`.
+
+- New admin page **Home hero** (under Promote): add, order and remove the photos of the Welcome slide, turn each slide on or off, and change its headline and text. A preview shows the slides before they are saved. Any admin can use it, and every change is in the audit log.
+- Uploaded photos are turned upright and made small on their own. Photos put in `storage/app/public/hero` by hand still work.
+- The slides got a second, paler line of pennants, white frames around suppliers' work, and arrows that go round.
+
+## 2026-12-31 - Hero on the home page for guests (WP-9.38)
+
+Owner request. No migration; run `npm run build`.
+
+- Guests see a light hero with three slides at the top of Home. Arrows, dots or a swipe move it; it never moves by itself.
+- **Slide 1:** fiesta banderitas with the owner's own photos hanging between the pennants, the headline, **Explore work** and **List your business**. Supplier photos are not used on this slide. Without photos the pennants hang alone.
+- **Slide 2:** the newest work of suppliers in arch-shaped cards with their names, each opening the profile, and **See all suppliers**. Same order as the feed, never paid.
+- **Slide 3:** the event planner beside an example plan, with **See the planner** and **Ask for offers**.
+- **To change the photos of slide 1:** put one to eight JPG, PNG, WebP or AVIF files in `storage/app/public/hero`. They show in name order, the first ones in the middle, after a refresh and without a build. Use upright photos (4:5), about 500 px wide and under 150 KB each.
+- Signed-in visitors, searches, filters and other sort orders keep the slim heading.
+
 ## 2026-12-31 - Files for the production server (WP-9.37)
 
 Owner request. Nothing is deployed, nothing was bought, and the app itself did not change.

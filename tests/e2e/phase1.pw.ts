@@ -683,7 +683,7 @@ test('E2E-18 a suspended supplier reads why, asks for a review and reads the ans
 const pages: [Role, string][] = [
   ['guest', '/'], ['guest', '/?view=suppliers'], ['guest', '/suppliers/sample-studio-0'], ['guest', '/about'], ['guest', '/contact'],
   ['guest', '/terms'], ['guest', '/privacy'], ['supplier', '/supplier/sample-studio'], ['supplier', '/supplier/sample-studio/photos'],
-  ['supplier', '/supplier/sample-studio/inquiries'], ['admin', '/admin/publication-review'], ['admin', '/admin/best-of'], ['admin', '/admin/reports'],
+  ['supplier', '/supplier/sample-studio/inquiries'], ['admin', '/admin/publication-review'], ['admin', '/admin/home-hero'], ['admin', '/admin/best-of'], ['admin', '/admin/reports'],
   ['guest', '/sign-in'], ['customer', '/'], ['customer', '/topics?welcome=1'], ['customer', '/account'], ['customer', '/account/saved'],
   ['customer', '/account/inquiries'], ['customer', '/account/event-requests'], ['customer', '/account/event-requests/new'],
   ['admin', '/admin/event-requests'], ['customer', '/account/notifications'], ['supplier', '/supplier/sample-studio-0/leads'], ['guest', '/categories/photography'],

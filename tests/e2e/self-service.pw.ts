@@ -56,7 +56,8 @@ test('E2E-33 Home shows new suppliers in a row that stays inside the page', asyn
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'New on foreventsPh', level: 2 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'New on foreventsPh' }).getByRole('link', { name: /^S?\s*Sample/ }).first()).toBeVisible()
-  // The photos stay on the first screen (WP-9.21).
+  // The owner's hero photos may push the work below the first screen (WP-9.38); one press leads to the photos.
+  await page.getByRole('link', { name: 'Explore work' }).click()
   await expect(page.getByRole('heading', { name: 'Latest work' })).toBeInViewport()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.getByRole('link', { name: 'See all new suppliers' }).click()
@@ -72,4 +73,26 @@ test('E2E-32 the admin overview says what needs a person', async ({ page }) => {
   await page.goto('/admin/publication-review')
   await expect(page.getByRole('heading', { name: 'Automatic publishing is off' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
+test('E2E-34 an admin changes the home hero, and guests see it', async ({ page, browser }) => {
+  // Both projects share one database; the page itself is checked on phones in phase1.pw.ts.
+  test.skip(test.info().project.name === 'phone', 'changes a shared setting')
+  await signIn(page, 'admin')
+  await page.goto('/admin/home-hero')
+  const planner = page.getByRole('group', { name: 'Event planner', exact: true })
+  await planner.getByLabel('Headline', { exact: true }).fill('Plan every detail')
+  await page.getByRole('button', { name: 'Save slides' }).click()
+  await expect(page.getByText('The Home page is updated.')).toBeVisible()
+
+  const guest = await browser.newPage()
+  await stubExternal(guest)
+  await guest.goto('/')
+  await guest.getByRole('button', { name: 'Show slide 3: Event planner' }).click()
+  await expect(guest.getByRole('heading', { name: 'Plan every detail in one place.' })).toBeInViewport()
+  await expect(guest.getByRole('link', { name: 'See the planner' })).toBeInViewport()
+  // Round to the first slide again.
+  await guest.getByRole('button', { name: 'Next slide' }).click()
+  await expect(guest.getByRole('link', { name: 'Explore work' })).toBeInViewport()
+  await guest.close()
 })

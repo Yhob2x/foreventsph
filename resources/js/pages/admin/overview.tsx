@@ -26,6 +26,7 @@ const QUEUES = [
   { to: '/admin/support', title: 'Customer support', text: 'Answer support tickets from customers and suppliers, and questions from visitors.' },
 ]
 const SECTIONS = [
+  { to: '/admin/home-hero', title: 'Home hero', text: 'The slides at the top of the Home page: photos, texts, on or off.' },
   { to: '/admin/best-of', title: 'Best of foreventsPh', text: 'The photos picked for the Home page.' },
   { to: '/admin/best-of-month', title: 'Best of the month', text: 'Check and publish the monthly photo ranking.' },
   { to: '/admin/rankings', title: 'Rankings review', text: 'Unusual activity, and businesses left out of the rankings.' },

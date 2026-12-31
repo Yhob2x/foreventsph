@@ -1,8 +1,9 @@
-import { waitFor, screen, within } from '@testing-library/react'
+import { fireEvent, waitFor, screen, within } from '@testing-library/react'
 import { beforeEach,describe,expect,it,vi } from 'vitest'
 import { renderRoute } from '../support/render-with-providers'
 import { listCategories,listLocations } from '@/lib/taxonomy/public'
 import { listSuppliers } from '@/lib/public/discovery'
+import { getBestOf } from '@/lib/public/best-of'
 import { getFeed } from '@/lib/public/feed'
 import userEvent from '@testing-library/user-event'
 vi.mock('@/lib/auth/api',async importOriginal=>({...await importOriginal<typeof import('@/lib/auth/api')>(),fetchMe:vi.fn(async()=>null)}))
@@ -23,6 +24,8 @@ vi.mock('@/lib/public/feed',async importOriginal=>{
 const suppliersMock=vi.mocked(listSuppliers)
 const feedMock=vi.mocked(getFeed)
 const photo=(id:string,name:string)=>({id,caption:'Garden wedding',alt_text:'Couple under trees',image:{url:`https://cdn.example.test/${id}.webp`,width:800,height:600,large_url:`https://cdn.example.test/${id}-l.webp`},appreciations:0,views:0,appreciated:false,supplier:{slug:'lens-studio',name,logo_url:null,category:{slug:'photography',name:'Photography'}}})
+const slide=(key:string,title:string,accent:string)=>({key,enabled:true,title,accent,text:'Suppliers around {place}.'})
+const heroSlides=[slide('welcome','Find the people behind','your best celebrations.'),slide('suppliers','See who makes','the day happen.'),slide('planner','Plan it all','in one place.')]
 describe('public homepage',()=>{
  beforeEach(()=>{
   categoryMock.mockReset().mockResolvedValue([{slug:'photography',name:'Photography',description:null,icon_key:null,published_supplier_count:3}])
@@ -39,6 +42,68 @@ describe('public homepage',()=>{
   expect(within(footer).getByRole('link',{name:'List your business'})).toHaveAttribute('href','/supplier/register')
   expect(within(footer).getByRole('link',{name:'Privacy'})).toHaveAttribute('href','/privacy')
   expect(screen.queryByRole('heading',{name:'Do you run an event business in Kabankalan City?'})).toBeNull()
+ })
+ it('opens for guests with the owner\'s photos, never a supplier\'s (WP-9.38)',async()=>{
+  feedMock.mockResolvedValue({data:[photo('01jfeed000000000000000001','Lens Studio')],meta:{next_cursor:null,per_page:24}})
+  renderRoute('/',{heroSlides,heroPhotos:['/storage/hero/1.jpg','/storage/hero/2.jpg']})
+  const hero=screen.getByRole('region',{name:'Find the people behind your best celebrations.'})
+  expect(within(hero).getByRole('link',{name:'Explore work'})).toHaveAttribute('href','#feed-heading')
+  expect(within(hero).getByRole('link',{name:'List your business'})).toHaveAttribute('href','/supplier/register')
+  await screen.findByRole('link',{name:'Lens Studio'})
+  expect([...within(hero).getByRole('group',{name:'Welcome, 1 of 3'}).querySelectorAll('img')].map(img=>img.getAttribute('src'))).toEqual(['/storage/hero/1.jpg','/storage/hero/2.jpg'])
+ })
+ it('has the work of suppliers on the second slide of the hero (WP-9.38)',async()=>{
+  const user=userEvent.setup()
+  feedMock.mockResolvedValue({data:[photo('01jfeed000000000000000001','Lens Studio')],meta:{next_cursor:null,per_page:24}})
+  renderRoute('/',{heroSlides})
+  const work=await screen.findByRole('link',{name:'Lens Studio, open profile'})
+  expect(work).toHaveAttribute('href','/suppliers/lens-studio')
+  const [first,second]=[screen.getByRole('group',{name:'Welcome, 1 of 3'}),screen.getByRole('group',{name:'Suppliers, 2 of 3'})]
+  expect(second).toHaveAttribute('inert')
+  const track=second.parentElement!
+  Object.defineProperty(track,'clientWidth',{value:1000})
+  track.scrollTo=((to:ScrollToOptions)=>{track.scrollLeft=to.left!;fireEvent.scroll(track)}) as typeof track.scrollTo
+  await user.click(screen.getByRole('button',{name:'Next slide'}))
+  expect(second).not.toHaveAttribute('inert')
+  expect(first).toHaveAttribute('inert')
+  await user.click(screen.getByRole('button',{name:'Next slide'}))
+  expect(screen.getByRole('group',{name:'Event planner, 3 of 3'})).not.toHaveAttribute('inert')
+  expect(within(screen.getByRole('group',{name:'Event planner, 3 of 3'})).getByText('Suppliers around Negros.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button',{name:'Next slide'}))
+  expect(first).not.toHaveAttribute('inert')
+  await user.click(screen.getByRole('button',{name:'Show slide 2: Suppliers'}))
+  expect(within(second).getByRole('link',{name:'See all suppliers'})).toHaveAttribute('href','/?view=suppliers')
+ })
+ it('puts admin picks first on the supplier slide, then the feed without repeats (WP-9.40)',async()=>{
+  const album={id:'01jalbum00000000000000001',title:'Debut'}
+  const meta={next_cursor:null,per_page:24}
+  vi.mocked(getBestOf).mockResolvedValueOnce({data:[photo('01jfeed000000000000000003','Pick Studio'),{...photo('01jfeed000000000000000004','Album Studio'),album}],meta})
+  feedMock.mockResolvedValue({data:[photo('01jfeed000000000000000001','New Studio'),photo('01jfeed000000000000000003','Pick Studio'),{...photo('01jfeed000000000000000005','Album Studio'),album}],meta})
+  renderRoute('/',{heroSlides})
+  await screen.findByRole('link',{name:'Pick Studio, open profile'})
+  expect(screen.getAllByRole('link',{name:/, open profile$/}).map(link=>link.getAttribute('aria-label'))).toEqual(['Pick Studio, open profile','Album Studio, open profile','New Studio, open profile'])
+ })
+ it('gives the first slide that is on the page heading (WP-9.39)',()=>{
+  renderRoute('/',{heroSlides:heroSlides.slice(2)})
+  expect(screen.getAllByRole('heading',{level:1})).toHaveLength(1)
+  expect(screen.getByRole('heading',{level:1,name:'Plan it all in one place.'})).toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'Next slide'})).toBeNull()
+ })
+ it('leaves out the suppliers slide while nobody has published work (WP-9.38)',async()=>{
+  renderRoute('/',{heroSlides})
+  await screen.findByText('No published work here yet.')
+  expect(screen.getByRole('group',{name:'Event planner, 2 of 2'})).toBeInTheDocument()
+  expect(screen.queryByRole('link',{name:'See all suppliers'})).toBeNull()
+ })
+ it('has a hero without pictures while the owner has added none (WP-9.38)',()=>{
+  renderRoute('/',{heroSlides})
+  const hero=screen.getByRole('region',{name:'Find the people behind your best celebrations.'})
+  expect(hero.querySelector('img')).toBeNull()
+ })
+ it.each([['a signed-in visitor','/',{heroSlides,signedIn:true}],['a search','/?q=garden',{heroSlides}],['a category','/?category=photography',{heroSlides}],['a Home whose slides are all off','/',{}]])('keeps the slim heading for %s (WP-9.38)',async(_who,path,props)=>{
+  renderRoute(path,props)
+  expect(await screen.findByRole('heading',{level:1,name:'Find the people behind your best celebrations.'})).toBeInTheDocument()
+  expect(screen.queryByRole('link',{name:'Explore work'})).toBeNull()
  })
  it('marks Explore as the current page on Home, not About (UX_UI_AUDIT G-15)',()=>{
   renderRoute('/')

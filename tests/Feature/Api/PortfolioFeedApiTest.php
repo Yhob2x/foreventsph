@@ -250,6 +250,27 @@ class PortfolioFeedApiTest extends TestCase
         $this->assertArrayNotHasKey('thumbnail_url', $this->getJson('/api/v1/categories/photography')->assertOk()->json('data'));
     }
 
+    public function test_categories_of_one_business_show_different_photos(): void
+    {
+        $thumbnails = fn (): array => collect($this->getJson('/api/v1/categories')->assertOk()->json('data'))->pluck('thumbnail_url')->filter()->values()->all();
+        $studio = $this->supplier();
+        $studio->categories()->attach(SupplierCategory::whereIn('slug', ['videography', 'catering'])->pluck('id'));
+        $wedding = $this->photo($studio);
+        $this->assertCount(1, array_unique($thumbnails())); // one photo: better shared than no picture
+
+        $team = [$this->photo($studio), $this->photo($studio)];
+        $this->album($studio, $team);
+        $this->travel(6)->minutes();
+        $this->assertCount(3, $thumbnails());
+        $this->assertCount(3, array_unique($thumbnails()));
+
+        // Photos of one album look alike, so another work goes before a second photo of the album.
+        $studio->categories()->detach(SupplierCategory::where('slug', 'catering')->value('id'));
+        $this->travel(6)->minutes();
+        $url = fn (PortfolioItem $photo): string => $photo->mediaAsset->publicVariants()['card']['url'];
+        $this->assertEqualsCanonicalizing([$url($wedding), $url($team[1])], $thumbnails());
+    }
+
     public function test_category_photos_take_the_same_number_of_queries_for_any_number_of_categories(): void
     {
         $count = function (): int {

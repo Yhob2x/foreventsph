@@ -159,6 +159,7 @@ Route::prefix('admin')->middleware(['active', 'role.page:admin|super_admin,/admi
     Route::inertia('/publication-review', 'admin/publication-queue')->name('admin.publication-review');
     Route::inertia('/suppliers', 'admin/suppliers')->name('admin.suppliers');
     Route::inertia('/inquiries', 'admin/inquiries')->name('admin.inquiries');
+    Route::inertia('/home-hero', 'admin/home-hero')->name('admin.home-hero');
     Route::inertia('/best-of', 'admin/best-of')->name('admin.best-of');
     Route::inertia('/best-of-month', 'admin/best-of-month')->name('admin.best-of-month');
     Route::inertia('/rankings', 'admin/rankings')->name('admin.rankings');

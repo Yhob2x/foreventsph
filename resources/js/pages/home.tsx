@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
+import { HeroCarousel } from '@/components/public/hero-carousel'
+import type { HeroSlide } from '@/components/public/hero-slide-text'
 import { FormAlert } from '@/components/auth/form-alert'
 import { CategoryChip } from '@/components/public/category-chip'
 import { ScrollRow } from '@/components/public/scroll-row'
 import { BestOfRow, DiscoveryLayout, EmptyPanel, NewSuppliersRow, SupplierSection, WorkGrid } from '@/components/public/discovery'
 import { Loading, SkeletonButton } from '@/components/skeletons'
-import { useDiscoveryState, useWorkFeed } from '@/hooks/use-discovery'
+import { useDiscoveryState, useWallWorks, useWorkFeed } from '@/hooks/use-discovery'
 import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
 import { useMe } from '@/hooks/use-me'
@@ -22,9 +24,9 @@ function useServiceAreaName() {
 
 /** Home: Behance-style grid of real portfolio work with endless scroll (ADR-0005, UI_UX_GUIDELINES §9, WP-2.2c). */
 /** Last month's published "Best of the month", sent by the server (PageController::home). */
-type HomeProps = { bestOfMonth?: { month: string; title: string } | null; /** Whether this browser has a session, so guests never wait for `me`. */ signedIn?: boolean; /** Whether "Best of foreventsPh" has picks: its place is held while they load, and never without any. */ hasPicks?: boolean; /** Whether any ranking has a supplier on it. */ hasRankings?: boolean; /** Whether enough suppliers are new for the "New on foreventsPh" row (WP-9.20). */ hasNew?: boolean }
+type HomeProps = { bestOfMonth?: { month: string; title: string } | null; /** Whether this browser has a session, so guests never wait for `me`. */ signedIn?: boolean; /** Whether "Best of foreventsPh" has picks: its place is held while they load, and never without any. */ hasPicks?: boolean; /** Whether any ranking has a supplier on it. */ hasRankings?: boolean; /** Whether enough suppliers are new for the "New on foreventsPh" row (WP-9.20). */ hasNew?: boolean; /** The guest hero as admins set it (WP-9.39): the slides that are on, and the photos of the first. */ heroSlides?: HeroSlide[]; heroPhotos?: string[] }
 
-export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRankings = false, hasNew = false }: HomeProps) {
+export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRankings = false, hasNew = false, heroSlides = [], heroPhotos = [] }: HomeProps) {
   const area = useServiceAreaName()
   usePublicSeo('', `Discover local event suppliers, explore their portfolios, and compare services for your celebration in ${area}.`)
   const state = useDiscoveryState()
@@ -39,17 +41,24 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
   const categories = useQuery({ queryKey: publicTaxonomyKeys.categories, queryFn: listCategories })
   // "For you" comes first for people with topics, so the row waits for a signed-in visitor's account too.
   const chipsLoading = categories.isPending || (signedIn && meLoading)
+  // Guests on the plain page get the hero; everyone else keeps the slim heading, so work starts higher (WP-9.38).
+  const guest = plain && !workSort && !signedIn && !me
+  const works = useWallWorks(feed.isError ? [] : feed.data?.pages[0]?.data, guest && hasPicks)
+  const slides = guest ? heroSlides.filter((slide) => slide.key !== 'suppliers' || works?.length !== 0) : []
+  const hero = slides.length > 0
   const withWork = categories.data?.filter((c) => c.published_supplier_count > 0) ?? []
 
   return (
+    <>
+    {hero && <HeroCarousel slides={slides} area={area} photos={heroPhotos} works={works} />}
     <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
       {/* Phones: a shorter heading and subtitle, so work starts in the top half of the screen (UX_UI_AUDIT G-17). */}
-      <section className="pt-4 pb-3 sm:pt-6 sm:pb-4">
+      {hero ? <div className="h-4 sm:h-6" /> : <section className="pt-4 pb-3 sm:pt-6 sm:pb-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-4xl">Find the people behind your best celebrations.</h1>
           <p className="mt-1 text-sm text-muted-foreground sm:mt-2 sm:text-lg"><span className="sm:hidden">Event</span><span className="hidden sm:inline">Real work from event</span> suppliers around {area}. Look around, then message them for free.</p>
         </div>
-      </section>
+      </section>}
 
       <DiscoveryLayout state={state}>
         <div className="flex items-start gap-2 pb-4 sm:pb-6">
@@ -92,7 +101,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
             {plain && !workSort && hasNew && <NewSuppliersRow />}
             <section aria-labelledby="feed-heading" className="pb-16">
               <div className="flex min-h-11 items-center justify-between gap-3 pb-4">
-                <h2 id="feed-heading" className="font-bold">{forYou ? 'For you' : workSort === 'appreciated' ? 'Most appreciated' : workSort === 'viewed' ? 'Most viewed' : q || activeFilters > 0 ? 'Matching work' : 'Latest work'}</h2>
+                <h2 id="feed-heading" className="scroll-mt-[calc(var(--header-height)+5rem)] font-bold">{forYou ? 'For you' : workSort === 'appreciated' ? 'Most appreciated' : workSort === 'viewed' ? 'Most viewed' : q || activeFilters > 0 ? 'Matching work' : 'Latest work'}</h2>
                 {me && (
                   <Button asChild variant="outline" className="h-11 rounded-full px-4">
                     <Link href="/topics">Personalize your feed</Link>
@@ -122,6 +131,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
         )}
       </DiscoveryLayout>
     </div>
+    </>
   )
 }
 

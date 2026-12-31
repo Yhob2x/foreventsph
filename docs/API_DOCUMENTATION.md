@@ -368,7 +368,7 @@ Taxonomy rows are addressed by **slug**, in admin routes too (they have no ULID 
 
 | Method | Path | Response |
 |---|---|---|
-| GET | `/categories` | `{ data: [{ slug, name, description, icon_key, published_supplier_count, thumbnail_url }] }`, active only, by name. `thumbnail_url`: a small public photo of the category (its newest; `null` without one; the choice is kept for 5 minutes, visibility is checked every time). The count is a real count of publicly eligible suppliers (published, active category, at least one service area) |
+| GET | `/categories` | `{ data: [{ slug, name, description, icon_key, published_supplier_count, thumbnail_url }] }`, active only, by name. `thumbnail_url`: a small public photo of the category (a new one, different for each category while there are enough, from another album where possible; `null` without one; the choice is kept for 5 minutes, visibility is checked every time). The count is a real count of publicly eligible suppliers (published, active category, at least one service area) |
 | GET | `/categories/{slug}` | One category, same shape. **404** when the category is inactive **or has no publicly eligible supplier**, so no empty category page exists (blueprint §19) |
 | GET | `/event-types` | `{ data: [{ slug, name }] }`, active only |
 | GET | `/locations?type=&parent=` | `{ data: [{ slug, name, type, psgc_code, parent: { slug, name } \| null }] }`, active only. `type` ∈ region, province, city, municipality, barangay (422 otherwise); `parent` = parent slug |
@@ -708,6 +708,10 @@ Since WP-3.1 a submitted request is queued for matching (§5.16a). Suppliers nev
 | Method | Path | Access | Body / query | Success |
 |---|---|---|---|---|
 | POST | `/admin/event-requests/{ulid}/match` | `event-requests.moderate` | — | `200` `{ data: list row + matched_at + leads, meta: { new_leads } }`; not live → `409 EVENT_REQUEST_NOT_OPEN`; audited `event_request.match_requested` |
+| GET | `/admin/home-hero` | `content-studio.manage` | — | `200` `{ data: { slides: [{ key, enabled, title, accent, text }], photos: [{ name, url }], max_photos } }` (WP-9.39; stored in `platform_settings` as `home_hero`) |
+| PUT | `/admin/home-hero` | `content-studio.manage` | `slides` (all three: `key` welcome, suppliers or planner; `title` ≤ 60, `accent` ≤ 60 or null, `text` ≤ 160, `{place}` becomes the area) and/or `photos` (names in the new order) | `200` same shape; audited `home_hero.updated`, `home_hero.photos_ordered` |
+| POST | `/admin/home-hero/photos` | `content-studio.manage` | `photo` (JPG, PNG or WebP, ≤ 8 MB, 200 to 6000 px a side; at most 8 photos) | `200` same shape; audited `home_hero.photo_added` |
+| DELETE | `/admin/home-hero/photos/{name}` | `content-studio.manage` | — | `200` same shape; unknown name → `404`; audited `home_hero.photo_removed` |
 | GET | `/admin/matching-settings` | `settings.manage` (super admin) | — | `200` `{ data: { suppliers_per_category, monthly_lead_cap } }` |
 | PUT | `/admin/matching-settings` | `settings.manage` | `suppliers_per_category` (integer 1–50), `monthly_lead_cap` (integer 1–500) | `200` same shape; audited `platform_setting.matching_updated` (before/after numbers) |
 

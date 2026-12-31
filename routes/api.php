@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\Admin\EventRequestController as AdminEventRequestCo
 use App\Http\Controllers\Api\Admin\EventTypeController as AdminEventTypeController;
 use App\Http\Controllers\Api\Admin\FeaturedPlacementController as AdminFeaturedPlacementController;
 use App\Http\Controllers\Api\Admin\GeneratedContentController as AdminGeneratedContentController;
+use App\Http\Controllers\Api\Admin\HomeHeroController as AdminHomeHeroController;
 use App\Http\Controllers\Api\Admin\InquiryController as AdminInquiryController;
 use App\Http\Controllers\Api\Admin\KpiController as AdminKpiController;
 use App\Http\Controllers\Api\Admin\LocationController as AdminLocationController;
@@ -593,6 +594,16 @@ Route::prefix('v1')
             Route::post('/system-status/retry-jobs', [AdminSystemStatusController::class, 'retry'])->middleware(['can:settings.manage', 'throttle:10,1'])->name('system-status.retry');
             Route::put('/publication-settings', [AdminSystemStatusController::class, 'publication'])->middleware('can:settings.manage')->name('publication-settings.update');
         });
+
+        // The hero guests see on Home (WP-9.39).
+        Route::prefix('admin/home-hero')->name('admin.home-hero.')
+            ->middleware(['auth:sanctum', 'active', 'can:content-studio.manage'])
+            ->group(function () {
+                Route::get('/', [AdminHomeHeroController::class, 'show'])->name('show');
+                Route::put('/', [AdminHomeHeroController::class, 'update'])->name('update');
+                Route::post('/photos', [AdminHomeHeroController::class, 'storePhoto'])->middleware('throttle:uploads')->name('photos.store');
+                Route::delete('/photos/{photo}', [AdminHomeHeroController::class, 'destroyPhoto'])->name('photos.destroy');
+            });
 
         // OD-15 matching limits (WP-3.1).
         Route::prefix('admin')->name('admin.')
