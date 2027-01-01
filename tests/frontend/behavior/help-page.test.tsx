@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -44,25 +44,36 @@ describe('Help page (WP-9.34)', () => {
     expect(await screen.findByLabelText('Your question')).toBeInTheDocument()
   })
 
-  it('links to every topic and to the form, and hides the topics while searching', async () => {
+  it('shows one topic at a time, and hides the topics while searching', async () => {
     const user = userEvent.setup()
     renderRoute('/help')
     const links = within(screen.getByRole('navigation', { name: 'Help topics' })).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual(HELP_TOPICS.map((topic) => topic.title))
-    for (const link of [...links, screen.getByRole('link', { name: 'Ask us' })]) {
-      expect(document.getElementById(link.getAttribute('href')!.slice(1))).toBeInTheDocument()
+    const follow = (link: HTMLElement) => {
+      window.history.replaceState(null, '', link.getAttribute('href'))
+      fireEvent(window, new HashChangeEvent('hashchange'))
     }
+    for (const [i, link] of links.entries()) {
+      follow(link)
+      expect(link).toHaveAttribute('aria-current', 'true')
+      expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent(HELP_TOPICS[i].title)
+      expect(document.querySelectorAll('section details')).toHaveLength(HELP_TOPICS[i].items.length)
+    }
+    // The form is on every topic, so its link keeps the open one.
+    follow(screen.getByRole('link', { name: 'Ask us' }))
+    expect(document.getElementById('ask-us')).toBeInTheDocument()
+    expect(links.at(-1)).toHaveAttribute('aria-current', 'true')
     await user.type(screen.getByLabelText('Search the answers'), 'refund')
     expect(screen.queryByRole('navigation', { name: 'Help topics' })).not.toBeInTheDocument()
   })
 
-  it('opens the answer a link points to', () => {
+  it('opens the answer a link points to', async () => {
     renderRoute('/help')
-    expect(document.getElementById('pause')).not.toHaveAttribute('open')
+    expect(document.getElementById('pause')).toBeNull()
     document.body.innerHTML = ''
     window.location.hash = '#pause'
     renderRoute('/help#pause')
     expect(document.getElementById('pause')).toHaveAttribute('open')
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled())
   })
 })

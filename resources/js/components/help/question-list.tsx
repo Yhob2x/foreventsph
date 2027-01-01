@@ -7,7 +7,7 @@ export function QuestionList({ items, open }: { items: readonly { id: string; q:
   return (
     <div className="divide-y divide-border border-y border-border">
       {items.map(({ id, q, a, link }) => (
-        <details key={id} id={id} open={id === open || undefined} className={cn('group scroll-mt-28', id === open && '-mx-3 rounded-lg bg-brand-subtle px-3')}>
+        <details key={id} id={id} open={id === open || undefined} className={cn('group scroll-mt-28 scroll-mb-24', id === open && '-mx-3 rounded-lg bg-brand-subtle px-3')}>
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 py-3 text-base font-medium hover:text-brand-strong [&::-webkit-details-marker]:hidden">
             {q}
             <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />

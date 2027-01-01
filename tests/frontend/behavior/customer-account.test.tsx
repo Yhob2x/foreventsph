@@ -79,6 +79,14 @@ describe('work beside the sign-in (WP-9.46)', () => {
     expect(feedApi.getFeed).toHaveBeenCalledWith('', null, { perPage: 1 })
   })
 
+  it('suppliers get the same card, with the way back for customers', async () => {
+    wide(true)
+    feedApi.getFeed.mockResolvedValueOnce(page([work]))
+    renderRoute('/supplier/login')
+    expect(await screen.findByText('Sample Lens')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign in as a customer' })).toHaveAttribute('href', '/sign-in')
+  })
+
   it('loads no photo on a small screen, and still signs in', async () => {
     wide(false)
     renderRoute('/sign-in')

@@ -2,6 +2,21 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-01 - Help page shows one topic at a time (WP-9.49)
+
+Owner request. No migration; run `npm run build`.
+
+- **One topic at a time** in place of all topics below each other: the page is about a third as long. The open topic is marked in the list.
+- **Same addresses:** `/help#...` opens the topic of that answer, and Back returns to the topic before. Search still looks through every topic.
+
+## 2027-01-01 - Sign-in pages as a card on real work (WP-9.48)
+
+Owner request, after Behance. No migration; run `npm run build`.
+
+- **One design** for `/sign-in`, `/supplier/login` and `/supplier/register`: a white card with the logo, the Google button, what the account is for, and the way to the other sign-in.
+- **Computers:** the photo of WP-9.46 now fills the whole page behind the card, with the supplier's logo and name. Tablets show the card on grey, phones only its content.
+- **Google button:** round like the other buttons, with its text in the middle.
+
 ## 2027-01-01 - Supplier cards show album thumbnails (WP-9.47)
 
 Owner request. No migration; run `npm run build`.

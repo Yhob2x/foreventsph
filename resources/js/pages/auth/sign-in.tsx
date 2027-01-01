@@ -1,17 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowRightIcon, ChevronRightIcon, PartyPopperIcon, StoreFrontIcon } from 'dafyn'
+import { BookmarkIcon, CalendarCheckIcon, ChevronRightIcon, MailOpenIcon, PartyPopperIcon, StoreFrontIcon, type DafynIcon } from 'dafyn'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, router } from '@inertiajs/react'
+import { router } from '@inertiajs/react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { HelpLink } from '@/components/help/help-link'
-import { AuthPage } from '@/components/auth/auth-page'
-import { AuthSplit } from '@/components/auth/auth-split'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SignInAlert } from '@/components/moderation/sign-in-alert'
 import { FormField } from '@/components/auth/form-field'
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
+import { SignInCard } from '@/components/auth/sign-in-card'
 import { SubmitButton } from '@/components/auth/submit-button'
 import { TermsCheckbox } from '@/components/auth/terms-checkbox'
 import { WelcomeCard } from '@/components/auth/welcome-card'
@@ -24,6 +23,12 @@ import { businessSchema, consentSchema, type BusinessValues, type ConsentValues 
 
 type Pending = { credential: string; name: string; email: string }
 type Step = 'account' | 'role' | 'business'
+
+const BENEFITS: [DafynIcon, string][] = [
+  [BookmarkIcon, 'Save suppliers you like'],
+  [MailOpenIcon, 'Follow your inquiries and offers'],
+  [CalendarCheckIcon, 'Plan with a checklist, budget and timeline'],
+]
 
 /**
  * Customers sign in and sign up with Google only (ADR-0006). First sign-in: confirm the account,
@@ -78,29 +83,21 @@ export function SignInPage() {
   if (!pending) {
     const error = signIn.error instanceof ApiError && signIn.error.code === 'REGISTRATION_REQUIRED' ? null : signIn.error
     return (
-      <AuthSplit>
-        <AuthPage title="Sign in to foreventsPh" intro={<p>Continue with Google. A free account is created the first time.</p>}>
-          <div className="grid gap-5">
-            <SignInAlert error={error ? toApiError(error) : null} />
-            <GoogleSignInButton onCredential={(credential) => signIn.mutate(credential)} />
-            {signIn.isPending && (
-              <p role="status" className="text-sm text-muted-foreground">
-                Signing in…
-              </p>
-            )}
-            <HelpLink to="no-google" className="justify-self-start">I have no Google account</HelpLink>
-            <div className="flex items-center gap-4 border-t border-border pt-6">
-              <StoreFrontIcon aria-hidden="true" className="size-7 shrink-0 text-brand-strong" />
-              <div>
-                <p className="text-sm text-muted-foreground">Offer event services?</p>
-                <Link href="/supplier/login" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand-strong hover:underline">
-                  Sign in as a supplier <ArrowRightIcon aria-hidden="true" className="size-4" />
-                </Link>
-              </div>
-            </div>
-          </div>
-        </AuthPage>
-      </AuthSplit>
+      <SignInCard
+        title="Sign in to foreventsPh"
+        intro="New here? A free account is created the first time."
+        benefits={BENEFITS}
+        other={{ question: 'Offer event services?', label: 'Sign in as a supplier', href: '/supplier/login' }}
+      >
+        <SignInAlert error={error ? toApiError(error) : null} />
+        <GoogleSignInButton onCredential={(credential) => signIn.mutate(credential)} />
+        {signIn.isPending && (
+          <p role="status" className="text-center text-sm text-muted-foreground">
+            Signing in…
+          </p>
+        )}
+        <HelpLink to="no-google" className="justify-self-center">I have no Google account</HelpLink>
+      </SignInCard>
     )
   }
 
