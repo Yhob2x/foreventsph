@@ -16,7 +16,6 @@ import { ScrollRow } from '@/components/public/scroll-row'
 import { SupplierResults } from '@/components/public/supplier-results'
 import { Loading, SkeletonPortfolio, SkeletonSuppliers, SkeletonWork, Updating } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
-import { useLoadMoreOnScroll } from '@/hooks/use-load-more-on-scroll'
 import { useBestOf, type DiscoveryState } from '@/hooks/use-discovery'
 import { toApiError } from '@/lib/api'
 import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
@@ -350,10 +349,9 @@ export function NewSuppliersRow() {
   )
 }
 
-/** Work tab grid with endless scroll and the photo viewer (WP-2.2c). The caller says what an area without any work shows. */
+/** Work tab grid with a Load more button and the photo viewer (WP-2.2c, WP-9.45). The caller says what an area without any work shows. */
 export function WorkGrid({ state, feed, empty }: { state: DiscoveryState; feed: UseInfiniteQueryResult<InfiniteData<FeedPage>>; empty: ReactNode }) {
   const items = feedItems(feed.data?.pages)
-  const loadMore = useLoadMoreOnScroll(() => void feed.fetchNextPage(), feed.hasNextPage && !feed.isPlaceholderData && !feed.isFetchingNextPage && !feed.isFetchNextPageError, feed.data?.pages.length ?? 0)
   // Keyed by photo id, so a feed change (Back, another category) closes the viewer instead of showing another photo.
   const [openId, setOpenId] = useState<string | null>(null)
   // An album opens on its own; the viewer steps through the single photos.
@@ -392,14 +390,13 @@ export function WorkGrid({ state, feed, empty }: { state: DiscoveryState; feed: 
           onClose={() => setOpenId(null)}
         />
       )}
-      <div ref={loadMore.ref} aria-hidden="true" />
       {feed.isFetchNextPageError && !feed.isFetchingNextPage && (
         <div className="mt-8"><FormAlert error={toApiError(feed.error)} onRetry={() => void feed.fetchNextPage()} /></div>
       )}
       <p role="status" className="mt-8 text-center text-sm text-muted-foreground">
         {updating ? '' : feed.isFetchingNextPage ? 'Loading more work…' : !feed.hasNextPage ? "You've seen all the work." : ''}
       </p>
-      {feed.hasNextPage && !updating && !loadMore.supported && (
+      {feed.hasNextPage && !updating && !feed.isFetchNextPageError && (
         <div className="mt-4 flex justify-center">
           <Button variant="outline" size="lg" disabled={feed.isFetchingNextPage} onClick={() => void feed.fetchNextPage()}>
             Load more

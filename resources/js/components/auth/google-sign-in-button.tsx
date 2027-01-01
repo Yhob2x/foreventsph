@@ -14,7 +14,8 @@ declare global {
   }
 }
 
-const SCRIPT_SRC = 'https://accounts.google.com/gsi/client'
+// `hl`: the button's `locale` option alone still shows the visitor's own language.
+const SCRIPT_SRC = 'https://accounts.google.com/gsi/client?hl=en'
 
 function loadScript(): Promise<void> {
   if (window.google?.accounts.id) return Promise.resolve()
@@ -64,7 +65,7 @@ export function GoogleSignInButton({ onCredential }: { onCredential: (credential
         const google = window.google?.accounts.id
         if (cancelled || !google || !ref.current) return
         google.initialize({ client_id: env.VITE_GOOGLE_CLIENT_ID, callback: (response) => callback.current(response.credential) })
-        google.renderButton(ref.current, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', width: Math.min(320, ref.current.clientWidth || 320), locale: 'en' })
+        google.renderButton(ref.current, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', width: Math.min(400, ref.current.clientWidth || 320), locale: 'en' })
       })
       .catch(() => !cancelled && setFailed(true))
     return () => {

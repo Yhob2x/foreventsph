@@ -11,7 +11,7 @@ const CURRENT_YEAR = new Date().getFullYear()
 const footerLink = 'inline-flex min-h-11 shrink-0 items-center hover:text-foreground'
 
 export function PublicLayout({ children }: { children: ReactNode }) {
-  // Home scrolls without end (WP-2.2c), so its footer is a slim bar fixed at the bottom, as on Behance. Phones have the tab bar there; the links are in the menu.
+  // Home is a long page, so its footer is a slim bar fixed at the bottom, as on Behance (WP-2.2c). Phones have the tab bar there; the links are in the menu.
   const home = usePageUrl().pathname === '/'
   // Pages without anything to show yet are not linked (WP-9.13), except Full packages (owner decision 2026-12-26).
   const { hasGuides, hasEventPlans } = usePage<{ hasGuides?: boolean; hasEventPlans?: boolean }>().props

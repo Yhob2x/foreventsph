@@ -2,6 +2,20 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-01 - Sign-in page with real work beside it (WP-9.46)
+
+Owner request, after Behance. No migration; run `npm run build`.
+
+- **Computers:** one piece of real work fills the left half, with the supplier's name on it: the newest pick of "Best of foreventsPh", or the newest work while there are no picks. Never by payment. The step "Welcome to foreventsPh" shows it too. Phones and tablets show and load only the form.
+- **The form:** a wider Google button, and the way for suppliers stands apart under a line.
+- **Fix:** the Google button is in English for everyone. It still followed the visitor's own language.
+
+## 2027-01-01 - Load more in place of endless scroll (WP-9.45)
+
+Owner request. No migration; run `npm run build`.
+
+- The work on Home no longer loads by itself while scrolling. A **Load more** button shows the next 24. Order and filters stay the same.
+
 ## 2027-01-01 - Help page easier to use (WP-9.43)
 
 Owner request. Every answer, its text and its address (`/help#...`) stay the same. Run `npm run build`.

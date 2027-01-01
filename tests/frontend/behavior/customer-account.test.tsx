@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/lib/api'
 import * as authApi from '@/lib/auth/api'
 import * as feedModule from '@/lib/public/feed'
@@ -61,6 +61,33 @@ const registrationRequired = new ApiError({
 })
 const customer = createMe({ name: 'Test Customer', email: 'customer@example.test', roles: ['customer'], suppliers: [] })
 
+describe('work beside the sign-in (WP-9.46)', () => {
+  const page = (data: unknown[]) => ({ data, meta: { next_cursor: null, per_page: 1 } }) as never
+  const work = { id: '01jfeed000000000000000001', caption: null, alt_text: null, image: { url: '/card.webp', large_url: '/large.webp', width: 800, height: 600 }, supplier: { slug: 'sample-lens', name: 'Sample Lens', logo_url: null, category: null } }
+  const wide = (matches: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({ matches: matches && query.includes('min-width'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  beforeEach(() => {
+    vi.clearAllMocks()
+    api.fetchMe.mockResolvedValue(null)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the newest work with its maker while there is no admin pick', async () => {
+    wide(true)
+    feedApi.getFeed.mockResolvedValueOnce(page([work])) // the shared setup has no picks
+    renderRoute('/sign-in')
+    expect(await screen.findByText('Sample Lens')).toBeInTheDocument()
+    expect(feedApi.getFeed).toHaveBeenCalledWith('', null, { perPage: 1 })
+  })
+
+  it('loads no photo on a small screen, and still signs in', async () => {
+    wide(false)
+    renderRoute('/sign-in')
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign in as a supplier' })).toHaveAttribute('href', '/supplier/login')
+    expect(feedApi.getFeed).not.toHaveBeenCalled()
+  })
+})
+
 describe('customer accounts (WP-2.1)', () => {
   beforeEach(() => vi.clearAllMocks())
 
@@ -89,7 +116,8 @@ describe('customer accounts (WP-2.1)', () => {
     const show = screen.getByRole('button', { name: 'Show my feed' })
     expect(show).toBeDisabled()
     await user.click(await screen.findByRole('button', { name: /Photography/ }))
-    expect(feedApi.getFeed).not.toHaveBeenCalled() // the tiles' photos come with the categories
+    // The only call is the photo beside the sign-in: the tiles' photos come with the categories.
+    expect(feedApi.getFeed.mock.calls).toEqual([['', null, { perPage: 1 }]])
     await user.click(show)
     await waitFor(() => expect(api.setInterests).toHaveBeenCalledWith(['photography']))
     expect(await screen.findByRole('link', { name: 'For you' })).toHaveAttribute('aria-current', 'true')

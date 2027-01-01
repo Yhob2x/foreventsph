@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
 import * as discovery from '@/lib/public/discovery'
 import * as feed from '@/lib/public/feed'
@@ -279,82 +279,39 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     expect(nav).toHaveClass('py-1', 'pl-1')
   })
 
-  describe('grid and endless scroll', () => {
+  describe('grid and Load more', () => {
     const second = { ...photo, id: '01jfeed000000000000000002', alt_text: 'Church baptism' }
-    let observed: IntersectionObserverCallback | null = null
     beforeEach(() => {
       vi.mocked(feed.getFeed).mockImplementation(async (_category, cursor) =>
         cursor === 'c2'
-          // A photo published while someone scrolls can push one they already saw onto the next page.
+          // A photo published in the meantime can push one they already saw onto the next page.
           ? { data: [photo, second], meta: { next_cursor: null, per_page: 24 } }
           : { data: [photo], meta: { next_cursor: 'c2', per_page: 24 } },
       )
     })
-    afterEach(() => {
-      observed = null
-      vi.unstubAllGlobals()
-    })
 
-    it('loads the next page when the end of the grid comes into view', async () => {
-      vi.stubGlobal('IntersectionObserver', class {
-        constructor(callback: IntersectionObserverCallback) { observed = callback }
-        observe() {}
-        disconnect() {}
-      })
+    it('loads the next page only when asked, and says when it was the last', async () => {
       renderRoute('/')
-      await screen.findByRole('link', { name: /Garden wedding/ })
-      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
-      await waitFor(() => expect(observed).not.toBeNull())
-      observed?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
+      const more = await screen.findByRole('button', { name: 'Load more' })
+      expect(homeFeedCalls().some((call) => call[1] === 'c2')).toBe(false)
+      await userEvent.click(more)
       expect(await screen.findByRole('link', { name: /Church baptism/ })).toBeInTheDocument()
-      expect(homeFeedCalls().some((call) => call[1] === 'c2')).toBe(true)
       expect(screen.getAllByRole('link', { name: /Garden wedding/ })).toHaveLength(1)
       expect(await screen.findByText("You've seen all the work.")).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
     })
 
     it('keeps the loaded work when the next page fails, and retries it', async () => {
-      vi.stubGlobal('IntersectionObserver', class {
-        constructor(callback: IntersectionObserverCallback) { observed = callback }
-        observe() {}
-        disconnect() {}
-      })
       renderRoute('/')
-      await screen.findByRole('link', { name: /Garden wedding/ })
+      const more = await screen.findByRole('button', { name: 'Load more' })
       const working = vi.mocked(feed.getFeed).getMockImplementation()!
       vi.mocked(feed.getFeed).mockRejectedValue(new Error('offline'))
-      await waitFor(() => expect(observed).not.toBeNull())
-      observed?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
+      await userEvent.click(more)
       const retry = await screen.findByRole('button', { name: 'Try again' }, { timeout: 4000 })
+      expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
       expect(screen.getByRole('link', { name: /Garden wedding/ })).toBeInTheDocument()
       vi.mocked(feed.getFeed).mockImplementation(working)
       await userEvent.click(retry)
-      expect(await screen.findByRole('link', { name: /Church baptism/ })).toBeInTheDocument()
-    })
-
-    it('keeps loading while the end of the grid stays in view', async () => {
-      vi.mocked(feed.getFeed).mockImplementation(async (_category, cursor) =>
-        cursor === 'c3'
-          ? { data: [{ ...photo, id: '01jfeed000000000000000003', alt_text: 'Debut lights' }], meta: { next_cursor: null, per_page: 24 } }
-          : cursor === 'c2'
-            ? { data: [second], meta: { next_cursor: 'c3', per_page: 24 } }
-            : { data: [photo], meta: { next_cursor: 'c2', per_page: 24 } },
-      )
-      vi.stubGlobal('IntersectionObserver', class {
-        constructor(callback: IntersectionObserverCallback) { observed = callback }
-        observe() {}
-        disconnect() {}
-      })
-      renderRoute('/')
-      await screen.findByRole('link', { name: /Garden wedding/ })
-      await waitFor(() => expect(observed).not.toBeNull())
-      observed?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
-      expect(await screen.findByRole('link', { name: /Debut lights/ })).toBeInTheDocument()
-    })
-
-    it('falls back to a Load more button without IntersectionObserver', async () => {
-      vi.stubGlobal('IntersectionObserver', undefined)
-      renderRoute('/')
-      await userEvent.click(await screen.findByRole('button', { name: 'Load more' }))
       expect(await screen.findByRole('link', { name: /Church baptism/ })).toBeInTheDocument()
     })
 

@@ -1,12 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronRightIcon, PartyPopperIcon, StoreFrontIcon } from 'dafyn'
+import { ArrowRightIcon, ChevronRightIcon, PartyPopperIcon, StoreFrontIcon } from 'dafyn'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, router } from '@inertiajs/react'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { HelpLink } from '@/components/help/help-link'
 import { AuthPage } from '@/components/auth/auth-page'
+import { AuthSplit } from '@/components/auth/auth-split'
 import { FormAlert } from '@/components/auth/form-alert'
 import { SignInAlert } from '@/components/moderation/sign-in-alert'
 import { FormField } from '@/components/auth/form-field'
@@ -77,24 +78,29 @@ export function SignInPage() {
   if (!pending) {
     const error = signIn.error instanceof ApiError && signIn.error.code === 'REGISTRATION_REQUIRED' ? null : signIn.error
     return (
-      <AuthPage title="Sign in to foreventsPh" intro={<p>Continue with Google. A free account is created the first time.</p>}>
-        <div className="grid gap-5">
-          <SignInAlert error={error ? toApiError(error) : null} />
-          <GoogleSignInButton onCredential={(credential) => signIn.mutate(credential)} />
-          {signIn.isPending && (
-            <p role="status" className="text-sm text-muted-foreground">
-              Signing in…
-            </p>
-          )}
-          <p className="text-sm text-muted-foreground">
-            Offer event services?{' '}
-            <Link href="/supplier/login" className="font-semibold text-brand-strong underline underline-offset-4">
-              Sign in as a supplier
-            </Link>
-          </p>
-          <HelpLink to="no-google" className="justify-self-start">I have no Google account</HelpLink>
-        </div>
-      </AuthPage>
+      <AuthSplit>
+        <AuthPage title="Sign in to foreventsPh" intro={<p>Continue with Google. A free account is created the first time.</p>}>
+          <div className="grid gap-5">
+            <SignInAlert error={error ? toApiError(error) : null} />
+            <GoogleSignInButton onCredential={(credential) => signIn.mutate(credential)} />
+            {signIn.isPending && (
+              <p role="status" className="text-sm text-muted-foreground">
+                Signing in…
+              </p>
+            )}
+            <HelpLink to="no-google" className="justify-self-start">I have no Google account</HelpLink>
+            <div className="flex items-center gap-4 border-t border-border pt-6">
+              <StoreFrontIcon aria-hidden="true" className="size-7 shrink-0 text-brand-strong" />
+              <div>
+                <p className="text-sm text-muted-foreground">Offer event services?</p>
+                <Link href="/supplier/login" className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-brand-strong hover:underline">
+                  Sign in as a supplier <ArrowRightIcon aria-hidden="true" className="size-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </AuthPage>
+      </AuthSplit>
     )
   }
 

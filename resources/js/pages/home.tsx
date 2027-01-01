@@ -23,7 +23,7 @@ function useServiceAreaName() {
   return towns.length === 1 ? towns[0].name : 'Negros'
 }
 
-/** Home: Behance-style grid of real portfolio work with endless scroll (ADR-0005, UI_UX_GUIDELINES §9, WP-2.2c). */
+/** Home: Behance-style grid of real portfolio work, 24 at a time (ADR-0005, UI_UX_GUIDELINES §9, WP-9.45). */
 /** Last month's published "Best of the month", sent by the server (PageController::home). */
 type HomeProps = { bestOfMonth?: { month: string; title: string } | null; /** Whether this browser has a session, so guests never wait for `me`. */ signedIn?: boolean; /** Whether "Best of foreventsPh" has picks: its place is held while they load, and never without any. */ hasPicks?: boolean; /** Whether any ranking has a supplier on it. */ hasRankings?: boolean; /** Whether enough suppliers are new for the "New on foreventsPh" row (WP-9.20). */ hasNew?: boolean; /** The guest hero as admins set it (WP-9.39): the slides that are on, and the photos of the first. */ heroSlides?: HeroSlide[]; heroPhotos?: string[] }
 

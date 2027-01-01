@@ -91,6 +91,8 @@ test('E2E-34 an admin changes the home hero, and guests see it', async ({ page, 
   await guest.getByRole('button', { name: 'Show slide 3: Event planner' }).click()
   await expect(guest.getByRole('heading', { name: 'Plan every detail in one place.' })).toBeInViewport()
   await expect(guest.getByRole('link', { name: 'See the planner' })).toBeInViewport()
+  // A slide still on its way in counts as in view: Next goes on from the one marked current.
+  await expect(guest.getByRole('button', { name: 'Show slide 3: Event planner' })).toHaveAttribute('aria-current', 'true')
   // Round to the first slide again.
   await guest.getByRole('button', { name: 'Next slide' }).click()
   await expect(guest.getByRole('link', { name: 'Explore work' })).toBeInViewport()
