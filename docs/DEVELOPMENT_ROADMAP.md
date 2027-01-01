@@ -218,6 +218,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.35 | Reminders by email, one reminder for an unopened inquiry, email for the first unread reply, preview of the profile | Owner approval 2026-12-31 (`docs/self-service-audit/`, roadmap step 3) | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z49 | WP-9.34 |
 | WP-9.36 | Search list shows the picture, name, business type and place of a supplier | Owner request 2026-12-31 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z49 | WP-9.8 |
 | WP-9.42 | Promo Studio: 51 redesigned templates in three collections; color variations, arrangement, photo tone | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z54 | WP-2.15 |
+| WP-9.43 | Help page: topics to jump to, linked answer stands out, larger text, Ask us at the top | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z55 | WP-9.34 |
 | WP-9.41 | Fixes from the UX audit; tab bar and app install on phones | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z53 | WP-9.40 |
 | WP-9.40 | Supplier slide of the home hero as a fading photo wall | Owner request 2026-12-31 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z52 | WP-9.38 |
 | WP-9.39 | Admin page for the home hero: photos, texts, slides on or off, preview | Owner request 2026-12-31 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z51 | WP-9.38 |

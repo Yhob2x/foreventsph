@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/lib/auth/api'
@@ -42,6 +42,18 @@ describe('Help page (WP-9.34)', () => {
     await user.type(search, 'xyzzy')
     expect(screen.getByText(/No answer found/)).toBeInTheDocument()
     expect(await screen.findByLabelText('Your question')).toBeInTheDocument()
+  })
+
+  it('links to every topic and to the form, and hides the topics while searching', async () => {
+    const user = userEvent.setup()
+    renderRoute('/help')
+    const links = within(screen.getByRole('navigation', { name: 'Help topics' })).getAllByRole('link')
+    expect(links.map((link) => link.textContent)).toEqual(HELP_TOPICS.map((topic) => topic.title))
+    for (const link of [...links, screen.getByRole('link', { name: 'Ask us' })]) {
+      expect(document.getElementById(link.getAttribute('href')!.slice(1))).toBeInTheDocument()
+    }
+    await user.type(screen.getByLabelText('Search the answers'), 'refund')
+    expect(screen.queryByRole('navigation', { name: 'Help topics' })).not.toBeInTheDocument()
   })
 
   it('opens the answer a link points to', () => {

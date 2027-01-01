@@ -2,6 +2,15 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-01 - Help page easier to use (WP-9.43)
+
+Owner request. Every answer, its text and its address (`/help#...`) stay the same. Run `npm run build`.
+
+- **Topics to jump to:** a list beside the answers on wide screens that stays in view, a row that scrolls sideways on phones.
+- **An answer opened from a link** stands on a light teal ground.
+- **Easier to read:** larger questions and answers, darker answer text. The Help window uses the same list.
+- **Ask us** is linked at the top, and the form has its own frame.
+
 ## 2027-01-01 - Promo Studio templates redesigned (WP-9.42)
 
 Owner request. It has a migration: back up the database, then run `php artisan migrate` and `npm run build`.
