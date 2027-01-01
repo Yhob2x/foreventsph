@@ -1,3 +1,5 @@
+import { Optional } from '@/components/ui/label-text'
+import { labelClass, underLabelClass as fieldClass } from '@/components/ui/field-class'
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -7,7 +9,6 @@ import { useMe } from '@/hooks/use-me'
 import { toApiError } from '@/lib/api'
 import { REPORT_REASONS, submitReport, type ReportReason, type ReportTarget } from '@/lib/public/reports'
 
-const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base font-normal outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 
 /**
  * Report a photo, a profile (WP-2.11), a published event plan (WP-6.1) or a received inquiry message (WP-2.6). Signed-in visitors are known by their account, so the email
@@ -46,7 +47,7 @@ export function ReportDialog({ target, subject, onClose }: { target: ReportTarge
             <DialogFooter><Button type="button" size="lg" onClick={onClose}>Done</Button></DialogFooter>
           </div>
         ) : (
-          <form onSubmit={submit} className="grid gap-4">
+          <form onSubmit={submit} className="grid gap-5">
             <DialogHeader>
               <DialogTitle>Report {subject}</DialogTitle>
               <DialogDescription>Tell foreventsPh what is wrong. An admin reviews every report{isMessage ? ' and can read this message. The sender' : target.type === 'event_plan' ? '. The person who shared it' : '. The supplier'} is not told who reported.</DialogDescription>
@@ -60,15 +61,15 @@ export function ReportDialog({ target, subject, onClose }: { target: ReportTarge
                 </label>
               ))}
             </fieldset>
-            <label className="block text-sm font-medium">
-              {needsDetails ? 'Details' : 'Details (optional)'}
+            <label className={labelClass}>
+              {needsDetails ? 'Details' : <>Details <Optional /></>}
               <textarea value={details} onChange={(event) => setDetails(event.target.value)} required={needsDetails} maxLength={1000} rows={3} className={fieldClass} />
             </label>
             {!me.data && (
-              <label className="block text-sm font-medium">
-                Your email (optional)
+              <label className={labelClass}>
+                Your email <Optional />
                 <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={255} autoComplete="email" className={fieldClass} />
-                <span className="mt-1 block text-xs font-normal text-muted-foreground">Only foreventsPh admins see it, in case they need to ask you something.</span>
+                <span className="mt-2 block text-sm font-normal text-muted-foreground">Only foreventsPh admins see it, in case they need to ask you something.</span>
               </label>
             )}
             {send.isError && <FormAlert error={toApiError(send.error)} />}

@@ -1,3 +1,4 @@
+import { Optional } from '@/components/ui/label-text'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { controlClass } from '@/components/admin/control-class'
@@ -84,7 +85,7 @@ export function ContentFinished({ post, options, onSaved }: { post: ContentDetai
           <form className={box} onSubmit={(event) => { event.preventDefault(); plan.mutate(plannedFor) }}>
             <h2 className="text-base font-semibold">Plan a date</h2>
             <p className="text-muted-foreground">A note for the team. foreventsPh does not post to Facebook by itself.</p>
-            <label className="grid gap-1.5"><span className="font-medium">Planned for (Manila time)</span><input type="datetime-local" required value={plannedFor} onChange={(event) => setPlannedFor(event.target.value)} className={controlClass} /></label>
+            <label className="grid gap-2"><span className="font-medium">Planned for (Manila time)</span><input type="datetime-local" required value={plannedFor} onChange={(event) => setPlannedFor(event.target.value)} className={controlClass} /></label>
             {plan.isError && <FormAlert error={withFieldMessage(plan.error)} />}
             <div className="flex flex-wrap gap-2">
               <Button type="submit" variant="outline" className="h-11" disabled={blocked || !plannedFor || plan.isPending}>Save date</Button>
@@ -96,8 +97,8 @@ export function ContentFinished({ post, options, onSaved }: { post: ContentDetai
         <form className={box} onSubmit={(event) => { event.preventDefault(); publish.mutate() }}>
           <h2 className="text-base font-semibold">{post.status === 'published' ? 'Record another publication' : 'Record as published'}</h2>
           <p className="text-muted-foreground">After you posted it on Facebook yourself.</p>
-          <label className="grid gap-1.5"><span className="font-medium">Published at (Manila time)</span><input type="datetime-local" required value={publishedAt} onChange={(event) => setPublishedAt(event.target.value)} className={controlClass} /></label>
-          <label className="grid gap-1.5"><span className="font-medium">Link of the Facebook post (optional)</span><Input type="url" placeholder="https://www.facebook.com/…" maxLength={500} value={url} onChange={(event) => setUrl(event.target.value)} /></label>
+          <label className="grid gap-2"><span className="font-medium">Published at (Manila time)</span><input type="datetime-local" required value={publishedAt} onChange={(event) => setPublishedAt(event.target.value)} className={controlClass} /></label>
+          <label className="grid gap-2"><span className="font-medium">Link of the Facebook post <Optional /></span><Input type="url" placeholder="https://www.facebook.com/…" maxLength={500} value={url} onChange={(event) => setUrl(event.target.value)} /></label>
           {publish.isError && <FormAlert error={withFieldMessage(publish.error)} />}
           <Button type="submit" className="h-11 justify-self-start" disabled={publish.isPending || (blocked && post.status !== 'published')}>{publish.isPending ? 'Saving…' : 'Record as published'}</Button>
           {post.publications.length > 0 && (

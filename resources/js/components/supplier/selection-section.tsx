@@ -1,3 +1,4 @@
+import { controlClass } from '@/components/ui/field-class'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -150,7 +151,7 @@ export function SelectionSection({
               <Label htmlFor={`${sectionId}-primary`}>Main category</Label>
               <select
                 id={`${sectionId}-primary`}
-                className="h-11 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                className={controlClass}
                 value={selected[0]}
                 onChange={(event) => setPrimary(event.target.value)}
               >
@@ -163,7 +164,7 @@ export function SelectionSection({
             </div>
           )}
           {fieldError && (
-            <p id={errorId} className="text-sm text-destructive">
+            <p id={errorId} className="field-error">
               {fieldError}
             </p>
           )}

@@ -1,3 +1,4 @@
+import { Optional } from '@/components/ui/label-text'
 import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDownIcon, EyeIcon } from 'dafyn'
@@ -223,7 +224,7 @@ export function PackageForm({ business, services, item, copyOf, onSaved, onClose
     }
   }
   const invalid = (key: keyof Draft) => ({ 'aria-invalid': !!errors[key], 'aria-describedby': errors[key] ? `${fieldId(key)}-error` : undefined })
-  const problem = (key: keyof Draft) => errors[key] && <p id={`${fieldId(key)}-error`} className="text-sm text-destructive">{errors[key]}</p>
+  const problem = (key: keyof Draft) => errors[key] && <p id={`${fieldId(key)}-error`} className="field-error">{errors[key]}</p>
   const templates = !item && suggestions.templates.length > 0 && <PackageTemplates templates={suggestions.templates} value={draft} onChange={set} />
   const detail = (key: (typeof TEXT_DETAILS)[number], label: string, placeholder: string, maxLength: number) => (
     <div className={fieldBox}>
@@ -352,7 +353,7 @@ export function PackageForm({ business, services, item, copyOf, onSaved, onClose
                     <div className={fieldBox}>
                       <Label htmlFor="package-price-to">Highest price (₱)</Label>
                       <Input id="package-price-to" className="peer" ref={(input) => input?.setCustomValidity(tooLow)} aria-invalid={!!(errors.price_to || tooLow)} aria-describedby="package-price-to-error" required inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={draft.price_to} onChange={(event) => set({ price_to: event.target.value })} onBlur={() => set({ price_to: withCommas(draft.price_to) })} />
-                      {problem('price_to') || <p id="package-price-to-error" className="text-sm text-destructive empty:hidden peer-focus:hidden">{tooLow}</p>}
+                      {problem('price_to') || <p id="package-price-to-error" className="field-error empty:hidden peer-focus:hidden">{tooLow}</p>}
                     </div>
                   )}
                   {range && <div className="sm:col-span-2"><PriceRangeSlider from={draft.price_from} to={draft.price_to} onChange={set} /></div>}
@@ -398,7 +399,7 @@ export function PackageForm({ business, services, item, copyOf, onSaved, onClose
 
             <details className="group border-t border-border pt-2" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}>
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-                <span><span className="block text-base font-semibold">Additional details (optional)</span><span className="block text-sm text-muted-foreground">What is not included, extra charges, duration, terms</span></span>
+                <span><span className="block text-base font-semibold">Additional details <Optional /></span><span className="block text-sm text-muted-foreground">What is not included, extra charges, duration, terms</span></span>
                 <ChevronDownIcon aria-hidden="true" className="size-5 shrink-0 transition-transform group-open:rotate-180" />
               </summary>
               <div className="grid gap-5 pt-4">

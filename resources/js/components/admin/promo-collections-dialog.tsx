@@ -33,7 +33,7 @@ function CollectionForm({ collection, onChanged }: { collection: AdminPromoColle
       </div>
       <FormField id={`${id}-description`} label="Description (optional)" maxLength={255} value={values.description ?? ''} error={fieldError(save.error, 'description')} onChange={(event) => set({ description: event.target.value || null })} />
       <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" checked={values.is_active} onChange={(event) => set({ is_active: event.target.checked })} className="size-4 accent-primary" />
+        <input type="checkbox" checked={values.is_active} onChange={(event) => set({ is_active: event.target.checked })} />
         Show this collection to suppliers
       </label>
       <div className="flex flex-wrap items-center gap-3">

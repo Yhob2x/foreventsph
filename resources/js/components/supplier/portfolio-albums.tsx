@@ -229,34 +229,34 @@ function AlbumForm({ businessId, form, onChange, onClean, coverChoices, onSubmit
 
   return (
     <form className="grid gap-4" onSubmit={onSubmit}>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="album-title">Title</Label>
         <Input id="album-title" required maxLength={150} value={form.title} onChange={(event) => set('title', event.target.value)} placeholder="e.g. Santos–Reyes wedding" />
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-2">
         <Label htmlFor="album-description">Description (optional)</Label>
         <textarea id="album-description" maxLength={5000} rows={3} value={form.description ?? ''} onChange={(event) => set('description', event.target.value)} className={`py-2 ${fieldClass}`} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="album-event-type">Event type</Label>
           <select id="album-event-type" className={selectClass} value={form.event_type ?? ''} onChange={(event) => set('event_type', orNull(event.target.value))}>
             <option value="">Not specified</option>
             {(eventTypes.data ?? []).map((type) => <option key={type.slug} value={type.slug}>{type.name}</option>)}
           </select>
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="album-month">Event month</Label>
           <Input id="album-month" type="month" value={form.event_month ?? ''} onChange={(event) => set('event_month', orNull(event.target.value))} />
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="album-location">Town or city</Label>
           <select id="album-location" className={selectClass} value={form.location ?? ''} onChange={(event) => set('location', orNull(event.target.value))}>
             <option value="">Not specified</option>
             {towns.map((place) => <option key={place.slug} value={place.slug}>{place.name}</option>)}
           </select>
         </div>
-        <div className="grid gap-1.5">
+        <div className="grid gap-2">
           <Label htmlFor="album-category">Category</Label>
           <select id="album-category" className={selectClass} value={form.category ?? ''} onChange={(event) => onChange({ ...form, category: orNull(event.target.value), tags: [] })}>
             <option value="">Not specified</option>

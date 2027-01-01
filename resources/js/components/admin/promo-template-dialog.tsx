@@ -32,7 +32,7 @@ function SelectField({ id, label, value, items, error, onChange }: { id: string;
       <select id={id} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} className={controlClass}>
         {items.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
       </select>
-      {error && <p id={`${id}-error`} className="text-sm text-destructive">{error}</p>}
+      {error && <p id={`${id}-error`} className="field-error">{error}</p>}
     </div>
   )
 }
@@ -47,14 +47,14 @@ function CheckList<T extends string>({ legend, hint, items, value, error, onChan
         {items.map(({ key, label }) => (
           <label key={key} className="flex min-h-11 items-center gap-2 text-sm">
             <input
-              type="checkbox" checked={value.includes(key)} aria-invalid={error ? true : undefined} className="size-4 accent-primary"
+              type="checkbox" checked={value.includes(key)} aria-invalid={error ? true : undefined}
               onChange={(event) => onChange(items.map((item) => item.key).filter((item) => (item === key ? event.target.checked : value.includes(item))))}
             />
             {label}
           </label>
         ))}
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <p className="field-error">{error}</p>}
     </fieldset>
   )
 }
@@ -147,7 +147,7 @@ export function PromoTemplateDialog({ template, options, onSaved, onFilesChanged
                       onChange={(event) => set({ copy: { ...values.copy, [field]: field === 'body' ? event.target.value : event.target.value === '' ? [] : event.target.value.split('\n') } })}
                     />
                     {field === 'details' && <p className="text-sm text-muted-foreground">Up to {options.limits.details} items of {options.limits.detail_length} characters.</p>}
-                    {error(`copy.${field}`) && <p id={`promo-copy-${field}-error`} className="text-sm text-destructive">{error(`copy.${field}`)}</p>}
+                    {error(`copy.${field}`) && <p id={`promo-copy-${field}-error`} className="field-error">{error(`copy.${field}`)}</p>}
                   </div>
                 ) : (
                   <FormField key={field} id={`promo-copy-${field}`} label={TEXT_LABEL[field]} maxLength={options.limits[field]} value={values.copy[field] ?? ''} error={error(`copy.${field}`)} onChange={(event) => set({ copy: { ...values.copy, [field]: event.target.value } })} />
@@ -162,7 +162,7 @@ export function PromoTemplateDialog({ template, options, onSaved, onFilesChanged
                   <FormField id="promo-until" label="Last day" type="date" value={values.available_until ?? ''} error={error('available_until')} onChange={(event) => set({ available_until: event.target.value || null })} />
                 </div>
                 <label className="flex min-h-11 items-center gap-2 text-sm">
-                  <input type="checkbox" checked={values.repeats_yearly} onChange={(event) => set({ repeats_yearly: event.target.checked })} className="size-4 accent-primary" />
+                  <input type="checkbox" checked={values.repeats_yearly} onChange={(event) => set({ repeats_yearly: event.target.checked })} />
                   Repeat every year on these days
                 </label>
               </fieldset>

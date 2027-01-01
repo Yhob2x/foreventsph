@@ -14,8 +14,8 @@ import { adminPaymentQrUrl, adminPlansKey, getPlans, peso, removePaymentQr, save
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { toast } from '@/lib/toast'
 
-const check = 'size-5 accent-[#0F766E]'
-const field = 'grid gap-1.5 text-sm'
+const check = 'size-5'
+const field = 'grid gap-2 text-sm'
 /** Lowering one of these takes something away from businesses on the plan at once (BR-032, BR-062). */
 const CUTTING_LIMITS = ['portfolio.max_photos', 'catalog.max_photos', 'service_areas.max', 'team.max_members']
 const limitCount = (value = '') => (value === 'unlimited' ? Infinity : Number(value))
@@ -241,7 +241,7 @@ function PaymentQr({ version, onSaved }: { version: string | null; onSaved: (dat
       {version ? <img src={adminPaymentQrUrl(version)} alt="The QR code suppliers pay with now" className="w-52 rounded-lg border border-border" /> : <p className="text-sm">No QR code yet. Suppliers see only the payment instructions.</p>}
       <label className={field}>
         <span className="font-medium">{version ? 'Replace the QR code' : 'Upload the QR code'}</span>
-        <input type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="payment-qr-hint" disabled={busy} className="min-h-11 text-sm" onChange={(event) => {
+        <input type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="payment-qr-hint" disabled={busy} className="min-h-11 w-full text-sm" onChange={(event) => {
           const file = event.target.files?.[0]
           remove.reset()
           if (file) save.mutate(file)

@@ -55,7 +55,7 @@ export function SpotlightSection() {
         <h3 id="spotlight-new" className="font-semibold">Pick a supplier</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2"><BusinessPicker id="spotlight-business" value={form.supplier} onChange={(supplier) => { create.reset(); set({ supplier }) }} /></div>
-          <label className="grid gap-1.5 text-sm">
+          <label className="grid gap-2 text-sm">
             <span className="font-medium">Kind</span>
             <select value={form.kind} onChange={(event) => set({ kind: event.target.value as SpotlightPick['kind'] })} className={controlClass}>
               <option value="supplier_of_the_week">Supplier of the week</option>
@@ -63,15 +63,15 @@ export function SpotlightSection() {
             </select>
           </label>
           <span className="hidden sm:block" />
-          <label className="grid gap-1.5 text-sm">
+          <label className="grid gap-2 text-sm">
             <span className="font-medium">Starts (Manila time)</span>
             <Input type="datetime-local" required value={form.starts_at} onChange={(event) => set({ starts_at: event.target.value })} />
           </label>
-          <label className="grid gap-1.5 text-sm">
+          <label className="grid gap-2 text-sm">
             <span className="font-medium">Ends (Manila time)</span>
             <Input type="datetime-local" required min={form.starts_at || undefined} value={form.ends_at} onChange={(event) => set({ ends_at: event.target.value })} />
           </label>
-          <label className="grid gap-1.5 text-sm sm:col-span-2">
+          <label className="grid gap-2 text-sm sm:col-span-2">
             <span className="font-medium">Why this supplier (audit log, not shown publicly)</span>
             <textarea required minLength={MIN_REASON} maxLength={2000} rows={2} value={form.reason} onChange={(event) => set({ reason: event.target.value })} className={textareaClass} />
           </label>

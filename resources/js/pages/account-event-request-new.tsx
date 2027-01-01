@@ -1,3 +1,4 @@
+import { Optional } from '@/components/ui/label-text'
 import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CaretLeftIcon } from 'dafyn'
@@ -174,19 +175,19 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
                     aria-invalid={(i === 0 && !!servicesError) || undefined}
                     aria-describedby={servicesError ? 'services-error' : undefined}
                     onChange={() => setServices(checked ? services.filter((slug) => slug !== category.slug) : [...services, category.slug])}
-                    className="size-4 shrink-0 scroll-mt-24 accent-primary outline-none"
+                    className="scroll-mt-24 outline-none"
                   />
                   <span className="min-w-0 break-words">{category.name}</span>
                 </label>
               )
             })}
           </div>
-          {servicesError && <p id="services-error" className="mt-2 text-sm text-destructive">{servicesError}</p>}
+          {servicesError && <p id="services-error" className="mt-2 field-error">{servicesError}</p>}
         </fieldset>
 
         <section aria-labelledby="event-heading">
           <h2 id="event-heading" className={headingClass}>Your event</h2>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid gap-5 sm:grid-cols-2">
             <Field id="request-event_type" label="Event type *" error={errors.event_type}>{(props) => (
               <select {...props} name="event_type" key={`type-${eventTypes.data?.length}`} required defaultValue={plan?.event_type.slug ?? ''}>
                 <option value="" disabled>{eventTypes.isPending ? 'Loading…' : 'Select event type'}</option>
@@ -204,7 +205,7 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
             <Field id="request-guest_count" label="Guests *" hint="Your best guess is fine." error={errors.guest_count}>{(props) => <input {...props} name="guest_count" type="number" inputMode="numeric" required min="1" max="65535" defaultValue={plan?.guest_count ?? undefined} />}</Field>
             <Field id="request-budget_total" label="Total budget in PHP (optional)" hint="Helps suppliers offer what you can afford." error={errors.budget_total}>{(props) => <input {...props} name="budget_total" type="text" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} maxLength={20} placeholder="For example 250,000" defaultValue={plan?.budget_total?.replace(/\.00$/, '')} />}</Field>
           </div>
-          <div className="mt-4">
+          <div className="mt-5">
             <Field id="request-notes" label="Notes (optional)" hint="Matched suppliers see these notes. Don't add your name, phone or email here." error={errors.notes}>{(props) => <textarea {...props} name="notes" defaultValue={plan && planNotes(plan)} maxLength={2000} rows={4} placeholder="Venue, timing or anything else that helps…" />}</Field>
           </div>
         </section>
@@ -218,7 +219,7 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
           {applicationsConsent && (
             <label className="flex items-start gap-3 rounded-lg border border-border p-4 text-sm text-muted-foreground">
               <input name="open_to_applications" type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" />
-              <span><span className="block font-semibold text-foreground">Get more offers (optional)</span>{applicationsConsent}</span>
+              <span><span className="block font-semibold text-foreground">Get more offers <Optional /></span>{applicationsConsent}</span>
             </label>
           )}
           {create.isError && !shownInField && <FormAlert error={withFieldMessage(create.error)} />}

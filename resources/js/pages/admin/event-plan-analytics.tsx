@@ -88,7 +88,7 @@ function WeightsForm({ saved }: { saved: PlannerWeights }) {
     <form onSubmit={submit} className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {WEIGHTS.map(({ key, label, hint }) => (
-          <div key={key} className="grid content-start gap-1.5 text-sm">
+          <div key={key} className="grid content-start gap-2 text-sm">
             <label htmlFor={`${id}-${key}`} className="font-medium">{label}</label>
             <input id={`${id}-${key}`} type="number" inputMode="numeric" min="0" max="100" step="1" required value={values[key]} aria-describedby={`${id}-${key}-hint`}
               onChange={(event) => { save.reset(); setValues({ ...values, [key]: event.target.value }) }} className={controlClass} />

@@ -1,3 +1,4 @@
+import { Optional } from '@/components/ui/label-text'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftIcon, ArrowRightIcon, ImagePlusIcon, TrashIcon } from 'dafyn'
 import { useRef, useState, type FormEvent } from 'react'
@@ -127,9 +128,9 @@ function Editor({ hero, onChange }: { hero: HomeHeroSettings; onChange: (hero: H
               <legend className="sr-only">{ABOUT[slide.key].name}</legend>
               <label className="flex min-h-11 items-center gap-3 text-base font-semibold"><input type="checkbox" className="size-5 accent-primary" checked={slide.enabled} onChange={(event) => set(slide.key, { enabled: event.target.checked })} />Show {ABOUT[slide.key].name}</label>
               <p className="text-muted-foreground">{ABOUT[slide.key].note}</p>
-              <label className="grid gap-1.5"><span className="font-medium">Headline</span><input required maxLength={60} value={slide.title} onChange={(event) => set(slide.key, { title: event.target.value })} className={controlClass} /></label>
-              <label className="grid gap-1.5"><span className="font-medium">Headline, second part (optional)</span><input maxLength={60} value={slide.accent} onChange={(event) => set(slide.key, { accent: event.target.value })} className={controlClass} /></label>
-              <label className="grid gap-1.5"><span className="font-medium">Text</span><textarea required maxLength={160} rows={3} value={slide.text} onChange={(event) => set(slide.key, { text: event.target.value })} className={textareaClass} /></label>
+              <label className="grid gap-2"><span className="font-medium">Headline</span><input required maxLength={60} value={slide.title} onChange={(event) => set(slide.key, { title: event.target.value })} className={controlClass} /></label>
+              <label className="grid gap-2"><span className="font-medium">Headline, second part <Optional /></span><input maxLength={60} value={slide.accent} onChange={(event) => set(slide.key, { accent: event.target.value })} className={controlClass} /></label>
+              <label className="grid gap-2"><span className="font-medium">Text</span><textarea required maxLength={160} rows={3} value={slide.text} onChange={(event) => set(slide.key, { text: event.target.value })} className={textareaClass} /></label>
             </fieldset>
           ))}
         </div>

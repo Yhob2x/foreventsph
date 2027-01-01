@@ -1,3 +1,4 @@
+import { controlClass } from '@/components/ui/field-class'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { env } from '@/lib/env'
@@ -42,7 +43,7 @@ function InAppNotice() {
       <p>Google often blocks sign-in inside apps like Messenger and Facebook. Open the app's menu and choose to open the page in your browser, or copy the link and paste it there.</p>
       <Button type="button" variant="outline" className="h-11" onClick={async () => setCopied(await copyToClipboard(window.location.href))}>Copy link</Button>
       <p role="status" className="empty:hidden">{copied === true && 'Link copied. Paste it in Chrome or Safari.'}{copied === false && 'This app does not allow copying. Press and hold the address below to copy it.'}</p>
-      {copied === false && <input readOnly aria-label="Page address" value={window.location.href} onFocus={(event) => event.currentTarget.select()} className="h-11 w-full rounded-md border border-input bg-background px-3 text-base" />}
+      {copied === false && <input readOnly aria-label="Page address" value={window.location.href} onFocus={(event) => event.currentTarget.select()} className={controlClass} />}
     </div>
   )
 }
@@ -77,7 +78,7 @@ export function GoogleSignInButton({ onCredential }: { onCredential: (credential
     return (
       <div>
         <InAppNotice />
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="field-error">
           Google sign-in is not available right now. Please try again later.
         </p>
       </div>

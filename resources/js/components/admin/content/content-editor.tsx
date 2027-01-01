@@ -109,11 +109,11 @@ export function ContentEditor({ post, options, onSaved }: { post: ContentDetail;
       </section>
 
       <div className="grid min-w-0 gap-4">
-        <label className="grid gap-1.5 text-sm"><span className="font-medium">Name in the library</span><Input value={form.title} maxLength={150} onChange={(event) => edit({ title: event.target.value })} /></label>
+        <label className="grid gap-2 text-sm"><span className="font-medium">Name in the library</span><Input value={form.title} maxLength={150} onChange={(event) => edit({ title: event.target.value })} /></label>
 
         <Part title="Text on the picture">
           {layout.fields.filter((name): name is DesignText => name in FIELD_LABEL).map((name) => (
-            <label key={name} className="grid gap-1.5 text-sm">
+            <label key={name} className="grid gap-2 text-sm">
               <span className="flex justify-between gap-2"><span className="font-medium">{FIELD_LABEL[name]}</span><span className="text-muted-foreground tabular-nums">{design[name].length}/{options.limits[name]}</span></span>
               {name === 'description'
                 ? <textarea rows={3} value={design[name]} maxLength={options.limits[name]} onChange={(event) => draw({ [name]: event.target.value })} className={textareaClass} />
@@ -137,7 +137,7 @@ export function ContentEditor({ post, options, onSaved }: { post: ContentDetail;
         </Part>
 
         <Part title="Template and colors">
-          <label className="grid gap-1.5 text-sm">
+          <label className="grid gap-2 text-sm">
             <span className="font-medium">Template</span>
             <select value={form.template} onChange={(event) => edit({ template: event.target.value })} className={controlClass}>
               {!fits.some(({ id }) => id === form.template) && <option value={form.template}>{post.template.name}</option>}
@@ -157,7 +157,7 @@ export function ContentEditor({ post, options, onSaved }: { post: ContentDetail;
         </Part>
 
         <Part title="Facebook caption">
-          <div className="grid gap-1.5 text-sm">
+          <div className="grid gap-2 text-sm">
             <label htmlFor="caption-style" className="font-medium">Style</label>
             <select id="caption-style" value={form.caption_style} disabled={write.isPending} onChange={(event) => setRewriting(event.target.value)} className={controlClass}>
               {options.caption_styles.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
@@ -165,8 +165,8 @@ export function ContentEditor({ post, options, onSaved }: { post: ContentDetail;
             <Button variant="outline" className="h-11 justify-self-start" disabled={write.isPending} onClick={() => setRewriting(form.caption_style)}>{write.isPending ? 'Writing…' : 'Write the caption again'}</Button>
           </div>
           {write.isError && <FormAlert error={withFieldMessage(write.error)} />}
-          <label className="grid gap-1.5 text-sm"><span className="font-medium">Caption</span><textarea rows={9} value={form.caption} maxLength={5000} onChange={(event) => edit({ caption: event.target.value })} className={textareaClass} /></label>
-          <label className="grid gap-1.5 text-sm"><span className="font-medium">Hashtags</span><Input value={form.hashtags} onChange={(event) => edit({ hashtags: event.target.value })} /></label>
+          <label className="grid gap-2 text-sm"><span className="font-medium">Caption</span><textarea rows={9} value={form.caption} maxLength={5000} onChange={(event) => edit({ caption: event.target.value })} className={textareaClass} /></label>
+          <label className="grid gap-2 text-sm"><span className="font-medium">Hashtags</span><Input value={form.hashtags} onChange={(event) => edit({ hashtags: event.target.value })} /></label>
         </Part>
 
         {save.isError && <FormAlert error={withFieldMessage(save.error)} />}

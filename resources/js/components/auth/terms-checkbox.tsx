@@ -27,7 +27,7 @@ export function TermsCheckbox({ error, ...inputProps }: ComponentProps<'input'> 
         </label>
       </div>
       {error && (
-        <p id="accept_terms-error" className="text-sm text-destructive">
+        <p id="accept_terms-error" className="field-error">
           {error}
         </p>
       )}

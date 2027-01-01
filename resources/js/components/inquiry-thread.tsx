@@ -1,3 +1,4 @@
+import { underLabelClass } from '@/components/ui/field-class'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -142,7 +143,7 @@ function OpenThread({ thread, shown, unread, otherName, note, opening, tools }: 
           <label className="block text-sm font-medium">
             Write a message
             <textarea id={boxId} value={body} onChange={(event) => setBody(event.target.value)} maxLength={MESSAGE_MAX_LENGTH} rows={3} aria-describedby={hintId}
-              className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:text-sm" />
+              className={underLabelClass} />
           </label>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p id={hintId} className="text-xs text-muted-foreground">Text only. {body.length} of {MESSAGE_MAX_LENGTH} characters.</p>

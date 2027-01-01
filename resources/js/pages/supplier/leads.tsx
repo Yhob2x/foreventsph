@@ -1,3 +1,5 @@
+import { LabelText } from '@/components/ui/label-text'
+import { controlClass } from '@/components/ui/field-class'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
@@ -285,9 +287,9 @@ function LeadInbox() {
             <DialogTitle>Decline this lead?</DialogTitle>
             <DialogDescription>Declining is free. The customer is not told who declined.</DialogDescription>
           </DialogHeader>
-          <label className="grid gap-1.5 text-sm font-medium">
-            Reason (optional)
-            <select value={reason} onChange={(event) => setReason(event.target.value as LeadDeclineReason | '')} className="h-11 rounded-md border border-input bg-background px-3 font-normal">
+          <label className="grid gap-2 text-sm font-medium">
+            <LabelText>Reason (optional)</LabelText>
+            <select value={reason} onChange={(event) => setReason(event.target.value as LeadDeclineReason | '')} className={controlClass}>
               <option value="">No reason</option>
               {LEAD_DECLINE_REASONS.map((value) => <option key={value} value={value}>{REASON_LABEL[value]}</option>)}
             </select>

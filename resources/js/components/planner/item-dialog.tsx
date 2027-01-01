@@ -101,12 +101,12 @@ export function ItemDialog({ title, description, fields, isNew, submitLabel = 'S
           <DialogTitle className="text-lg">{title}</DialogTitle>
           <DialogDescription className={description ? undefined : 'sr-only'}>{description ?? title}</DialogDescription>
         </DialogHeader>
-        <form ref={formRef} onSubmit={submit} className="grid gap-4">
+        <form ref={formRef} onSubmit={submit} className="grid gap-5">
           {children}
           {fields.map((field) => field.type === 'checkbox' ? (
             <label key={field.name} className="flex min-h-11 items-center gap-3 text-sm">
               <input type="checkbox" name={field.name} defaultChecked={field.value === true} className="size-5 shrink-0 accent-primary" />
-              <span>{field.label}{field.hint && <span className="block text-xs text-muted-foreground">{field.hint}</span>}</span>
+              <span>{field.label}{field.hint && <span className="block text-sm text-muted-foreground">{field.hint}</span>}</span>
             </label>
           ) : (
             <Field key={field.name} id={`item-${field.name}`} label={field.label} hint={field.hint} error={errors[field.name]}>

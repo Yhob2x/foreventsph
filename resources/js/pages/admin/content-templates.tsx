@@ -29,8 +29,8 @@ function TemplateDialog({ template, options, onSaved, onClose }: { template: Con
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); save.mutate() }}>
           <DialogHeader><DialogTitle>Edit {template.name}</DialogTitle><DialogDescription>New posts start with this look. Posts already made do not change.</DialogDescription></DialogHeader>
-          <label className="grid gap-1.5 text-sm"><span className="font-medium">Name</span><Input required minLength={2} maxLength={100} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-          <label className="grid gap-1.5 text-sm"><span className="font-medium">Description</span><textarea rows={2} maxLength={255} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} className={textareaClass} /></label>
+          <label className="grid gap-2 text-sm"><span className="font-medium">Name</span><Input required minLength={2} maxLength={100} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+          <label className="grid gap-2 text-sm"><span className="font-medium">Description</span><textarea rows={2} maxLength={255} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} className={textareaClass} /></label>
           <LookFields options={options} layout={template.layout} look={form} onChange={(changes) => setForm({ ...form, ...changes })} />
           {save.isError && <FormAlert error={withFieldMessage(save.error)} />}
           <DialogFooter>

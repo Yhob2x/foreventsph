@@ -1,9 +1,11 @@
 import * as React from "react"
 import { cn } from "cn"
+import { LabelText } from '@/components/ui/label-text'
 import { Label as LabelPrimitive } from "radix-ui"
 
 function Label({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof LabelPrimitive.Root>) {
   return (
@@ -14,7 +16,9 @@ function Label({
         className
       )}
       {...props}
-    />
+    >
+      {typeof children === "string" ? <LabelText>{children}</LabelText> : children}
+    </LabelPrimitive.Root>
   )
 }
 

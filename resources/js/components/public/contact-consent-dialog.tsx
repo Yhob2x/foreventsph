@@ -48,11 +48,11 @@ export function ContactConsentDialog({ mode, supplierName, consent, open, onOpen
         )}
         {consent ? (
           <label className="flex items-start gap-3 text-sm">
-            <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} className="mt-1 size-4 accent-primary" />
+            <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} className="mt-0.5" />
             <span>{consent.replaceAll('{supplier_name}', supplierName)}</span>
           </label>
         ) : (
-          <p role="alert" className="text-sm text-destructive">Sharing your contact is temporarily unavailable. Please try again later.</p>
+          <p role="alert" className="field-error">Sharing your contact is temporarily unavailable. Please try again later.</p>
         )}
         <FormAlert error={error} />
         <DialogFooter>

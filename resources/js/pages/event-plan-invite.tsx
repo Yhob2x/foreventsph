@@ -60,7 +60,7 @@ export function EventPlanInvitePage({ token }: { token: string }) {
         {me.data ? <>
           <p className="text-sm break-words text-muted-foreground">Signed in as {me.data.email}.</p>
           <FormAlert error={error} />
-          {switchAccount.isError && <p role="alert" className="text-sm text-destructive">{SIGN_OUT_FAILED}</p>}
+          {switchAccount.isError && <p role="alert" className="field-error">{SIGN_OUT_FAILED}</p>}
           <Button type="button" size="lg" disabled={busy} onClick={() => accept.mutate()}>{accept.isPending || accept.isSuccess ? 'Joining…' : 'Join plan'}</Button>
           <Button type="button" variant="outline" size="lg" disabled={busy} onClick={() => switchAccount.mutate()}>{switchAccount.isPending ? 'Signing out…' : 'Use another account'}</Button>
         </> : <>

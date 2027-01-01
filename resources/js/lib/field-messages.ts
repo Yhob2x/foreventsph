@@ -66,7 +66,7 @@ function show(field: Field) {
   const text = document.createElement('span')
   text.id = `field-message-${nextId++}`
   text.dataset.fieldMessage = ''
-  text.className = 'col-span-full mt-1 block basis-full text-sm font-normal text-destructive'
+  text.className = 'col-span-full field-error mt-2 block basis-full font-normal'
   text.textContent = fieldMessage(field)
   place(field, text)
   field.setAttribute('aria-invalid', 'true')

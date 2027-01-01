@@ -30,7 +30,7 @@ export function FormField({ id, label, error, hint, ...inputProps }: FormFieldPr
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-sm text-destructive">
+        <p id={errorId} className="field-error">
           {error}
         </p>
       )}

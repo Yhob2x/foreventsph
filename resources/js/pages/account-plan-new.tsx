@@ -187,7 +187,7 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
                 </label>
               ))}
             </div>
-            {errors.event_type && <p id="new-event_type-error" className="mt-1 text-sm text-destructive">{errors.event_type}</p>}
+            {errors.event_type && <p id="new-event_type-error" className="mt-1 field-error">{errors.event_type}</p>}
           </fieldset>
           <Field id="new-description" label="Description (optional)" error={errors.description}>{(props) => <textarea {...props} name="description" rows={4} maxLength={2000} placeholder="What do you have in mind?" />}</Field>
         </div>
@@ -202,7 +202,7 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
       <div data-step="3" hidden={step !== 3} className="mt-5">
         <fieldset>
           <legend className="text-sm font-medium">Which suppliers do you need?</legend>
-          <p className="text-xs text-muted-foreground">Not sure? Leave all of them empty and you start with the usual ones.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Not sure? Leave all of them empty and you start with the usual ones.</p>
           <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {services.data?.map((item) => (
               <label key={item.slug} className={tileClass}>
@@ -211,7 +211,7 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
               </label>
             ))}
           </div>
-          {services.isError && <p className="mt-2 text-sm text-destructive">The services could not be loaded. You can still make the plan.</p>}
+          {services.isError && <p className="mt-2 field-error">The services could not be loaded. You can still make the plan.</p>}
         </fieldset>
         <fieldset className="mt-6">
           <legend className="text-sm font-medium">Your checklist</legend>
@@ -235,10 +235,10 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
       </dl>
 
       {error && !shownInField && <div className="mt-5"><FormAlert error={withFieldMessage(error)} /></div>}
-      <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-border pt-5">
-        {step > 0 && <Button type="button" variant="ghost" size="lg" disabled={busy} onClick={() => go(step - 1)}>Back</Button>}
-        <div className="ml-auto flex flex-wrap gap-3">
-          {step < STEPS.length - 1 && <Button type="button" variant="outline" size="lg" disabled={busy} onClick={finish}>{busy ? 'Making your plan…' : 'Create plan now'}</Button>}
+      <div className="mt-8 flex flex-wrap items-center gap-2 sm:gap-3 border-t border-border pt-5">
+        {step > 0 && <Button type="button" variant="ghost" size="lg" className="max-sm:px-3" disabled={busy} onClick={() => go(step - 1)}>Back</Button>}
+        <div className="ml-auto flex flex-wrap gap-2 sm:gap-3">
+          {step < STEPS.length - 1 && <Button type="button" variant="outline" size="lg" className="max-sm:px-4" disabled={busy} onClick={finish}>{busy ? 'Making your plan…' : 'Create plan now'}</Button>}
           <Button type="submit" size="lg" disabled={busy}>{step < STEPS.length - 1 ? 'Next' : busy ? 'Making your plan…' : 'Create plan'}</Button>
         </div>
       </div>

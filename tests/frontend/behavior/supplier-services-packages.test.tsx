@@ -373,7 +373,7 @@ describe('supplier services and packages', () => {
     await user.type(screen.getByLabelText('Price (₱)'), '3500')
     await user.selectOptions(screen.getByLabelText('Price is for (optional)'), 'custom')
     await user.type(screen.getByLabelText('Your own words'), 'for 3 hours')
-    await user.click(screen.getByText('Additional details (optional)'))
+    await user.click(screen.getByText('Additional details'))
     await user.click(screen.getByRole('button', { name: 'Overtime', pressed: false }))
     await user.type(screen.getByLabelText('Terms and conditions'), 'Down payment first')
 

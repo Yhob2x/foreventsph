@@ -76,7 +76,7 @@ export function GuideDialog({ guide, onClose }: { guide: AdminGuide | null; onCl
                   <option value="">{any}</option>
                   {list.data?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
                 </select>
-                {errors[field] && <p id={`guide-${field}-error`} className="text-sm text-destructive">{errors[field].message}</p>}
+                {errors[field] && <p id={`guide-${field}-error`} className="field-error">{errors[field].message}</p>}
               </div>
             ))}
           </fieldset>
@@ -86,7 +86,7 @@ export function GuideDialog({ guide, onClose }: { guide: AdminGuide | null; onCl
             <textarea id="guide-body" rows={14} maxLength={20000} className={textareaClass} aria-invalid={errors.body ? true : undefined} aria-describedby={errors.body ? 'guide-body-hint guide-body-error' : 'guide-body-hint'}
               {...register('body', { required: 'Write the guide.', minLength: { value: 100, message: 'Write at least 100 characters.' } })} />
             <p id="guide-body-hint" className="text-sm text-muted-foreground">Leave an empty line between paragraphs. Start a line with ## for a heading, or with - for a list.</p>
-            {errors.body && <p id="guide-body-error" className="text-sm text-destructive">{errors.body.message}</p>}
+            {errors.body && <p id="guide-body-error" className="field-error">{errors.body.message}</p>}
           </div>
           {body.trim() !== '' && (
             <details className="rounded-lg border border-border">

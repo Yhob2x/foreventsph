@@ -1,3 +1,5 @@
+import { Optional } from '@/components/ui/label-text'
+import { controlClass } from '@/components/ui/field-class'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRightIcon, MinusIcon, PlusIcon } from 'dafyn'
 import { useState } from 'react'
@@ -17,7 +19,6 @@ import { cn } from '@/lib/utils'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
-const field = 'h-11 rounded-lg border border-input bg-white px-3 text-base outline-none focus:border-ring focus:ring-1 focus:ring-ring disabled:bg-muted'
 const SHORT = { available: 'Available', limited: 'Limited', unavailable: 'Unavailable' }
 
 const monthOf = (date: string) => date.slice(0, 7)
@@ -147,9 +148,9 @@ export function AvailabilityCalendar({ business, locked }: { business: Business;
               )}
               {only && (
                 <div className="mt-3">
-                  <label htmlFor="availability-note" className="text-sm font-semibold">Private note (optional)</label>
+                  <label htmlFor="availability-note" className="text-sm font-semibold">Private note <Optional /></label>
                   <div className="mt-1 flex gap-2">
-                    <input id="availability-note" maxLength={255} value={noteText} aria-describedby="availability-note-hint" onChange={(event) => setNote(event.target.value)} className={cn(field, 'min-w-0 flex-1')} />
+                    <input id="availability-note" maxLength={255} value={noteText} aria-describedby="availability-note-hint" onChange={(event) => setNote(event.target.value)} className={cn(controlClass, 'min-w-0 flex-1')} />
                     {saved && noteChanged && <Button type="button" variant="outline" className="h-11" disabled={busy} onClick={() => press(saved.status)}>Save note</Button>}
                   </div>
                   <p id="availability-note-hint" className="mt-1 text-sm text-muted-foreground">{saved ? 'Only your team sees it.' : 'Only your team sees it. It is saved when you choose a status.'}</p>
@@ -168,8 +169,8 @@ export function AvailabilityCalendar({ business, locked }: { business: Business;
           <form className="grid gap-4 pb-5" onSubmit={(event) => { event.preventDefault(); if (inRange.length > 0) { choose([...new Set([...chosen, ...inRange])].sort()); setMonth(monthOf(inRange[0])) } }}>
             <p className="text-sm text-muted-foreground">For example every weekend until December, or the whole of next month. You choose the status after this.</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="grid gap-1 text-sm font-semibold">First date<input type="date" required min={today} max={last} value={from} onChange={(event) => setFrom(event.target.value)} className={cn(field, 'w-full font-normal')} /></label>
-              <label className="grid gap-1 text-sm font-semibold">Last date<input type="date" min={from || today} max={last} value={to} onChange={(event) => setTo(event.target.value)} className={cn(field, 'w-full font-normal')} /></label>
+              <label className="grid gap-2 text-sm font-semibold">First date<input type="date" required min={today} max={last} value={from} onChange={(event) => setFrom(event.target.value)} className={cn(controlClass, 'w-full font-normal')} /></label>
+              <label className="grid gap-2 text-sm font-semibold">Last date<input type="date" min={from || today} max={last} value={to} onChange={(event) => setTo(event.target.value)} className={cn(controlClass, 'w-full font-normal')} /></label>
             </div>
             <fieldset>
               <legend className="text-sm font-semibold">On these days</legend>
@@ -236,7 +237,7 @@ function EventsPerDay({ business, perDay }: { business: Business; perDay: number
       <form className="grid gap-4 pb-5" onSubmit={(event) => { event.preventDefault(); save.mutate(Number(value)) }}>
         <p className="text-sm text-muted-foreground">Say how many events you can take in one day. Then press a date and add each booking you get. With one place left the date shows as Limited, and when it is full as Unavailable. Customers never see the numbers.</p>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="grid gap-1 text-sm font-semibold">Events per day<input type="number" required min={1} max={100} inputMode="numeric" value={value} onChange={(event) => setValue(event.target.value)} className={cn(field, 'w-28 font-normal')} /></label>
+          <label className="grid gap-2 text-sm font-semibold">Events per day<input type="number" required min={1} max={100} inputMode="numeric" value={value} onChange={(event) => setValue(event.target.value)} className={cn(controlClass, 'w-28 font-normal')} /></label>
           <Button type="submit" variant="outline" className="h-11" disabled={save.isPending || value === '' || Number(value) === perDay}>Save</Button>
           {perDay !== null && <Button type="button" variant="ghost" className="h-11" disabled={save.isPending} onClick={() => save.mutate(null)}>Stop counting</Button>}
         </div>

@@ -1,3 +1,5 @@
+import { LabelText } from '@/components/ui/label-text'
+import { controlClass, textareaClass } from '@/components/ui/field-class'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { CheckIcon } from 'dafyn'
 import { useState } from 'react'
@@ -22,7 +24,6 @@ type Item = ProposalInput['items'][number]
 const MAX_ITEMS = 30
 const MAX_PHOTOS = 6
 const AVAILABILITY = { available: 'Yes, we are free', needs_confirmation: 'We still need to check' } as const
-const field = 'h-11 w-full rounded-md border border-input bg-background px-3 text-sm font-normal'
 const blank = (): Item => ({ description: '', quantity: '1', unit_price: '' })
 
 const pesoCents = (cents: number) => peso((cents / 100).toFixed(2)) ?? '₱0'
@@ -198,42 +199,42 @@ export function ProposalEditor({ business, lead, onSaved }: { business: { id: st
   }
 
   return (
-    <form aria-label="Proposal" className="mt-6 grid gap-4 border-t border-border pt-5" onSubmit={(event) => { event.preventDefault(); submit(true) }}>
+    <form aria-label="Proposal" className="mt-6 grid gap-5 border-t border-border pt-5" onSubmit={(event) => { event.preventDefault(); submit(true) }}>
       <h4 className="font-semibold">Your proposal</h4>
       {packages.data && packages.data.length > 0 && (
-        <label className="grid gap-1.5 text-sm font-medium">
-          Start from a package (optional)
-          <select className={field} value="" onChange={(event) => applyPackage(event.target.value)}>
+        <label className="grid gap-2 text-sm font-medium">
+          <LabelText>Start from a package (optional)</LabelText>
+          <select className={controlClass} value="" onChange={(event) => applyPackage(event.target.value)}>
             <option value="">Choose a package</option>
             {packages.data.filter((item) => item.is_active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
       )}
-      <label className="grid gap-1.5 text-sm font-medium">
+      <label className="grid gap-2 text-sm font-medium">
         Title
-        <input className={field} required maxLength={150} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
+        <input className={controlClass} required maxLength={150} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
       </label>
-      <label className="grid gap-1.5 text-sm font-medium">
-        Summary (optional)
-        <textarea className="min-h-24 rounded-md border border-input bg-background p-3 text-sm font-normal" maxLength={5000} value={form.summary ?? ''} onChange={(event) => setForm({ ...form, summary: event.target.value || null })} />
+      <label className="grid gap-2 text-sm font-medium">
+        <LabelText>Summary (optional)</LabelText>
+        <textarea rows={3} className={textareaClass} maxLength={5000} value={form.summary ?? ''} onChange={(event) => setForm({ ...form, summary: event.target.value || null })} />
       </label>
 
       <fieldset className="grid gap-3">
         <legend className="text-sm font-medium">Items</legend>
         {form.items.map((item, i) => (
-          <div key={i} className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,3fr)_5rem_8rem_auto] sm:items-end">
-            <label className="grid gap-1 text-xs font-medium">Description
-              <input className={field} required maxLength={500} value={item.description} onChange={(event) => setItem(i, { description: event.target.value })} />
+          <div key={i} className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-[minmax(0,3fr)_5rem_8rem_auto] sm:items-end">
+            <label className="grid gap-2 text-sm font-medium">Description
+              <input className={controlClass} required maxLength={500} value={item.description} onChange={(event) => setItem(i, { description: event.target.value })} />
             </label>
-            <label className="grid gap-1 text-xs font-medium">Qty
-              <input className={field} required inputMode="decimal" pattern={AMOUNT_PATTERN} title="Enter a number only, for example 100" value={item.quantity} onChange={(event) => setItem(i, { quantity: cleanAmount(event.target.value) ?? '' })} />
+            <label className="grid gap-2 text-sm font-medium">Qty
+              <input className={controlClass} required inputMode="decimal" pattern={AMOUNT_PATTERN} title="Enter a number only, for example 100" value={item.quantity} onChange={(event) => setItem(i, { quantity: cleanAmount(event.target.value) ?? '' })} />
             </label>
-            <label className="grid gap-1 text-xs font-medium">Unit price (₱)
-              <input className={field} required inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={item.unit_price} onChange={(event) => setItem(i, { unit_price: cleanAmount(event.target.value) ?? '' })} />
+            <label className="grid gap-2 text-sm font-medium">Unit price (₱)
+              <input className={controlClass} required inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={item.unit_price} onChange={(event) => setItem(i, { unit_price: cleanAmount(event.target.value) ?? '' })} />
             </label>
             <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-end">
               <span className="text-sm" aria-label={`Line ${i + 1} total`}>{pesoCents(lineCents(item))}</span>
-              {form.items.length > 1 && <button type="button" className="text-sm underline" onClick={() => setForm({ ...form, items: form.items.filter((_, j) => j !== i) })}>Remove</button>}
+              {form.items.length > 1 && <button type="button" className="min-h-11 px-2 text-sm underline" aria-label={`Remove item ${i + 1}`} onClick={() => setForm({ ...form, items: form.items.filter((_, j) => j !== i) })}>Remove</button>}
             </div>
           </div>
         ))}
@@ -244,26 +245,26 @@ export function ProposalEditor({ business, lead, onSaved }: { business: { id: st
         <p className="text-xs text-muted-foreground">foreventsPh recalculates the total when you save. Payment is arranged directly with the customer.</p>
       </fieldset>
 
-      <label className="grid gap-1.5 text-sm font-medium">
-        Not included (optional)
-        <textarea className="min-h-20 rounded-md border border-input bg-background p-3 text-sm font-normal" maxLength={2000} value={form.exclusions ?? ''} placeholder="For example: travel outside the city, meals for the crew" onChange={(event) => setForm({ ...form, exclusions: event.target.value || null })} />
+      <label className="grid gap-2 text-sm font-medium">
+        <LabelText>Not included (optional)</LabelText>
+        <textarea rows={3} className={textareaClass} maxLength={2000} value={form.exclusions ?? ''} placeholder="For example: travel outside the city, meals for the crew" onChange={(event) => setForm({ ...form, exclusions: event.target.value || null })} />
       </label>
-      <label className="grid gap-1.5 text-sm font-medium">
-        Are you free on this date? (optional)
-        <select className={field} value={form.availability ?? ''} onChange={(event) => setForm({ ...form, availability: (event.target.value || null) as ProposalInput['availability'] })}>
+      <label className="grid gap-2 text-sm font-medium">
+        <LabelText>Are you free on this date? (optional)</LabelText>
+        <select className={controlClass} value={form.availability ?? ''} onChange={(event) => setForm({ ...form, availability: (event.target.value || null) as ProposalInput['availability'] })}>
           <option value="">Do not say</option>
           {Object.entries(AVAILABILITY).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
       <PhotoPicker photos={publicPhotos} known={known} onChange={(photos) => setForm({ ...form, photos })} />
 
-      <label className="grid gap-1.5 text-sm font-medium">
+      <label className="grid gap-2 text-sm font-medium">
         Valid until
-        <input type="date" className={field} required min={today} max={lead.event_date ?? undefined} value={form.valid_until} onChange={(event) => setForm({ ...form, valid_until: event.target.value })} />
+        <input type="date" className={controlClass} required min={today} max={lead.event_date ?? undefined} value={form.valid_until} onChange={(event) => setForm({ ...form, valid_until: event.target.value })} />
       </label>
-      <label className="grid gap-1.5 text-sm font-medium">
-        Terms (optional)
-        <textarea className="min-h-20 rounded-md border border-input bg-background p-3 text-sm font-normal" maxLength={2000} value={form.terms_note ?? ''} onChange={(event) => setForm({ ...form, terms_note: event.target.value || null })} />
+      <label className="grid gap-2 text-sm font-medium">
+        <LabelText>Terms (optional)</LabelText>
+        <textarea rows={3} className={textareaClass} maxLength={2000} value={form.terms_note ?? ''} onChange={(event) => setForm({ ...form, terms_note: event.target.value || null })} />
       </label>
 
       {save.isError && <div><FormAlert error={toApiError(save.error)} /><FieldErrors error={toApiError(save.error)} /></div>}

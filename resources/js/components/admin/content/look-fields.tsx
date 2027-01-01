@@ -28,7 +28,7 @@ export function LookFields({ options, layout, look, onChange, stats }: {
           ))}
         </div>
       </fieldset>
-      <label className="grid gap-1.5 text-sm">
+      <label className="grid gap-2 text-sm">
         <span className="font-medium">Type</span>
         <select value={look.typography} onChange={(event) => onChange({ typography: event.target.value })} className={controlClass}>
           {options.typography.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
@@ -39,7 +39,7 @@ export function LookFields({ options, layout, look, onChange, stats }: {
           <legend className="mb-1 text-sm font-medium">Show</legend>
           {sections.map((item) => (
             <label key={item.key} className="flex min-h-11 items-center gap-2 text-sm md:min-h-9">
-              <input type="checkbox" checked={!look.hidden.includes(item.key)} className="size-4 accent-brand"
+              <input type="checkbox" checked={!look.hidden.includes(item.key)}
                 onChange={(event) => onChange({ hidden: event.target.checked ? look.hidden.filter((key) => key !== item.key) : [...look.hidden, item.key] })} />
               <span>{item.label}</span>
             </label>

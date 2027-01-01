@@ -1,3 +1,4 @@
+import { controlClass } from '@/components/ui/field-class'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -59,7 +60,7 @@ export function Field({ id, field, value, error, onChange }: {
           aria-invalid={error ? true : undefined}
           aria-describedby={described}
           onChange={(e) => onChange(e.target.value === '' ? null : Math.max(0, Math.trunc(Number(e.target.value))))}
-          className="h-11 w-32 rounded-md border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className={cn(controlClass, 'w-32')}
         />
         {field.unit && <span className="text-sm text-muted-foreground">{field.unit}</span>}
       </div>
@@ -74,7 +75,7 @@ export function Field({ id, field, value, error, onChange }: {
         aria-invalid={error ? true : undefined}
         aria-describedby={described}
         onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
-        className="h-11 w-full rounded-md border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        className={controlClass}
       />
     )
   } else {
@@ -104,7 +105,7 @@ export function Field({ id, field, value, error, onChange }: {
         ? <label id={`${id}-label`} htmlFor={id} className="text-sm font-medium">{field.label}</label>
         : <span id={`${id}-label`} className="text-sm font-medium">{field.label}</span>}
       {control}
-      {error && <p id={errorId} className="text-sm text-destructive">{error}</p>}
+      {error && <p id={errorId} className="field-error">{error}</p>}
     </div>
   )
 }

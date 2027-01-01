@@ -59,7 +59,7 @@ export function MonthlyRecap({ month }: { month: string }) {
               </li>
             ))}
           </ul>
-          <label className="grid gap-1 text-sm">
+          <label className="grid gap-2 text-sm">
             <span className="font-medium">Caption</span>
             <textarea readOnly value={caption} rows={10} className={textareaClass} />
           </label>

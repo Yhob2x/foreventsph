@@ -1,3 +1,4 @@
+import { LabelText } from '@/components/ui/label-text'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { fieldClass, labelClass, manilaToday, type EventFieldValues, type FieldErrors } from '@/components/planner/event-form'
@@ -10,10 +11,10 @@ export function Field({ id, label, error, hint, children }: { id: string; label:
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
   return (
     <div>
-      <label htmlFor={id} className={labelClass}>{label}</label>
+      <label htmlFor={id} className={labelClass}><LabelText>{label}</LabelText></label>
       {children({ id, className: fieldClass, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy })}
-      {hint && <p id={`${id}-hint`} className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-      {error && <p id={`${id}-error`} className="mt-1 text-sm text-destructive">{error}</p>}
+      {hint && <p id={`${id}-hint`} className="mt-2 text-sm text-muted-foreground">{hint}</p>}
+      {error && <p id={`${id}-error`} className="mt-2 field-error">{error}</p>}
     </div>
   )
 }
@@ -38,7 +39,7 @@ export function EventFields({ idPrefix, defaults, town, errors = {} }: { idPrefi
   const earliest = defaults?.event_date && defaults.event_date < today ? defaults.event_date : today
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid gap-5 sm:grid-cols-2">
       <Field id={`${idPrefix}-event_date`} label="Event date" hint="Not sure yet? Leave it empty." error={errors.event_date}>
         {(props) => <input {...props} name="event_date" type="date" min={earliest} defaultValue={defaults?.event_date ?? ''} />}
       </Field>

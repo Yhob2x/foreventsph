@@ -12,7 +12,7 @@ import { manilaToday } from '@/lib/supplier/promo-discount'
 type Props = { type: ContentTypeOption; options: ContentOptions; filters: ContentFilters; onChange: (filters: ContentFilters) => void }
 
 const PERIODS = [['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['month', 'This month'], ['custom', 'Choose dates']] as const
-const field = 'grid min-w-0 gap-1.5 text-sm'
+const field = 'grid min-w-0 gap-2 text-sm'
 
 function Select({ label, value, onChange, empty, options }: { label: string; value?: string; onChange: (value: string) => void; empty?: string; options: readonly { key: string; label: string }[] }) {
   return (

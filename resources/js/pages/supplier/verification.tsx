@@ -167,7 +167,7 @@ export function SupplierVerificationPage() {
         </div>
         <HelpLink to="which-proof" className="-mt-3 mb-2">What proof can I send?</HelpLink>
           <form className="grid gap-4" onSubmit={onSubmit}>
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor="verification-note">Message to the reviewer (optional)</Label>
               <textarea id="verification-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} rows={3} className={`py-2 ${fieldClass}`} placeholder="Anything that helps us check, for example how long you have been in business." />
             </div>
@@ -177,7 +177,7 @@ export function SupplierVerificationPage() {
                   <h3 className="text-sm font-medium">Proof {index + 1}</h3>
                   {evidence.length > 1 && <Button type="button" variant="outline" className="h-11" onClick={() => setEvidence((current) => current.filter((_, i) => i !== index))}>Remove</Button>}
                 </div>
-                <div className="grid gap-1.5">
+                <div className="grid gap-2">
                   <Label htmlFor={'evidence-type-' + index}>What kind of proof is it?</Label>
                   <select id={'evidence-type-' + index} value={item.type} onChange={(event) => updateEvidence(index, { type: event.target.value as EvidenceInput['type'] })} className={`h-11 ${fieldClass}`}>
                     <option value="business_document">Business document (permit, receipt, contract)</option>
@@ -186,7 +186,7 @@ export function SupplierVerificationPage() {
                     <option value="other">Something else</option>
                   </select>
                 </div>
-                <div className="grid gap-1.5">
+                <div className="grid gap-2">
                   <Label htmlFor={'evidence-file-' + index}>Upload a file (PDF, JPG, PNG or WebP, up to 10 MB)</Label>
                   <Input id={'evidence-file-' + index} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={(event) => chooseFile(index, event)} />
                   {item.file && (
@@ -196,11 +196,11 @@ export function SupplierVerificationPage() {
                     </p>
                   )}
                 </div>
-                <div className="grid gap-1.5">
+                <div className="grid gap-2">
                   <Label htmlFor={'evidence-url-' + index}>Or paste a link</Label>
                   <Input id={'evidence-url-' + index} type="text" inputMode="url" autoCapitalize="none" value={item.url ?? ''} disabled={!!item.file} onChange={(event) => updateEvidence(index, { url: event.target.value })} onBlur={() => updateEvidence(index, { url: withHttps(item.url ?? '') })} placeholder="For example facebook.com/yourbusiness" />
                 </div>
-                <div className="grid gap-1.5">
+                <div className="grid gap-2">
                   <Label htmlFor={'evidence-detail-' + index}>What does this show? (optional)</Label>
                   <Input id={'evidence-detail-' + index} value={item.note ?? ''} maxLength={500} onChange={(event) => updateEvidence(index, { note: event.target.value })} placeholder="Short description for the reviewer" />
                 </div>
@@ -209,7 +209,7 @@ export function SupplierVerificationPage() {
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" className="h-11" onClick={() => setEvidence((current) => [...current, emptyEvidence()])} disabled={evidence.length >= 10}>Add another file or link</Button>
             </div>
-            {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
+            {localError && <p role="alert" className="field-error">{localError}</p>}
             {submit.isError && <FormAlert error={withFieldMessage(submit.error)} />}
             <div><Button type="submit" className="h-11" disabled={submit.isPending}>{submit.isPending ? 'Submitting…' : 'Submit for verification'}</Button></div>
           </form>

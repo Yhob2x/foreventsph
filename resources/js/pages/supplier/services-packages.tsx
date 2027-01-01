@@ -332,7 +332,7 @@ export function SupplierServicesPackagesPage() {
               <div className={fieldBox}>
                 <Label htmlFor="service-price-to">Highest price (₱, optional)</Label>
                 <Input id="service-price-to" className="peer" ref={(input) => input?.setCustomValidity(upperPriceError(serviceForm))} aria-invalid={!!upperPriceError(serviceForm)} aria-describedby="service-price-to-error" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={serviceForm.price_to} onChange={(event) => setServiceForm({ ...serviceForm, price_to: event.target.value })} onBlur={() => setServiceForm({ ...serviceForm, price_to: withCommas(serviceForm.price_to) })} />
-                <p id="service-price-to-error" className="text-sm text-destructive empty:hidden peer-focus:hidden">{upperPriceError(serviceForm)}</p>
+                <p id="service-price-to-error" className="field-error empty:hidden peer-focus:hidden">{upperPriceError(serviceForm)}</p>
               </div>
             </div>
             <div className={fieldBox}>

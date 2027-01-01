@@ -2,6 +2,19 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-02 - One look for every form (WP-9.54)
+
+Owner request. No migration; run `npm run build`.
+
+- **Every text box, list, date box and text area** now has the same height, corners, 16px text, hover and focus color. Before, there were several versions. Labels stand a bit further from their box, help texts are 14px in most forms, and "(optional)" is in a quieter tone.
+- **Mistakes** show a warning sign before the red text, and a wrong box stays red while you type in it. Before, the focus color hid it.
+- **Checkboxes and choices** are all 20px. File pickers have a real button.
+- **Message to a supplier:** Cancel and Send stay in view while the form scrolls, the name takes the full width, and the event part has its own line and heading.
+- **New plan on phones:** Back, Create plan now and Next fit on one row.
+- **Offer form:** each Remove button says which item it removes to screen readers and is easier to tap.
+- **Fixed:** "New categorys" in the admin form for a category.
+- **For developers:** the shared look is in `components/ui/field-class.ts`, `components/ui/label-text.tsx` and the `field-error` utility in `app.css`.
+
 ## 2027-01-02 - Start time next to the event date (WP-9.53)
 
 Owner request. **Has a migration** (back up first), then `npm run build`. It adds one empty column, `event_time`, to four tables.

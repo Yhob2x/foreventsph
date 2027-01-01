@@ -109,7 +109,7 @@ export function TaxonomyFormDialog({ kind, noun, item, open, onOpenChange }: Pro
         <DialogHeader>
           <DialogTitle>{item ? `Edit ${noun}` : `Add ${noun}`}</DialogTitle>
           <DialogDescription>
-            {item ? `Changes apply to every supplier listed under this ${noun}.` : `New ${noun}s are active straight away.`}
+            {item ? `Changes apply to every supplier listed under this ${noun}.` : `A new ${noun} is active straight away.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -155,7 +155,7 @@ export function TaxonomyFormDialog({ kind, noun, item, open, onOpenChange }: Pro
                   {...register('description')}
                 />
                 {errors.description && (
-                  <p id="tx-description-error" className="text-sm text-destructive">
+                  <p id="tx-description-error" className="field-error">
                     {errors.description.message}
                   </p>
                 )}

@@ -25,7 +25,7 @@ function PhotoDialog({ content, taken, onChoose, onClose }: { content: ContentDe
           <DialogTitle>Choose a photo</DialogTitle>
           <DialogDescription>{ofOne ? 'Public portfolio photos of this business.' : 'Public portfolio photos of businesses that agreed to be shown. The business is named beside its photo.'}</DialogDescription>
         </DialogHeader>
-        {!ofOne && <label className="grid gap-1.5 text-sm"><span className="font-medium">Search by business</span><QueueSearch value={q} onSearch={(text) => { setQ(text); setPage(1) }} /></label>}
+        {!ofOne && <label className="grid gap-2 text-sm"><span className="font-medium">Search by business</span><QueueSearch value={q} onSearch={(text) => { setQ(text); setPage(1) }} /></label>}
         {photos.isError && <FormAlert error={toApiError(photos.error)} onRetry={() => void photos.refetch()} />}
         {photos.isPending && <SkeletonPanel label="Loading photos…" />}
         {photos.data?.data.length === 0 && <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No photos to choose from.</p>}

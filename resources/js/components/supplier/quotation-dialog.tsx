@@ -1,3 +1,4 @@
+import { LabelText } from '@/components/ui/label-text'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DownloadIcon, ShareIcon } from 'dafyn'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -22,7 +23,7 @@ const EMPTY: QuotationInput = { customer_name: null, event_name: null, event_dat
 const centsToPeso = (cents: number) => peso((cents / 100).toFixed(2)) ?? '₱0'
 /** "18000.00" → "18000", so a box shows what a person would type. */
 const tidy = (value: string) => value.replace(/\.00$/, '')
-const label = 'grid gap-1.5 text-sm font-medium'
+const label = 'grid gap-2 text-sm font-medium'
 
 type Business = { id: string; slug: string }
 type Props = {
@@ -143,25 +144,25 @@ function QuotationForm({ business, start, onDirty }: { business: Business; start
 
   return (
     <form aria-label="Quotation" className="grid min-w-0 gap-5" onSubmit={submit}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={label}>Customer name (optional)<Input className="h-11 font-normal" maxLength={120} autoComplete="off" {...text('customer_name')} /></label>
-        <label className={label}>Event (optional)<Input className="h-11 font-normal" maxLength={120} placeholder="For example: Wedding" {...text('event_name')} /></label>
-        <label className={label}>Event date (optional)<Input type="date" className="h-11 font-normal" {...text('event_date')} /></label>
-        <label className={label}>Start time (optional)<Input type="time" className="h-11 font-normal" {...text('event_time')} /></label>
-        <label className={label}>Valid until (optional)<Input type="date" className="h-11 font-normal" {...text('valid_until')} /></label>
+      <div className="grid gap-5 sm:grid-cols-2">
+        <label className={label}><LabelText>Customer name (optional)</LabelText><Input className="h-11 font-normal" maxLength={120} autoComplete="off" {...text('customer_name')} /></label>
+        <label className={label}><LabelText>Event (optional)</LabelText><Input className="h-11 font-normal" maxLength={120} placeholder="For example: Wedding" {...text('event_name')} /></label>
+        <label className={label}><LabelText>Event date (optional)</LabelText><Input type="date" className="h-11 font-normal" {...text('event_date')} /></label>
+        <label className={label}><LabelText>Start time (optional)</LabelText><Input type="time" className="h-11 font-normal" {...text('event_time')} /></label>
+        <label className={label}><LabelText>Valid until (optional)</LabelText><Input type="date" className="h-11 font-normal" {...text('valid_until')} /></label>
       </div>
 
       <fieldset className="grid min-w-0 gap-3">
         <legend className="mb-2 text-sm font-medium">What you offer</legend>
         {form.lines.map((line, i) => (
-          <div key={i} role="group" aria-label={`Line ${i + 1}`} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,1fr)_5rem_8rem]">
-            <label className="col-span-2 grid gap-1 text-xs font-medium sm:col-span-1">Description
+          <div key={i} role="group" aria-label={`Line ${i + 1}`} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3 rounded-lg border border-border p-4 sm:grid-cols-[minmax(0,1fr)_5rem_8rem]">
+            <label className="col-span-2 grid gap-2 text-sm font-medium sm:col-span-1">Description
               <Input className="h-11 font-normal" required maxLength={500} value={line.description} onChange={(event) => setLine(i, { description: event.target.value })} />
             </label>
-            <label className="grid gap-1 text-xs font-medium">Quantity
+            <label className="grid gap-2 text-sm font-medium">Quantity
               <Input className="h-11 font-normal" required inputMode="decimal" pattern={AMOUNT_PATTERN} title="Enter a number only, for example 100" value={line.quantity} onChange={(event) => setLine(i, { quantity: cleanAmount(event.target.value) ?? '' })} />
             </label>
-            <label className="grid gap-1 text-xs font-medium">Price each (₱)
+            <label className="grid gap-2 text-sm font-medium">Price each (₱)
               <Input className="h-11 font-normal" required inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} value={line.unit_price} onChange={(event) => setLine(i, { unit_price: cleanAmount(event.target.value) ?? '' })} />
             </label>
             <div className="col-span-full flex min-h-6 items-center justify-between gap-2 text-sm">
@@ -177,10 +178,10 @@ function QuotationForm({ business, start, onDirty }: { business: Business; start
         </div>
       </fieldset>
 
-      <label className={label}>What is included (optional)
+      <label className={label}><LabelText>What is included (optional)</LabelText>
         <textarea rows={3} maxLength={1000} className={`py-2 font-normal ${fieldClass}`} value={form.inclusions ?? ''} onChange={(event) => change({ inclusions: event.target.value || null })} />
       </label>
-      <label className={label}>Note (optional)
+      <label className={label}><LabelText>Note (optional)</LabelText>
         <textarea rows={2} maxLength={500} placeholder="For example: a deposit holds the date" className={`py-2 font-normal ${fieldClass}`} value={form.note ?? ''} onChange={(event) => change({ note: event.target.value || null })} />
       </label>
 

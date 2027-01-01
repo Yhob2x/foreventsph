@@ -1,3 +1,4 @@
+import { underLabelClass } from '@/components/ui/field-class'
 import { Link, router } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarIcon, MapPinIcon, UsersIcon, WalletIcon } from 'dafyn'
@@ -13,7 +14,6 @@ import { isFirstLoad, keepPreviousOf } from '@/lib/keep-previous'
 import { leadsKey } from '@/lib/supplier/api'
 import { applyToJob, jobsKey, listJobs, type OpenJob, type OpenJobPage } from '@/lib/supplier/jobs-api'
 
-const selectClass = 'mt-1 h-11 w-full rounded-md border border-input bg-background px-3 text-base font-normal sm:text-sm'
 
 /** Why this business can only look, with the next step. */
 function Blocked({ reason, slug }: { reason: NonNullable<OpenJobPage['meta']['blocked']>; slug: string }) {
@@ -82,13 +82,13 @@ export function OpenJobs({ business }: { business: { id: string; slug: string } 
       {(filtered || meta.categories.length > 1 || meta.locations.length > 1) && (
         <div className="mt-5 grid gap-4 sm:max-w-xl sm:grid-cols-2">
           <label className="text-sm font-medium">Service
-            <select value={filters.category ?? ''} onChange={(event) => show({ service: event.target.value })} className={selectClass}>
+            <select value={filters.category ?? ''} onChange={(event) => show({ service: event.target.value })} className={underLabelClass}>
               <option value="">All your services</option>
               {options(meta.categories, filters.category).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
             </select>
           </label>
           <label className="text-sm font-medium">Town or city
-            <select value={filters.location ?? ''} onChange={(event) => show({ town: event.target.value })} className={selectClass}>
+            <select value={filters.location ?? ''} onChange={(event) => show({ town: event.target.value })} className={underLabelClass}>
               <option value="">All of Negros</option>
               {options(meta.locations, filters.location).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
             </select>

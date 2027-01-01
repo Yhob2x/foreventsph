@@ -34,7 +34,7 @@ export function PromoLivePreview({ settings, template, options }: { settings: Pi
 
   return (
     <section aria-label="Preview" className="grid content-start gap-3">
-      <label className="grid gap-1.5 text-sm font-medium">
+      <label className="grid gap-2 text-sm font-medium">
         Preview shape
         <select value={ratio} onChange={(event) => setShape(event.target.value as PromoRatio)} className={controlClass}>
           {settings.ratios.map((key) => <option key={key} value={key}>{humanize(key)}</option>)}

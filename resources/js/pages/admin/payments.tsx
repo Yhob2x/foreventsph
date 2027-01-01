@@ -81,7 +81,7 @@ function FieldsForm({ title, description, fieldLabel, min = 0, max = Infinity, s
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
-      <div className="grid gap-1.5 text-sm">
+      <div className="grid gap-2 text-sm">
         <label htmlFor={`${id}-n`} className="font-medium">{fieldLabel}</label>
         {options ? (
           <select id={`${id}-n`} required value={value} onChange={(event) => setValue(event.target.value)} className={controlClass}>
@@ -100,7 +100,7 @@ function FieldsForm({ title, description, fieldLabel, min = 0, max = Infinity, s
           <p id={`${id}-tick`} className="text-muted-foreground">{tick.hint}</p>
         </div>
       )}
-      <div className="grid gap-1.5 text-sm">
+      <div className="grid gap-2 text-sm">
         <label htmlFor={`${id}-r`} className="font-medium">Reason</label>
         <textarea id={`${id}-r`} value={reason} onChange={(event) => setReason(event.target.value)} aria-describedby={`${id}-hint`} required minLength={MIN_REASON} maxLength={255} rows={3} className={textareaClass} />
         <p id={`${id}-hint`} className="text-muted-foreground">Use at least {MIN_REASON} characters.</p>
@@ -236,7 +236,7 @@ function PaymentsSection({ canAdjust }: SectionProps) {
             <span className="mt-3 block"><SameReference payments={open.payment.same_reference} />Confirm only if this money arrived separately.</span>
           )}</>}
         extra={needsReference && (
-          <label className="grid gap-1.5 text-sm"><span className="font-medium">Reference number on the receipt</span>
+          <label className="grid gap-2 text-sm"><span className="font-medium">Reference number on the receipt</span>
             <input value={reference} onChange={(event) => setReference(event.target.value)} required maxLength={120} autoComplete="off" className={controlClass} />
           </label>
         )}
@@ -301,17 +301,17 @@ function GrantForm({ onDone }: { onDone: () => void }) {
       </DialogHeader>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2"><BusinessPicker id="grant-business" value={supplier} onChange={(next) => { grant.reset(); setSupplier(next) }} /></div>
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid gap-2 text-sm">
           <span className="font-medium">Plan</span>
           <select value={form.plan_code || paid[0]?.code || ''} required onChange={(event) => set({ plan_code: event.target.value })} className={controlClass}>
             {paid.map((plan) => <option key={plan.code} value={plan.code}>{plan.name}</option>)}
           </select>
         </label>
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid gap-2 text-sm">
           <span className="font-medium">Days</span>
           <Input type="number" inputMode="numeric" min={1} max={366} step={1} required value={form.days} onChange={(event) => set({ days: event.target.value })} />
         </label>
-        <label className="grid gap-1.5 text-sm sm:col-span-2">
+        <label className="grid gap-2 text-sm sm:col-span-2">
           <span className="font-medium">Reason</span>
           <Input value={form.reason} placeholder={`At least ${MIN_REASON} characters`} required minLength={MIN_REASON} maxLength={255} onChange={(event) => set({ reason: event.target.value })} />
         </label>

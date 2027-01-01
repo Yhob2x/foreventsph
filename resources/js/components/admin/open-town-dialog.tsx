@@ -30,7 +30,7 @@ export function OpenTownDialog({ name, gate, pending, error, onConfirm, onClose 
             <DialogTitle>Open {name}?</DialogTitle>
             <DialogDescription>Customers can search it at once, and businesses can add it as a service area. Businesses must add it themselves, so it starts empty.</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-1.5 text-sm">
+          <div className="grid gap-2 text-sm">
             <label htmlFor={id} className="font-medium">Why now?</label>
             <textarea id={id} rows={3} required minLength={MIN_REASON} maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} aria-describedby={`${id}-hint`} className={textareaClass} />
             <p id={`${id}-hint`} className="text-muted-foreground">The audit log keeps this.</p>

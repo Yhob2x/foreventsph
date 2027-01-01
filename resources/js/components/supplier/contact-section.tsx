@@ -176,7 +176,7 @@ export function ContactSection({ business, places }: { business: Business; place
             ))}
           </select>
           {errors.base_location ? (
-            <p id="biz-base-error" className="text-sm text-destructive">
+            <p id="biz-base-error" className="field-error">
               {errors.base_location.message}
             </p>
           ) : (

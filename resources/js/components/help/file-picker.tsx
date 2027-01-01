@@ -29,7 +29,7 @@ export function FilePicker({ files, onChange, disabled }: { files: File[]; onCha
         }} />
         <p id={hintId} className="text-xs text-muted-foreground">Up to {MAX_FILES} files of 10 MB: PDF, JPG, PNG, WebP, Word or Excel.</p>
       </div>
-      {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
+      {problem && <p role="alert" className="field-error">{problem}</p>}
       {files.length > 0 && (
         <ul aria-label="Files to send" className="grid gap-1">
           {files.map((file, index) => (

@@ -41,7 +41,7 @@ function PlanPrice({ plan }: { plan: PlanOffer }) {
     )
   }
   return (
-    <div className="mt-1 grid gap-1 text-sm">
+    <div className="mt-1 grid gap-2 text-sm">
       <p><span className={amount}>{year.price}</span> per year, <span className="font-semibold text-brand-strong">{year.saving}</span></p>
       <p className="text-muted-foreground">About {year.perDay} a day, paid once a year. Paying monthly for a year costs {year.twelveMonths}.</p>
       <p>or <span className="font-semibold tabular-nums">{pesoExact(plan.price_monthly)}</span> per month</p>

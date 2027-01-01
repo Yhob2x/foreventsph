@@ -27,7 +27,7 @@ export function FilterBar({ className, children }: { className?: string; childre
 /** Visible label above a filter control. */
 export function FilterField({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="grid min-w-0 gap-1.5 text-sm sm:w-52">
+    <label className="grid min-w-0 gap-2 text-sm sm:w-52">
       <span className="font-medium">{label}</span>
       {children}
     </label>

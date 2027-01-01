@@ -1,3 +1,4 @@
+import { textareaClass } from '@/components/ui/field-class'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -125,7 +126,7 @@ export function DetailsSection({ business }: { business: Business }) {
           <textarea
             id="biz-description"
             rows={6}
-            className="rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive"
+            className={textareaClass}
             aria-invalid={errors.description ? true : undefined}
             aria-describedby={`biz-description-hint${errors.description ? ' biz-description-error' : ''}`}
             {...register('description')}
@@ -136,7 +137,7 @@ export function DetailsSection({ business }: { business: Business }) {
               : `${descriptionLength} characters.`}
           </p>
           {errors.description && (
-            <p id="biz-description-error" className="text-sm text-destructive">
+            <p id="biz-description-error" className="field-error">
               {errors.description.message}
             </p>
           )}

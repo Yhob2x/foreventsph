@@ -1,3 +1,4 @@
+import { Optional } from '@/components/ui/label-text'
 import { useState } from 'react'
 import { chipClass } from '@/components/ui/chip'
 import type { PackageTemplate } from '@/lib/supplier/package-templates'
@@ -30,7 +31,7 @@ export function PackageTemplates({ templates, value, onChange }: { templates: Pa
 
   return (
     <div role="group" aria-labelledby="package-templates" className="grid gap-2 rounded-lg bg-brand-subtle p-3">
-      <p id="package-templates" className="text-sm font-medium">Start from an example (optional)</p>
+      <p id="package-templates" className="text-sm font-medium">Start from an example <Optional /></p>
       <div className="flex flex-wrap gap-2">
         {templates.map((template) => <button key={template.label} type="button" aria-pressed={picked === template.label} className={chipClass(picked === template.label)} onClick={() => pick(template)}>{template.label}</button>)}
         <button type="button" aria-pressed={picked === ''} className={chipClass(picked === '')} onClick={() => pick(null)}>Blank package</button>

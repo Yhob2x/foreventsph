@@ -183,7 +183,7 @@ export function SupplierPortfolioPage() {
         )}
         <p className="mb-5 text-xs text-muted-foreground">Video links count toward this limit too. Photos you hide do not count.</p>
         <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void uploadBatch(waiting) }}>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="portfolio-image">Image files</Label>
             <PhotoDrop id="portfolio-image" disabled={uploading} onFiles={add} />
             {uploads.length > 0 && (
@@ -201,7 +201,7 @@ export function SupplierPortfolioPage() {
                 <span><span className="font-semibold">Put these photos in one album</span><br />Your profile shows one picture for the album. Opening it shows all its photos.</span>
               </label>
               {oneAlbum && albums.length > 0 && (
-                <div className="grid gap-1.5">
+                <div className="grid gap-2">
                   <Label htmlFor="upload-album">Which album</Label>
                   <select id="upload-album" className={selectClass} value={albumId} disabled={uploading} onChange={(event) => setAlbumId(event.target.value)}>
                     <option value="">New album</option>
@@ -210,18 +210,18 @@ export function SupplierPortfolioPage() {
                 </div>
               )}
               {oneAlbum && !albumId && (
-                <div className="grid gap-1.5">
+                <div className="grid gap-2">
                   <Label htmlFor="upload-album-title">Album name</Label>
                   <Input id="upload-album-title" maxLength={150} value={albumTitle} disabled={uploading} onChange={(event) => setAlbumTitle(event.target.value)} placeholder="e.g. Garden wedding in Kabankalan" />
                 </div>
               )}
             </div>
           )}
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="portfolio-caption">Caption (optional)</Label>
             <Input id="portfolio-caption" maxLength={300} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="e.g. Debut at a garden venue" />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor="portfolio-alt">Describe the photo (recommended)</Label>
             <Input id="portfolio-alt" maxLength={300} value={altText} onChange={(event) => setAltText(event.target.value)} placeholder="e.g. Long table with white flowers and candles" />
             <p className="text-xs text-muted-foreground">The description helps blind customers and search. Caption and description apply to every photo in this batch. Edit each photo below afterwards.</p>
@@ -231,8 +231,8 @@ export function SupplierPortfolioPage() {
             {paused && PAUSED_TEXT}
             {uploaded > 0 && <>{uploaded === 1 ? '1 photo uploaded.' : `${uploaded} photos uploaded.`} <a href="#portfolio-gallery-heading" className="text-brand-strong underline">See your photos</a></>}
           </p>
-          {localError && <p role="alert" className="text-sm text-destructive">{localError}</p>}
-          {albumError && <p role="alert" className="text-sm text-destructive">{albumError}</p>}
+          {localError && <p role="alert" className="field-error">{localError}</p>}
+          {albumError && <p role="alert" className="field-error">{albumError}</p>}
           {/* Subscription audit R4: say why the buttons are off and what to do; no countdown or pressure. */}
           {full && (
             <p id="portfolio-limit" className="rounded-md border border-border bg-muted/50 p-3 text-sm">

@@ -1,3 +1,5 @@
+import { LabelText } from '@/components/ui/label-text'
+import { textareaClass } from '@/components/ui/field-class'
 import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -156,9 +158,9 @@ export function AccountProposalPage({ id, contactConsent }: { id: string; contac
             <DialogTitle>Decline this proposal?</DialogTitle>
             <DialogDescription>{p.supplier.name} is told the proposal was declined. {p.contact_shared_at ? 'They can still see the contact details you shared.' : 'Your contact details stay hidden.'}</DialogDescription>
           </DialogHeader>
-          <label className="grid gap-1.5 text-sm font-medium">
-            Reason (optional)
-            <textarea maxLength={255} value={reason} onChange={(event) => setReason(event.target.value)} className="min-h-20 rounded-md border border-input bg-background p-3 font-normal" />
+          <label className="grid gap-2 text-sm font-medium">
+            <LabelText>Reason (optional)</LabelText>
+            <textarea maxLength={255} value={reason} onChange={(event) => setReason(event.target.value)} rows={3} className={textareaClass} />
           </label>
           {decline.isError && <FormAlert error={toApiError(decline.error)} />}
           <DialogFooter>

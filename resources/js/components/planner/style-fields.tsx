@@ -1,3 +1,4 @@
+import { Optional } from '@/components/ui/label-text'
 import { PlusIcon, CloseIcon } from 'dafyn'
 import { useState } from 'react'
 import { PlanCover } from '@/components/event-plans/plan-cover'
@@ -27,7 +28,7 @@ export function StyleFields({ idPrefix, eventType, defaults, errors = {}, onEdit
         </Field>
       </div>
       <fieldset>
-        <legend className={labelClass}>Colors (optional)</legend>
+        <legend className={labelClass}>Colors <Optional /></legend>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           {colors.map(({ key, value }, i) => (
             <span key={key} className="inline-flex items-center rounded-md border border-input">
@@ -38,7 +39,7 @@ export function StyleFields({ idPrefix, eventType, defaults, errors = {}, onEdit
           {colors.length < MAX_COLORS && <Button type="button" variant="outline" className="h-11" onClick={() => change([...colors, { key: Math.max(-1, ...colors.map((entry) => entry.key)) + 1, value: '#0f766e' }])}><PlusIcon aria-hidden="true" /> Add color</Button>}
         </div>
         {colors.length > 0 && <PlanCover colors={colors.map((entry) => entry.value)} eventType={eventType} className="mt-4 h-32 rounded-lg" />}
-        {errors.colors && <p className="mt-1 text-sm text-destructive">{errors.colors}</p>}
+        {errors.colors && <p className="mt-1 field-error">{errors.colors}</p>}
       </fieldset>
     </div>
   )

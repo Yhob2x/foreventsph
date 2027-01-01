@@ -59,7 +59,7 @@ export function ContactStep({ business, places, step }: { business: Business; pl
               <option key={place.slug} value={place.slug}>{place.name}{place.parent ? `, ${place.parent.name}` : ''}</option>
             ))}
           </select>
-          {errors.base_location && <p id="go-live-base-error" className="text-sm text-destructive">{errors.base_location.message}</p>}
+          {errors.base_location && <p id="go-live-base-error" className="field-error">{errors.base_location.message}</p>}
         </div>
         <StepNav back={step.back} pending={mutation.isPending} />
       </form>

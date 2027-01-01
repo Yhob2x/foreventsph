@@ -45,14 +45,14 @@ function ReasonForm({ title, description, label, shownLabel, required = true, ma
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       {extra}
-      <div className="grid gap-1.5 text-sm">
+      <div className="grid gap-2 text-sm">
         <label htmlFor={id} className="font-medium">{label}</label>
         <textarea id={id} value={reason} onChange={(event) => setReason(event.target.value)} aria-describedby={required ? `${id}-hint` : undefined}
           required={required} minLength={required ? MIN_REASON : undefined} maxLength={maxLength} rows={4} className={textareaClass} />
         {required && <p id={`${id}-hint`} className="text-muted-foreground">Use at least {MIN_REASON} characters.</p>}
       </div>
       {shownLabel && (
-        <div className="grid gap-1.5 text-sm">
+        <div className="grid gap-2 text-sm">
           <label htmlFor={`${id}-shown`} className="font-medium">{shownLabel}</label>
           <textarea id={`${id}-shown`} value={shown} onChange={(event) => setShown(event.target.value)} aria-describedby={`${id}-shown-hint`}
             required minLength={MIN_REASON} maxLength={500} rows={3} className={textareaClass} />

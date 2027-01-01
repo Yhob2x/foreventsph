@@ -53,7 +53,7 @@ function DecisionForm({ record, pending, onDecide }: { record: VerificationDetai
 
   return (
     <div className="grid gap-3 border-t border-border pt-5">
-      <div className="grid gap-1.5 text-sm">
+      <div className="grid gap-2 text-sm">
         <label htmlFor="verification-reason" className="font-medium">{isVerified ? 'Revocation reason' : 'Decision reason / feedback'}</label>
         <textarea ref={box} id="verification-reason" aria-describedby="verification-reason-hint" aria-invalid={missing} rows={3} maxLength={2000} value={reason} onChange={(event) => setReason(event.target.value)} className={textareaClass} />
         {missing && <p role="alert" className="font-medium text-destructive">Write a reason of at least {MIN_REASON} characters first.</p>}
@@ -204,7 +204,7 @@ export function AdminVerificationQueuePage() {
                   <ul className="divide-y divide-border border-t border-border">
                     {record.evidence.map((item) => (
                       <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 py-4">
-                        <div className="grid min-w-0 flex-1 basis-60 gap-1 text-sm">
+                        <div className="grid min-w-0 flex-1 basis-60 gap-2 text-sm">
                           <p className="font-medium">{humanize(item.type)}</p>
                           {item.note && <p className="break-words text-muted-foreground">{item.note}</p>}
                           {item.url && <a href={item.url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-brand-strong underline">{item.url}</a>}

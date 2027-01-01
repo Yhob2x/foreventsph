@@ -101,7 +101,7 @@ export function ImagesSection({ business, step }: { business: Business; step?: F
         })}
       </div>
       {mutation.isPending && <p role="status" aria-live="polite" className="mt-4 text-sm text-muted-foreground">Uploading {LABELS[mutation.variables.kind].title.toLowerCase()}…</p>}
-      {short && missing.length > 0 && <p role="alert" className="mt-4 text-sm text-destructive">Add your {missing.map((kind) => LABELS[kind].title.toLowerCase()).join(' and ')} to go on.</p>}
+      {short && missing.length > 0 && <p role="alert" className="mt-4 field-error">Add your {missing.map((kind) => LABELS[kind].title.toLowerCase()).join(' and ')} to go on.</p>}
       {step && <div className="mt-5"><StepNav back={step.back} pending={mutation.isPending} pendingLabel="Uploading…" onNext={() => { if (missing.length > 0) setShort(true); else step.next() }} /></div>}
     </div>
   )

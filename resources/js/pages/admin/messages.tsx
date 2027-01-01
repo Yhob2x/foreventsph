@@ -102,7 +102,7 @@ export function AdminMessagesPage() {
               {a.label}
             </label>
           ))}
-          {fieldError('audience') && <p className="text-sm text-destructive">{fieldError('audience')}</p>}
+          {fieldError('audience') && <p className="field-error">{fieldError('audience')}</p>}
         </fieldset>
 
         {audience !== 'supplier' && (
@@ -119,7 +119,7 @@ export function AdminMessagesPage() {
                   <option value="">{all}</option>
                   {options.map(([slug, text]) => <option key={slug} value={slug}>{text}</option>)}
                 </select>
-                {fieldError(name) && <p className="text-sm text-destructive">{fieldError(name)}</p>}
+                {fieldError(name) && <p className="field-error">{fieldError(name)}</p>}
               </div>
             ))}
             <p className="text-sm text-muted-foreground sm:col-span-2">Area means where the supplier serves. A province includes its towns.</p>
@@ -161,7 +161,7 @@ export function AdminMessagesPage() {
             onChange={(e) => { setBody(e.target.value); setConfirmCount(null) }}
             className={textareaClass} />
           <p id="message-body-hint" className="text-sm text-muted-foreground">Plain text. Leave a blank line between paragraphs.</p>
-          {fieldError('body') && <p id="message-body-error" className="text-sm text-destructive">{fieldError('body')}</p>}
+          {fieldError('body') && <p id="message-body-error" className="field-error">{fieldError('body')}</p>}
         </div>
 
         {confirmCount === null ? (

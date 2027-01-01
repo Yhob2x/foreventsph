@@ -1,3 +1,4 @@
+import { Optional } from '@/components/ui/label-text'
 import { Link, router } from '@inertiajs/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftIcon } from 'dafyn'
@@ -79,7 +80,7 @@ export function AccountSupportNewPage() {
             {Object.entries(SUPPORT_CATEGORIES).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
           </select>
           {input.category && <p id="category-hint" className="text-sm text-muted-foreground">{SUPPORT_CATEGORIES[input.category as SupportCategory].hint}</p>}
-          {errors.category && <p id="category-error" className="text-sm text-destructive">{errors.category}</p>}
+          {errors.category && <p id="category-error" className="field-error">{errors.category}</p>}
         </div>
         <FormField id="subject" label="Subject" hint="A few words, for example: My photos do not upload." maxLength={150} disabled={busy} aria-required="true" value={input.subject} onChange={(event) => set({ subject: event.target.value })} error={errors.subject} />
         <div className="grid gap-2">
@@ -87,10 +88,10 @@ export function AccountSupportNewPage() {
           <textarea id="body" rows={7} maxLength={MESSAGE_MAX_LENGTH} disabled={busy} aria-required="true" value={input.body} onChange={(event) => set({ body: event.target.value })}
             aria-invalid={errors.body ? true : undefined} aria-describedby={`body-hint${errors.body ? ' body-error' : ''}`} className={textareaClass} />
           <p id="body-hint" className="text-sm text-muted-foreground">What did you do, what happened, and what did you expect? {input.body.length} of {MESSAGE_MAX_LENGTH} characters.</p>
-          {errors.body && <p id="body-error" className="text-sm text-destructive">{errors.body}</p>}
+          {errors.body && <p id="body-error" className="field-error">{errors.body}</p>}
         </div>
         <div className="grid gap-2">
-          <p className="text-sm font-medium">Files (optional)</p>
+          <p className="text-sm font-medium">Files <Optional /></p>
           <FilePicker files={files} onChange={setFiles} disabled={busy} />
           <p className="text-sm text-muted-foreground">A screenshot often helps. Do not send IDs, passports or passwords. We never ask for them.</p>
         </div>

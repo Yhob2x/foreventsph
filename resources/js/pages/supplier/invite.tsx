@@ -89,7 +89,7 @@ export function SupplierInvitePage({ token }: { token: string }) {
           <>
             <p className="text-sm text-muted-foreground">Signed in as {me.data.email}.</p>
             <FormAlert error={accept.isError ? toApiError(accept.error) : null} />
-            {switchAccount.isError && <p role="alert" className="text-sm text-destructive">{SIGN_OUT_FAILED}</p>}
+            {switchAccount.isError && <p role="alert" className="field-error">{SIGN_OUT_FAILED}</p>}
             <Button type="button" size="lg" disabled={accept.isPending || switchAccount.isPending} onClick={() => accept.mutate()}>
               {accept.isPending ? 'Joining…' : `Join ${business}`}
             </Button>

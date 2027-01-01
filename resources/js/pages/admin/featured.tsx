@@ -1,3 +1,4 @@
+import { Optional } from '@/components/ui/label-text'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { AdminPage } from '@/components/admin/admin-page'
@@ -50,44 +51,44 @@ function CreateForm() {
       <h2 id="featured-new" className="text-lg font-semibold">Schedule a featured place</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2"><BusinessPicker id="featured-business" value={form.supplier} onChange={(supplier) => { create.reset(); set({ supplier }) }} /></div>
-        <label className="grid gap-1.5 text-sm">
-          <span className="font-medium">Category (optional)</span>
+        <label className="grid gap-2 text-sm">
+          <span className="font-medium">Category <Optional /></span>
           <select value={form.category} onChange={(event) => set({ category: event.target.value })} className={controlClass}>
             <option value="">Any category</option>
             {categories.data?.filter((item) => item.is_active).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
           </select>
         </label>
-        <label className="grid gap-1.5 text-sm">
-          <span className="font-medium">Place (optional)</span>
+        <label className="grid gap-2 text-sm">
+          <span className="font-medium">Place <Optional /></span>
           <select value={form.location} onChange={(event) => set({ location: event.target.value })} className={controlClass}>
             <option value="">Any place</option>
             {places.data?.map((item) => <option key={item.slug} value={item.slug}>{item.parent ? `${item.name}, ${item.parent.name}` : item.name}</option>)}
           </select>
         </label>
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid gap-2 text-sm">
           <span className="font-medium">Starts (Manila time)</span>
           <Input type="datetime-local" required value={form.starts_at} onChange={(event) => set({ starts_at: event.target.value })} />
         </label>
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid gap-2 text-sm">
           <span className="font-medium">Ends (Manila time)</span>
           <Input type="datetime-local" required min={form.starts_at || undefined} value={form.ends_at} onChange={(event) => set({ ends_at: event.target.value })} />
         </label>
-        <label className="grid content-start gap-1.5 text-sm">
+        <label className="grid content-start gap-2 text-sm">
           <span className="font-medium">Label</span>
           <select value={form.label} onChange={(event) => set({ label: event.target.value as FeaturedPlacement['label'] })} className={controlClass}>
             <option value="Featured">Featured</option>
             <option value="Sponsored">Sponsored</option>
           </select>
         </label>
-        <div className="grid content-start gap-1.5 text-sm">
+        <div className="grid content-start gap-2 text-sm">
           <label htmlFor="featured-payment" className="font-medium">Payment reference</label>
           <Input id="featured-payment" required={!form.no_payment} disabled={form.no_payment} minLength={4} maxLength={100} value={form.no_payment ? '' : form.payment_reference} onChange={(event) => set({ payment_reference: event.target.value })} />
           <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" checked={form.no_payment} onChange={(event) => set({ no_payment: event.target.checked })} className="size-4" />
+            <input type="checkbox" checked={form.no_payment} onChange={(event) => set({ no_payment: event.target.checked })} />
             No payment for this place
           </label>
         </div>
-        <label className="grid gap-1.5 text-sm sm:col-span-2">
+        <label className="grid gap-2 text-sm sm:col-span-2">
           <span className="font-medium">Why this business (audit log, the supplier does not read it)</span>
           <textarea required minLength={MIN_REASON} maxLength={500} rows={2} value={form.reason} onChange={(event) => set({ reason: event.target.value })} className={textareaClass} />
         </label>

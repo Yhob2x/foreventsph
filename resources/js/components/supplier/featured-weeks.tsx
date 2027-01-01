@@ -1,3 +1,4 @@
+import { controlClass } from '@/components/ui/field-class'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -20,7 +21,6 @@ const REASON: Record<NonNullable<WeekChoice['reason']>, string> = { full: 'Full'
 const STATE: Record<FeaturedWeek['state'], string> = {
   waiting: 'Waiting for our check', rebook: 'Needs another week', booked: 'Booked', running: 'Showing now', ended: 'Over', closed: 'Not booked',
 }
-const selectClass = 'h-11 w-full rounded-md border border-input bg-background px-3 text-base md:text-sm'
 
 /** The next four weeks for a category and town. A week that cannot be chosen says why. */
 function WeekChoices({ choices, value, onChange }: { choices: WeekChoice[]; value: string; onChange: (startsOn: string) => void }) {
@@ -74,14 +74,14 @@ function BuyWeek({ businessId, data, instructions, qr, onSent }: { businessId: s
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor={`${id}-category`}>Category</Label>
-          <select id={`${id}-category`} required value={category} onChange={(event) => choose(() => { setCategory(event.target.value); setStartsOn('') })} className={selectClass}>
+          <select id={`${id}-category`} required value={category} onChange={(event) => choose(() => { setCategory(event.target.value); setStartsOn('') })} className={controlClass}>
             <option value="" disabled>Choose a category</option>
             {data.categories.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
           </select>
         </div>
         <div className="grid gap-2">
           <Label htmlFor={`${id}-town`}>Town</Label>
-          <select id={`${id}-town`} required value={town} onChange={(event) => choose(() => { setTown(event.target.value); setStartsOn('') })} className={selectClass}>
+          <select id={`${id}-town`} required value={town} onChange={(event) => choose(() => { setTown(event.target.value); setStartsOn('') })} className={controlClass}>
             <option value="" disabled>Choose a town</option>
             {data.towns.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
           </select>

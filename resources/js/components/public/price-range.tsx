@@ -85,7 +85,7 @@ export function PriceRange({ min, max, onChange }: { min: string; max: string; o
           />
         ))}
       </div>
-      {error && <p id="filter-price-error" role="alert" className="mt-1 text-sm text-destructive">{error.text}</p>}
+      {error && <p id="filter-price-error" role="alert" className="mt-1 field-error">{error.text}</p>}
     </>
   )
 }

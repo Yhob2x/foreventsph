@@ -13,7 +13,7 @@ export function PromoCaption({ built }: { built: string }) {
   const text = edited ?? built
 
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-2">
       <Label htmlFor={`${id}-caption`}>Caption</Label>
       <textarea id={`${id}-caption`} rows={7} value={text} aria-describedby={`${id}-caption-hint`} className={cn(fieldClass, 'py-2')}
         onChange={(event) => { setEdited(event.target.value); setStatus('') }} />

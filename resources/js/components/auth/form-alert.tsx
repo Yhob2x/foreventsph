@@ -15,8 +15,8 @@ export function FormAlert({ error, onRetry }: { error: ApiError | null; onRetry?
   if (!error) return null
 
   return (
-    <div ref={box} role="alert" className="scroll-my-24 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
-      <p className="text-destructive">{error.message}</p>
+    <div ref={box} role="alert" className="scroll-my-24 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
+      <p className="field-error">{error.message}</p>
       {/* A 422 is something the person can correct, so a support reference would only distract. */}
       {error.requestId && error.status !== 422 && <p className="mt-1 text-xs text-muted-foreground">Error reference: {error.requestId}</p>}
       {onRetry && (

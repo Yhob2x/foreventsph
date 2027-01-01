@@ -226,7 +226,7 @@ describe('supplier lead inbox', () => {
     expect(within(form).getByLabelText('Proposal total')).toHaveTextContent('₱833.33')
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     expect(within(form).getAllByLabelText('Description')).toHaveLength(2)
-    await user.click(within(form).getAllByRole('button', { name: 'Remove' })[1])
+    await user.click(within(form).getByRole('button', { name: 'Remove item 2' }))
     await user.type(within(form).getByLabelText('Valid until'), '2027-01-31')
     await user.type(within(form).getByLabelText('Not included (optional)'), 'Travel')
     await user.selectOptions(within(form).getByLabelText('Are you free on this date? (optional)'), 'needs_confirmation')

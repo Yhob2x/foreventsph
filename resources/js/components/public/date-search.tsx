@@ -1,3 +1,4 @@
+import { controlClass } from '@/components/ui/field-class'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { CalendarSearchIcon } from 'dafyn'
@@ -8,7 +9,6 @@ import type { DiscoveryState } from '@/hooks/use-discovery'
 import { dayLabel, manilaToday } from '@/lib/availability'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
-const field = 'h-11 w-full min-w-0 rounded-lg border border-input bg-white px-3 text-base font-normal outline-none focus:border-ring focus:ring-1 focus:ring-ring'
 
 /** The choices for a date. Without one, only suppliers who said they are unavailable are left out (BR-097). */
 const CHOICES = [
@@ -45,11 +45,11 @@ export function DateSearch({ state }: { state: DiscoveryState }) {
           setParams(withParams(Object.fromEntries(['date', ...lists.map(({ name }) => name)].map((name) => [name, String(form.get(name) ?? '')]))))
         }}
       >
-        <label className="grid min-w-0 gap-1 text-sm font-semibold max-lg:col-span-2 lg:flex-1">Event date<input name="date" type="date" required min={today} defaultValue={date ?? ''} className={field} /></label>
+        <label className="grid min-w-0 gap-2 text-sm font-semibold max-lg:col-span-2 lg:flex-1">Event date<input name="date" type="date" required min={today} defaultValue={date ?? ''} className={controlClass} /></label>
         {lists.map(({ name, label, any, items }) => (
-          <label key={name} className="grid min-w-0 gap-1 text-sm font-semibold last-of-type:max-lg:col-span-2 lg:flex-1">{label}
+          <label key={name} className="grid min-w-0 gap-2 text-sm font-semibold last-of-type:max-lg:col-span-2 lg:flex-1">{label}
             {/* Anew once its own choices are there, so the chosen one shows; the rest of the form keeps what was typed. */}
-            <select key={String(!!items)} name={name} defaultValue={values[name as 'category' | 'location' | 'event']} className={field}>
+            <select key={String(!!items)} name={name} defaultValue={values[name as 'category' | 'location' | 'event']} className={controlClass}>
               <option value="">{items ? any : 'Loading…'}</option>
               {items?.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
             </select>

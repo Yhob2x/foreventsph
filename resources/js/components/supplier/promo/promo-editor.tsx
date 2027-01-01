@@ -238,7 +238,7 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
 
         <div className="mt-4 grid min-w-0 gap-6 [&_input]:scroll-mt-[45dvh] [&_input]:scroll-mb-24 [&_textarea]:scroll-mt-[45dvh] [&_textarea]:scroll-mb-24 xl:mt-3">
           <h3 className="text-lg font-semibold">Edit “{template.name}”</h3>
-          <div className="grid gap-1.5">
+          <div className="grid gap-2">
             <Label htmlFor={`${id}-name`}>Design name</Label>
             <Input id={`${id}-name`} maxLength={100} value={draft.name} aria-describedby={`${id}-name-hint`} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             <p id={`${id}-name-hint`} className="text-xs text-muted-foreground">Only you see this name.</p>
@@ -246,7 +246,7 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
           <ShapePicker ratios={template.ratios} value={ratio} onChange={(next) => setDraft({ ...draft, ratio: next.key })} />
 
           {studio.offers.length > 0 && (
-            <div className="grid gap-1.5">
+            <div className="grid gap-2">
               <Label htmlFor={`${id}-offer`}>Fill from a service or package</Label>
               <div className="flex gap-2">
                 <select id={`${id}-offer`} value={offer} onChange={(event) => setOffer(event.target.value)} className={cn(fieldClass, 'h-11 flex-1')}>
@@ -413,7 +413,7 @@ function Field({ id, label, length, max, children }: {
   const over = length > max
   const near = length >= max * 0.8 // the count only matters close to the limit
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
       {children({ id, maxLength: max, 'aria-describedby': near ? `${id}-count` : undefined, 'aria-invalid': over || undefined })}
       {near && <p id={`${id}-count`} className={cn('text-xs', over ? 'text-destructive' : 'text-muted-foreground')}>

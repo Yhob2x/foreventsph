@@ -3,9 +3,7 @@ import type { ApiError } from '@/lib/api'
 import type { PlanDetails } from '@/lib/event-plans'
 import { cleanAmount } from '@/lib/format/price'
 
-/** The scroll margin keeps the label above the box in view when the browser goes to a box that needs an answer. */
-export const fieldClass = 'mt-1 min-h-11 scroll-mt-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base font-normal outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive'
-export const labelClass = 'block text-sm font-medium'
+export { labelClass, underLabelClass as fieldClass } from '@/components/ui/field-class'
 
 export type EventFieldValues = Pick<PlanDetails, 'event_date' | 'event_time' | 'location' | 'guest_count' | 'budget_total'>
 export type StyleFieldValues = Pick<PlanDetails, 'theme' | 'style' | 'setting' | 'colors'>

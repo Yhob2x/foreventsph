@@ -1,3 +1,4 @@
+import { controlClass } from '@/components/ui/field-class'
 import { useQuery } from '@tanstack/react-query'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
@@ -13,7 +14,6 @@ export type SidebarValues = { category: string; location: string; event: string;
 /** All discovery filters, Suppliers sort included. */
 export type FilterValues = SidebarValues & { q: string; sort: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed' }
 
-const field = 'h-11 w-full rounded-lg border border-input bg-white px-3 text-base outline-none focus:border-ring focus:ring-1 focus:ring-ring disabled:bg-muted disabled:text-muted-foreground'
 const tick = 'size-5 shrink-0 cursor-pointer accent-brand disabled:cursor-not-allowed'
 
 function Section({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
@@ -86,7 +86,7 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
       )}
       <Section title="Category">
         <label htmlFor="filter-category" className="sr-only">Category</label>
-        <select id="filter-category" value={values.category} disabled={locked.includes('category')} onChange={(e) => onChange({ category: e.target.value })} className={field}>
+        <select id="filter-category" value={values.category} disabled={locked.includes('category')} onChange={(e) => onChange({ category: e.target.value })} className={controlClass}>
           <option value="">{categories.isPending ? 'Loading…' : 'All categories'}</option>
           {/* A category without suppliers would only give an empty page; one already in the address stays shown. */}
           {categories.data?.filter((c) => c.published_supplier_count > 0 || c.slug === values.category).map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
@@ -94,21 +94,21 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
       </Section>
       <Section title="Location">
         <label htmlFor="filter-location" className="sr-only">Location</label>
-        <select id="filter-location" value={values.location} disabled={locked.includes('location')} onChange={(e) => onChange({ location: e.target.value })} className={field}>
+        <select id="filter-location" value={values.location} disabled={locked.includes('location')} onChange={(e) => onChange({ location: e.target.value })} className={controlClass}>
           <option value="">{locations.isPending ? 'Loading…' : 'Anywhere in Negros'}</option>
           {locations.data?.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}
         </select>
       </Section>
       <Section title="Event type">
         <label htmlFor="filter-event" className="sr-only">Event type</label>
-        <select id="filter-event" value={values.event} onChange={(e) => onChange({ event: e.target.value })} className={field}>
+        <select id="filter-event" value={values.event} onChange={(e) => onChange({ event: e.target.value })} className={controlClass}>
           <option value="">{events.isPending ? 'Loading…' : 'Any event'}</option>
           {events.data?.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
         </select>
       </Section>
       <Section title="Event date">
         <label htmlFor="filter-date" className="sr-only">Event date</label>
-        <input id="filter-date" type="date" key={values.date} defaultValue={values.date} min={today} aria-describedby="filter-date-hint" onBlur={(e) => { if (e.target.value !== values.date && e.target.validity.valid) onChange({ date: e.target.value }) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} className={field} />
+        <input id="filter-date" type="date" key={values.date} defaultValue={values.date} min={today} aria-describedby="filter-date-hint" onBlur={(e) => { if (e.target.value !== values.date && e.target.validity.valid) onChange({ date: e.target.value }) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} className={controlClass} />
         <p id="filter-date-hint" className="mt-1 text-sm text-muted-foreground">Leaves out suppliers who said they are unavailable. The Suppliers tab shows who is available.</p>
       </Section>
       <Section title="Budget">
@@ -130,10 +130,10 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
             onKeyDown={(e) => {
               if (e.key === 'Enter') applyGuests(e.currentTarget.value)
             }}
-            className={field}
+            className={controlClass}
           />
           {guestsError
-            ? <p id="filter-guests-error" className="mt-1 text-sm text-destructive">Enter a whole number, e.g. 150</p>
+            ? <p id="filter-guests-error" className="mt-1 field-error">Enter a whole number, e.g. 150</p>
             : <p id="filter-guests-hint" className="mt-1 text-sm text-muted-foreground">Suppliers without guest numbers are listed after matches.</p>}
         </Section>
       )}

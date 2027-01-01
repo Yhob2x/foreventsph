@@ -1,3 +1,4 @@
+import { underLabelClass } from '@/components/ui/field-class'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { FilePicker } from '@/components/help/file-picker'
@@ -44,7 +45,7 @@ export function MessageForm({ label, submitLabel = 'Send message', children, act
       <label className="block text-sm font-medium">
         {label}
         <textarea value={body} onChange={(event) => setBody(event.target.value)} required maxLength={MESSAGE_MAX_LENGTH} rows={3} aria-describedby={hintId}
-          className="mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base font-normal outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 sm:text-sm" />
+          className={underLabelClass} />
       </label>
       {withFiles && <FilePicker files={files} onChange={setFiles} disabled={pending} />}
       <div className="flex flex-wrap items-center justify-between gap-3">

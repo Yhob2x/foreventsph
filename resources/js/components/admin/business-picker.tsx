@@ -34,7 +34,7 @@ export function BusinessPicker({ id, value, onChange }: { id: string; value: Pic
 
   if (value) {
     return (
-      <div ref={box} className="grid content-start gap-1.5 text-sm">
+      <div ref={box} className="grid content-start gap-2 text-sm">
         <span className="font-medium">Business</span>
         <p className="flex min-h-11 flex-wrap items-center gap-3">
           <span className="font-semibold break-words">{value.name}</span>

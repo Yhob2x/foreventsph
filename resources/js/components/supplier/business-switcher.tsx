@@ -1,3 +1,4 @@
+import { controlClass } from '@/components/ui/field-class'
 import { router } from '@inertiajs/react'
 import { Label } from '@/components/ui/label'
 import { useActiveBusiness } from '@/hooks/use-active-business'
@@ -12,7 +13,7 @@ export function BusinessSwitcher() {
       <Label htmlFor="business-switcher">Business</Label>
       <select
         id="business-switcher"
-        className="h-11 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        className={controlClass}
         value={active.id}
         // A full visit, so a page with unsaved work can ask first; if the user stays, the list stays too.
         onChange={(event) => router.visit(`/supplier/${businesses.find((business) => business.id === event.target.value)!.slug}`, { replace: true })}

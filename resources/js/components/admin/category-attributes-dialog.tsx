@@ -61,7 +61,7 @@ function AttributeRow({ category, attribute }: { category: string; attribute: Ad
         <span className="text-sm text-muted-foreground">Used {attribute.used_count}×</span>
       </div>
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="grid gap-1 text-sm max-sm:w-full">
+        <label className="grid gap-2 text-sm max-sm:w-full">
           <span>Label</span>
           <input value={label} maxLength={100} onChange={(e) => setLabel(e.target.value)} className={controlClass} />
         </label>
@@ -155,28 +155,28 @@ export function CategoryAttributesDialog({ category, onClose }: { category: { sl
         <form onSubmit={add} className="mt-2 grid gap-3 rounded-lg bg-muted p-4">
           <h3 className="font-semibold">Add a detail</h3>
           <div className="flex flex-wrap items-end gap-2">
-            <label className="grid gap-1 text-sm max-sm:w-full">
+            <label className="grid gap-2 text-sm max-sm:w-full">
               <span>Label</span>
               <input name="label" required maxLength={100} className={controlClass} />
             </label>
-            <label className="grid gap-1 text-sm max-sm:w-full">
+            <label className="grid gap-2 text-sm max-sm:w-full">
               <span>Shown on</span>
               <select name="scope" defaultValue="supplier" className={controlClass}>
                 {SCOPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-            <label className="grid gap-1 text-sm max-sm:w-full">
+            <label className="grid gap-2 text-sm max-sm:w-full">
               <span>Type</span>
               <select name="value_type" defaultValue="multi" className={controlClass}>
                 {TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-            <label className="grid gap-1 text-sm max-sm:w-full">
+            <label className="grid gap-2 text-sm max-sm:w-full">
               <span>Unit (numbers only)</span>
               <input name="unit" maxLength={16} placeholder="pax" className={`${controlClass} sm:w-28`} />
             </label>
             <label className="flex min-h-11 items-center gap-2 text-sm">
-              <input type="checkbox" name="is_filterable" className="size-4 accent-primary" /> Use as filter
+              <input type="checkbox" name="is_filterable" /> Use as filter
             </label>
             <Button type="submit" className="h-11" disabled={create.isPending}>{create.isPending ? 'Adding…' : 'Add detail'}</Button>
           </div>

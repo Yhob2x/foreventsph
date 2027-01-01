@@ -206,7 +206,7 @@ export function AdminEventRequestsPage() {
             {detail.isPending && <Loading label="Loading the request…"><SkeletonText lines={6} className="gap-2" /></Loading>}
             {detail.isError && <FormAlert error={toApiError(detail.error)} onRetry={() => void detail.refetch()} />}
             {request && (
-              <div className="grid gap-1 text-sm">
+              <div className="grid gap-2 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-base font-semibold">{request.customer?.name ?? 'Customer details erased'}</p>
                   <StatusPill status={request.status} label={STATUS_LABEL[request.status]} />
@@ -259,7 +259,7 @@ export function AdminEventRequestsPage() {
             {/* A cancelled request can still be marked as spam: fake ones are often cancelled right away. */}
             {request && (LIVE.includes(request.status) || request.status === 'cancelled') && (
               <>
-                <label className="grid gap-1.5 text-sm font-medium">
+                <label className="grid gap-2 text-sm font-medium">
                   Follow-up note (admins only, at least 5 characters)
                   <textarea value={note} onChange={(event) => setNote(event.target.value)} required minLength={5} maxLength={2000} rows={3} className={textareaClass} />
                 </label>

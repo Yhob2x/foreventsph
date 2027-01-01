@@ -21,7 +21,7 @@ function Badge({ place }: { place: RankPlace }) {
       </summary>
       <div className="grid gap-2 pt-1">
         <img src={place.badge.image_url} alt="" height={52} className="h-[52px] w-fit" />
-        <label className="grid gap-1 text-sm">
+        <label className="grid gap-2 text-sm">
           <span className="text-muted-foreground">Paste this into your website. The badge shows while you hold this rank.</span>
           <textarea readOnly value={snippet} rows={3} className="rounded-md border border-border p-2 font-mono text-xs" onFocus={(event) => event.currentTarget.select()} />
         </label>
