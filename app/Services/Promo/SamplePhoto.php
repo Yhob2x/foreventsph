@@ -4,10 +4,22 @@ namespace App\Services\Promo;
 
 use GdImage;
 
-/** A soft, abstract stand-in for a photo in library pictures: blurred lights in the template's own colours. */
+/**
+ * Placeholder photos for the library pictures, in resources/promo-samples. They were generated in Canva for this
+ * purpose and show no real event, person or supplier. They appear only beside "Your business name".
+ */
 final class SamplePhoto
 {
-    /** @param array<string, string> $look */
+    public static function open(string $name): GdImage
+    {
+        return imagecreatefromjpeg(resource_path("promo-samples/{$name}.jpg")) ?: throw new \RuntimeException("The placeholder photo {$name} is missing.");
+    }
+
+    /**
+     * The abstract stand-in of Content Studio samples: blurred lights in the layout's own colours.
+     *
+     * @param  array<string, string>  $look
+     */
     public static function make(array $look, int $index): GdImage
     {
         // Drawn small and enlarged at the end, which blurs it for almost nothing.

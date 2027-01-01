@@ -3,6 +3,7 @@
 namespace App\Services\Promo;
 
 use App\Enums\PromoEventType;
+use App\Enums\PromoPalette;
 use App\Enums\PromoRatio;
 use App\Enums\PromoTemplateStatus;
 use App\Enums\PromoTier;
@@ -146,7 +147,7 @@ final class PromoStudioService
         $clean = $supplier->status !== SupplierStatus::Suspended && $this->allows($supplier, $template);
         $drawn = $this->contents->build($supplier, $template, $content);
 
-        return $this->draw($template, $drawn, $ratio, 'jpg', $content['accent'] ?? null, self::PREVIEW_WIDTH, $clean ? null : 'PREVIEW');
+        return $this->draw($template, $drawn, $ratio, 'jpg', $content, self::PREVIEW_WIDTH, $clean ? null : 'PREVIEW');
     }
 
     /** The full-size picture. @param 'jpg'|'png' $format */
@@ -155,7 +156,7 @@ final class PromoStudioService
         $this->assertUsable($design->supplier, $design->template);
         $this->makeRoom();
         $content = $this->contents->build($design->supplier, $design->template, $design->content);
-        $bytes = $this->draw($design->template, $content, $design->ratio, $format, $design->content['accent'] ?? null);
+        $bytes = $this->draw($design->template, $content, $design->ratio, $format, $design->content);
         $this->record($design->template, $design->supplier, PromoEventType::Export);
 
         return $bytes;
@@ -185,7 +186,7 @@ final class PromoStudioService
         $this->makeRoom();
         $ratio ??= PromoRatio::from($template->ratios[0]);
 
-        return $this->draw($template, $this->contents->sample($template), $ratio, 'jpg', null, self::SAMPLE_WIDTH);
+        return $this->draw($template, $this->contents->sample($template), $ratio, 'jpg', [], self::SAMPLE_WIDTH);
     }
 
     /** Changes whenever the library picture does. */
@@ -194,9 +195,10 @@ final class PromoStudioService
         return substr(hash('sha256', json_encode([PromoRenderer::VERSION, config('app.url'), $template->composition, $template->look, $template->copy, $template->ratios[0], $template->preview_path, $template->artwork_path], JSON_THROW_ON_ERROR)), 0, 12);
     }
 
-    private function draw(PromoTemplate $template, PromoContent $content, PromoRatio $ratio, string $format, ?string $accent, ?int $width = null, ?string $watermark = null): string
+    /** @param array<string, mixed> $choices the supplier's colours */
+    private function draw(PromoTemplate $template, PromoContent $content, PromoRatio $ratio, string $format, array $choices, ?int $width = null, ?string $watermark = null): string
     {
-        return $this->renderer->render($template->composition, PromoLook::from($template->look, $accent), $content, $ratio, $format, $width, $watermark);
+        return $this->renderer->render($template->composition, PromoLook::from($template->look, $choices['accent'] ?? null, PromoPalette::tryFrom($choices['palette'] ?? '')), $content, $ratio, $format, $width, $watermark);
     }
 
     /** Before the photos are opened: full size is drawn at twice the size, next to up to five decoded photos. */

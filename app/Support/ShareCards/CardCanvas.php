@@ -30,6 +30,9 @@ final class CardCanvas
 
     private GdImage $image;
 
+    /** @var array<string, float> */
+    private array $widths = [];
+
     /** @param int $scale drawn at this multiple; 1 is quicker and enough for a picture that is scaled down anyway */
     public function __construct(string $background, public readonly int $width = self::WIDTH, public readonly int $height = self::HEIGHT, private readonly int $scale = 2)
     {
@@ -68,6 +71,13 @@ final class CardCanvas
     public function polygon(array $points, string $color, float $opacity = 1): void
     {
         imagefilledpolygon($this->image, $this->flatten($points), $this->color($color, $opacity));
+    }
+
+    /** Draws only inside a box until called without one. */
+    public function clip(?float $x = null, float $y = 0, float $w = 0, float $h = 0): void
+    {
+        $x === null ? imagesetclip($this->image, 0, 0, imagesx($this->image) - 1, imagesy($this->image) - 1)
+            : imagesetclip($this->image, $this->px($x), $this->px($y), $this->px($x + $w) - 1, $this->px($y + $h) - 1);
     }
 
     public function circle(float $cx, float $cy, float $radius, string $color, float $opacity = 1): void
@@ -119,6 +129,66 @@ final class CardCanvas
             $this->px($w) + 1, $this->px($h) + 1, (int) round($cw), (int) round($ch));
         imagesettile($this->image, $tile);
         imagefilledpolygon($this->image, $this->flatten($shape), IMG_COLOR_TILED);
+    }
+
+    /**
+     * A photo turned counterclockwise around the centre of its box, cropped like photo().
+     *
+     * @param  array{float, float}  $focus
+     */
+    public function turnedPhoto(GdImage $photo, float $x, float $y, float $w, float $h, float $degrees, array $focus = [0.5, 0.38], float $zoom = 1): void
+    {
+        [$sw, $sh] = [imagesx($photo), imagesy($photo)];
+        $scale = max($w / $sw, $h / $sh) * $zoom;
+        [$cw, $ch] = [$w / $scale, $h / $scale];
+        // A little larger than the box, so no background shows along the turned edge.
+        [$pw, $ph] = [$this->px($w) + 6, $this->px($h) + 6];
+        $crop = imagecreatetruecolor($pw, $ph);
+        imagecopyresampled($crop, $photo, 0, 0, (int) round(($sw - $cw) * $focus[0]), (int) round(($sh - $ch) * $focus[1]), $pw, $ph, (int) round($cw), (int) round($ch));
+        $turned = imagerotate($crop, $degrees, 0) ?: $crop;
+        $tile = imagecreatetruecolor(imagesx($this->image), imagesy($this->image));
+        imagecopy($tile, $turned, $this->px($x + $w / 2) - intdiv(imagesx($turned), 2), $this->px($y + $h / 2) - intdiv(imagesy($turned), 2), 0, 0, imagesx($turned), imagesy($turned));
+        imagesettile($this->image, $tile);
+        imagefilledpolygon($this->image, $this->flatten(self::turnedBox($x, $y, $w, $h, $degrees)), IMG_COLOR_TILED);
+    }
+
+    /** The corners of a box turned counterclockwise around its centre. @return list<array{float, float}> */
+    public static function turnedBox(float $x, float $y, float $w, float $h, float $degrees): array
+    {
+        [$sin, $cos] = [sin(deg2rad($degrees)), cos(deg2rad($degrees))];
+
+        return array_map(fn (array $p) => [$x + $w / 2 + $p[0] * $cos + $p[1] * $sin, $y + $h / 2 - $p[0] * $sin + $p[1] * $cos],
+            [[-$w / 2, -$h / 2], [$w / 2, -$h / 2], [$w / 2, $h / 2], [-$w / 2, $h / 2]]);
+    }
+
+    /** One line of text turned counterclockwise; `$x`, `$y` is where its baseline starts (or its middle, or its end). */
+    public function turnedText(string $text, float $x, float $y, float $size, CardFont $font, string $color, float $degrees, float $tracking = 0, string $align = 'left'): void
+    {
+        [$sin, $cos] = [sin(deg2rad($degrees)), cos(deg2rad($degrees))];
+        $back = $this->measure($text, $size, $font, $tracking) * ['left' => 0, 'center' => 0.5, 'right' => 1][$align];
+        [$x, $y] = [$x - $back * $cos, $y + $back * $sin];
+        foreach ($tracking === 0.0 ? [$text] : mb_str_split($text) as $part) {
+            imagettftext($this->image, $this->points($size), $degrees, $this->px($x), $this->px($y), $this->color($color), $font->path(), $part);
+            $step = $tracking === 0.0 ? 0 : $this->advance($part, $size, $font) + $tracking;
+            [$x, $y] = [$x + $step * $cos, $y - $step * $sin];
+        }
+    }
+
+    public function line(float $x1, float $y1, float $x2, float $y2, float $width, string $color, float $opacity = 1): void
+    {
+        $length = max(0.01, hypot($x2 - $x1, $y2 - $y1));
+        [$dx, $dy] = [($y2 - $y1) / $length * $width / 2, ($x2 - $x1) / $length * $width / 2];
+        $this->polygon([[$x1 + $dx, $y1 - $dy], [$x2 + $dx, $y2 - $dy], [$x2 - $dx, $y2 + $dy], [$x1 - $dx, $y1 + $dy]], $color, $opacity);
+    }
+
+    /** Black and white with a little more contrast, as a new picture. */
+    public static function mono(GdImage $photo): GdImage
+    {
+        $copy = imagescale($photo, imagesx($photo), imagesy($photo)) ?: $photo;
+        imagefilter($copy, IMG_FILTER_GRAYSCALE);
+        imagefilter($copy, IMG_FILTER_CONTRAST, -8);
+
+        return $copy;
     }
 
     /** One line of text; `$y` is the top of the line. */
@@ -276,10 +346,10 @@ final class CardCanvas
         }
     }
 
-    /** Three pixels per module, so phones can read it from a screen; long addresses give a bigger square. */
-    public function qrSize(string $content): int
+    /** Three pixels per module (or more), so phones can read it from a screen; long addresses give a bigger square. */
+    public function qrSize(string $content, int $module = 3): int
     {
-        return min(135, 3 * ($this->qrMatrix($content)->getWidth() + 4));
+        return min(45 * $module, $module * ($this->qrMatrix($content)->getWidth() + 4));
     }
 
     /** QR code on its own light square, which scanners need as a quiet zone. */
@@ -322,6 +392,7 @@ final class CardCanvas
             })(),
             'slant' => [[$x + min(90, $w * 0.16), $y], [$x + $w, $y], [$x + $w, $y + $h], [$x, $y + $h]],
             'circle' => self::arc($x + $w / 2, $y + $h / 2, $w / 2, 0, 360),
+            'oval' => array_map(fn (int $d) => [$x + $w / 2 + cos(deg2rad($d)) * $w / 2, $y + $h / 2 + sin(deg2rad($d)) * $h / 2], range(0, 358, 2)),
             default => [[$x, $y], [$x + $w, $y], [$x + $w, $y + $h], [$x, $y + $h]],
         };
     }
@@ -367,9 +438,12 @@ final class CardCanvas
 
     private function width(string $text, float $size, CardFont $font): float
     {
-        $box = imagettfbbox($this->points($size), 0, $font->path(), $text);
+        // Fitting asks for the same widths many times, and measuring is the slow part.
+        return $this->widths["{$font->value}|{$size}|{$text}"] ??= (function () use ($text, $size, $font): float {
+            $box = imagettfbbox($this->points($size), 0, $font->path(), $text);
 
-        return $box === false ? 0 : ($box[2] - min(0, $box[0])) / $this->scale;
+            return $box === false ? 0 : ($box[2] - min(0, $box[0])) / $this->scale;
+        })();
     }
 
     /** Width of one character with its side spacing (a box alone would lose it, and spaces have none). */

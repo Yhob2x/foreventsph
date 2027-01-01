@@ -2,6 +2,7 @@
 
 namespace App\Support\Promo;
 
+use App\Enums\PromoPalette;
 use App\Support\ShareCards\CardFont;
 
 /** Colours and display type of a template. */
@@ -19,9 +20,11 @@ final readonly class PromoLook
         public CardFont $font,
     ) {}
 
-    /** @param array<string, string> $look */
-    public static function from(array $look, ?string $accent = null): self
+    /** The template's look, in another palette or with another highlight when the supplier chose one. @param array<string, string> $look */
+    public static function from(array $look, ?string $accent = null, ?PromoPalette $palette = null): self
     {
+        $look = [...$look, ...$palette?->colors() ?? []];
+
         return new self($look['paper'], $look['ink'], $look['muted'], $accent ?? $look['accent'], $look['soft'], CardFont::from($look['font']));
     }
 

@@ -331,9 +331,35 @@ class PromoStudioApiTest extends TestCase
         $template = $this->template();
         $this->save($template, ['headline' => str_repeat('a', 71)])->assertUnprocessable();
         $this->save($template, ['accent' => 'red'])->assertUnprocessable();
+        $this->save($template, ['palette' => 'rainbow'])->assertUnprocessable();
+        $this->save($template, ['mirrored' => 'sideways'])->assertUnprocessable();
         $this->save($template, ['details' => array_fill(0, 7, 'x')])->assertUnprocessable();
         $this->postJson($this->url('/designs'), ['template' => $template->ulid, 'ratio' => 'portrait', 'content' => ['headline' => 'x']])->assertUnprocessable();
         $this->assertArrayNotHasKey('evil', $this->save($template, ['evil' => 'x'])->assertCreated()->json('data.content'));
+    }
+
+    public function test_colours_arrangement_and_photo_tone_are_saved_and_drawn(): void
+    {
+        $template = $this->template();
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.palettes.0.key', 'ivory')->assertJsonCount(3, 'data.palettes.0.colors');
+        $this->getJson($this->url("/templates/{$template->ulid}"))->assertOk()
+            ->assertJsonPath('data.editable.mirrors', $template->composition->mirrors())->assertJsonPath('data.defaults.palette', null)->assertJsonPath('data.defaults.mirrored', false);
+
+        $choices = ['palette' => 'noir', 'mirrored' => true, 'mono' => true];
+        $saved = $this->save($template, $choices)->assertCreated()->json('data.content');
+        $this->assertSame($choices, array_intersect_key($saved, $choices));
+
+        $photo = $this->publicPhoto($this->supplier);
+        $image = imagecreatetruecolor(80, 60);
+        imagefill($image, 0, 0, 0xCC2200);
+        ob_start();
+        imagejpeg($image);
+        Storage::disk('public')->put($photo->mediaAsset->variants['large']['path'], (string) ob_get_clean());
+        $photos = ['photos' => [$photo->ulid]];
+        $plain = $this->postJson($this->url("/templates/{$template->ulid}/preview"), $this->body($photos))->assertOk()->getContent();
+        foreach ($choices as $key => $value) {
+            $this->assertNotSame($plain, $this->postJson($this->url("/templates/{$template->ulid}/preview"), $this->body([...$photos, $key => $value]))->assertOk()->getContent(), $key);
+        }
     }
 
     public function test_an_unpublished_profile_gets_no_public_address_on_the_design(): void

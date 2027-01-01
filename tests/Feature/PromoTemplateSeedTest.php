@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\PromoComposition;
+use App\Enums\PromoPalette;
 use App\Enums\PromoPurpose;
 use App\Enums\PromoRatio;
 use App\Models\PromoTemplate;
@@ -11,6 +12,7 @@ use App\Services\Promo\PromoContentBuilder;
 use App\Support\Promo\PromoContent;
 use App\Support\Promo\PromoLook;
 use App\Support\Promo\PromoRenderer;
+use App\Support\ShareCards\CardCanvas;
 use Database\Seeders\PromoTemplateSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -94,6 +96,56 @@ class PromoTemplateSeedTest extends TestCase
                 [$w, $h] = $ratio->size();
                 $this->assertSame([300, (int) round($h * 300 / $w)], array_slice(getimagesizefromstring($bytes), 0, 2));
             }
+        }
+    }
+
+    #[DataProvider('compositions')]
+    public function test_the_longest_details_still_fit_every_shape(PromoComposition $composition): void
+    {
+        $data = collect(PromoTemplateSeeder::templates())->firstWhere('composition', $composition->value);
+        $sample = app(PromoContentBuilder::class)->sample(new PromoTemplate(collect($data)->only(['composition', 'look', 'copy'])->all()));
+        $long = [
+            'headline' => 'Complete wedding photography and same-day edit video coverage package',
+            'subline' => 'Full-day coverage for the ceremony and reception with two photographers, one videographer and a printed album for the family',
+            'body' => str_repeat('We prepare everything with you from the first meeting to the last song of the night. ', 3),
+            'price' => '₱125,000 – ₱185,500.50 per head', 'cta' => 'Send us your preferred date and venue now',
+            'details' => array_fill(0, 6, 'Two photographers and one videographer for the whole day'),
+        ];
+        $shown = array_intersect_key($long, array_flip($composition->fields()));
+        $content = new PromoContent(...[...get_object_vars($sample), ...$shown,
+            'photos' => [], // text boxes are the same without them, and drawing is much faster
+            'name' => 'Maria Concepcion Villanueva-Dela Peña Events, Catering and Photography Services', 'category' => 'Event Styling & Florists', 'location' => 'Kabankalan City',
+            'contacts' => ['0917 123 4567', 'facebook.com/mariaconcepcionvillanuevaevents', 'bookings@mariaconcepcionvillanuevaevents.example.ph'],
+            'url' => 'http://localhost:8000/suppliers/maria-concepcion-villanueva-dela-pena-events-catering']);
+
+        foreach ([PromoRatio::Square, PromoRatio::Portrait, PromoRatio::Landscape] as $ratio) {
+            foreach ($composition->mirrors() ? [false, true] : [false] as $mirrored) {
+                [$w, $h] = $ratio->size();
+                $drawn = new PromoContent(...[...get_object_vars($content), 'mirrored' => $mirrored]);
+                $look = PromoLook::from($data['look']);
+                $painter = $composition->painter();
+                $this->assertLessThanOrEqual(1, (new $painter(new CardCanvas($look->paper, $w, $h, 1), $drawn, $look, $ratio))->paint($composition), "{$composition->value} {$ratio->value}: text does not fit");
+            }
+        }
+    }
+
+    public function test_a_story_continues_the_ground_of_its_layout(): void
+    {
+        $look = PromoLook::from(['paper' => '#FFFFFF', 'ink' => '#111111', 'muted' => '#444444', 'accent' => '#F4512C', 'soft' => '#EEEEEE', 'font' => 'Anton-Regular']);
+        $content = new PromoContent('Now accepting bookings', null, null, null, [], null, 'Ana', null, null, [], null, [], null);
+        $story = imagecreatefromstring(app(PromoRenderer::class)->render(PromoComposition::BookingNotice, $look, $content, PromoRatio::Story, 'png', 270));
+        $this->assertSame([270, 480], [imagesx($story), imagesy($story)]);
+        foreach ([2, 477] as $y) {
+            $this->assertSame(0xF4512C, imagecolorat($story, 135, $y) & 0xFFFFFF);
+        }
+    }
+
+    public function test_palettes_are_readable(): void
+    {
+        foreach (PromoPalette::cases() as $palette) {
+            $colors = $palette->colors();
+            $this->assertGreaterThanOrEqual(4.5, PromoLook::contrast($colors['ink'], $colors['paper']), $palette->value);
+            $this->assertGreaterThanOrEqual(4.5, PromoLook::contrast($colors['muted'], $colors['paper']), $palette->value);
         }
     }
 }

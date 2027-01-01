@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Promo;
 
+use App\Enums\PromoPalette;
 use App\Enums\PromoRatio;
 use App\Models\PromoTemplate;
 use App\Models\Supplier;
@@ -33,6 +34,9 @@ class PromoContentRequest extends FormRequest
             'content.details.*' => ['nullable', 'string', 'max:'.PromoContentBuilder::DETAIL_LENGTH],
             'content.photos' => ['nullable', 'array', 'max:5'],
             'content.photos.*' => ['string', 'distinct'],
+            'content.palette' => ['nullable', Rule::enum(PromoPalette::class)],
+            'content.mirrored' => ['sometimes', 'boolean'],
+            'content.mono' => ['sometimes', 'boolean'],
             'content.accent' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'content.show_logo' => ['sometimes', 'boolean'],
             'content.show_contact' => ['sometimes', 'boolean'],
@@ -74,7 +78,10 @@ class PromoContentRequest extends FormRequest
             ...collect(PromoContentBuilder::LIMITS)->map(fn ($max, string $field) => $content[$field] ?? null)->all(),
             'details' => array_values(array_filter($content['details'] ?? [], fn ($line) => filled($line))),
             'photos' => array_values($photos),
+            'palette' => $content['palette'] ?? null,
             'accent' => $content['accent'] ?? null,
+            'mirrored' => (bool) ($content['mirrored'] ?? false) && $template->composition->mirrors(),
+            'mono' => (bool) ($content['mono'] ?? $template->composition->mono()),
             'show_logo' => (bool) ($content['show_logo'] ?? true),
             'show_contact' => (bool) ($content['show_contact'] ?? true),
             'show_qr' => (bool) ($content['show_qr'] ?? true),

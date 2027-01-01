@@ -84,7 +84,7 @@ final class PromoContentBuilder
 
         return $content + [
             'photos' => $this->photos($supplier)->take($template->composition->photos())->pluck('ulid')->all(),
-            'accent' => null, 'show_logo' => true, 'show_contact' => true, 'show_qr' => true,
+            'palette' => null, 'accent' => null, 'mirrored' => false, 'mono' => $template->composition->mono(), 'show_logo' => true, 'show_contact' => true, 'show_qr' => true,
         ];
     }
 
@@ -129,6 +129,9 @@ final class PromoContentBuilder
         $wanted = array_slice($content['photos'] ?? [], 0, $template->composition->photos());
         $available = $this->photos($supplier)->keyBy('ulid');
         $photos = collect($wanted)->map(fn (string $ulid) => $this->open($this->path($available->get($ulid)?->mediaAsset, 'large')))->filter()->values()->all();
+        if ($content['mono'] ?? $template->composition->mono()) {
+            $photos = array_map(CardCanvas::mono(...), $photos);
+        }
 
         return new PromoContent(
             ...$this->texts($template, $content),
@@ -140,6 +143,7 @@ final class PromoContentBuilder
             photos: $photos,
             logo: ($content['show_logo'] ?? true) ? $this->open($this->path($supplier->logo, 'card')) : null,
             artwork: $this->artwork($template),
+            mirrored: ($content['mirrored'] ?? false) && $template->composition->mirrors(),
         );
     }
 
@@ -159,7 +163,7 @@ final class PromoContentBuilder
             location: 'Your town',
             contacts: ['Your phone number', 'Your Facebook Page'],
             url: rtrim((string) config('app.url'), '/').'/',
-            photos: array_map(fn (int $i) => SamplePhoto::make($template->look, $i), range(0, max(0, $template->composition->photos() - 1))),
+            photos: array_map(fn (string $name) => $template->composition->mono() ? CardCanvas::mono(SamplePhoto::open($name)) : SamplePhoto::open($name), $template->composition->samples()),
             logo: null,
             artwork: $this->artwork($template),
         );

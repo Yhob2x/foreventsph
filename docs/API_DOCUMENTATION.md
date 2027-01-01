@@ -914,13 +914,13 @@ Payments are recorded in `subscription_payments` with an append-only `payment_tr
 
 Supplier members only (`404` for others), under `/supplier/businesses/{supplier}/promo`:
 
-- `GET /`: `access` (`premium`, `plan`, `ended_at`, `checkout_url`: the plan page, or null while no offered plan includes premium templates or no payment instructions are set), the supplier's `categories`, public `photos`, `offers` (services and packages as ready text), `profile`, text `limits`.
-- `GET /templates`: every template that is published and in season. `GET /templates/{template}` adds `allowed` and `defaults` (starting content). Layout settings, artwork and file paths are never returned.
+- `GET /`: `access` (`premium`, `plan`, `ended_at`, `checkout_url`: the plan page, or null while no offered plan includes premium templates or no payment instructions are set), the supplier's `categories`, public `photos`, `offers` (services and packages as ready text), `profile`, text `limits`, `palettes` (`[{ key, name, colors: [paper, ink, accent] }]`).
+- `GET /templates`: every template that is published and in season. `GET /templates/{template}` adds `allowed` and `defaults` (starting content). `editable` has `fields`, `photos` and `mirrors` (has a second arrangement). Layout settings, artwork and file paths are never returned.
 - `POST /templates/{template}/preview`: `{ ratio, content }`, returns a 720 px JPEG, watermarked without access.
 - `POST /templates/{template}/events`: `{ type: view | select | upgrade }`, `204`. Creations and exports are recorded by the server.
 - `GET|POST /designs`, `GET|PATCH|DELETE /designs/{design}`, `GET /designs/{design}/preview` (JPEG). At most 100 designs per business (`409 DESIGN_LIMIT_REACHED`).
 - `POST /designs/{design}/export`: `{ format: png | jpg }`, returns the full-size picture.
-- `content`: `headline` (70), `subline` (120), `body` (240), `price` (40), `cta` (40), `details` (6 lines of 60), `photos` (own public photo ids, up to the layout's number), `accent` (`#RRGGBB`), `show_logo`, `show_contact`, `show_qr`.
+- `content`: `headline` (70), `subline` (120), `body` (240), `price` (40), `cta` (40), `details` (6 lines of 60), `photos` (own public photo ids, up to the layout's number), `palette` (a key of `palettes`, or null for the template's colors), `accent` (`#RRGGBB`, goes over the palette), `mirrored`, `mono` (black and white photos), `show_logo`, `show_contact`, `show_qr`.
 - `403 PREMIUM_REQUIRED` when saving, changing or exporting a premium template without the plan feature `promo.premium_templates`; `409 SUPPLIER_SUSPENDED`. Limits: `promo-renders` 40 a minute (previews and exports), `promo-images` 300 a minute.
 
 `GET /promo/templates/{template}/sample` (`routes/web.php`, signed in): the 540 px library picture with placeholder content. Suppliers get it while the template is live or used by one of their designs; admins always.
@@ -932,7 +932,7 @@ Admin, `can:promo-templates.manage`, under `/admin/promo`:
 - `POST|DELETE /templates/{template}/preview-image`, `GET|POST|DELETE /templates/{template}/artwork`: field `image`, JPG, PNG or WebP, 8 MB and 6000 px a side at most, stored again as JPEG on the private disk.
 - `GET|POST /collections`, `PATCH|DELETE /collections/{collection}` (`409 COLLECTION_IN_USE` while it has templates).
 
-Notification: `promo_premium_ready`, once a new plan (not a renewal) gives access to a premium template the supplier asked for in the last three months. `GET …/billing` lists `limits.premium_templates` and `limits.leads_matching` per plan. Tests: `PromoStudioApiTest`, `AdminPromoTemplatesApiTest`, `PromoTemplateSeedTest`.
+Notification: `promo_premium_ready`, once a new plan (not a renewal) gives access to a premium template the supplier asked for in the last three months. `GET …/billing` lists `limits.premium_templates` and `limits.leads_matching` per plan. Tests: `PromoStudioApiTest`, `AdminPromoTemplatesApiTest`, `PromoTemplateSeedTest`, `PromoRedesignMigrationTest`.
 
 ### 5.21 Supplier team members — implemented (plan value round 2)
 

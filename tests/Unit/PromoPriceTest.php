@@ -3,7 +3,7 @@
 namespace Tests\Unit;
 
 use App\Enums\PromoRatio;
-use App\Support\Promo\FreePainter;
+use App\Support\Promo\EssentialsPainter;
 use App\Support\Promo\PromoContent;
 use App\Support\Promo\PromoLook;
 use App\Support\ShareCards\CardCanvas;
@@ -37,7 +37,7 @@ class PromoPriceTest extends TestCase
     {
         $content = new PromoContent(null, null, null, $price, [], null, 'Test', null, null, [], null, [], null);
         $look = new PromoLook('#FFFFFF', '#111111', '#555555', '#0057FF', '#EEEEEE', CardFont::Serif);
-        $painter = new FreePainter(new CardCanvas('#FFFFFF', 1080, 1080, 1), $content, $look, PromoRatio::Square);
+        $painter = new EssentialsPainter(new CardCanvas('#FFFFFF', 1080, 1080, 1), $content, $look, PromoRatio::Square);
 
         return (new ReflectionMethod($painter, 'notedPrice'))->invoke($painter, $price, $width, 2, 54, 20);
     }

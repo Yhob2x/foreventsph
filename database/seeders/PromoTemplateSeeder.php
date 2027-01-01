@@ -15,14 +15,12 @@ use Illuminate\Database\Seeder;
 class PromoTemplateSeeder extends Seeder
 {
     public const COLLECTIONS = [
-        'essentials' => ['Essentials', 'Everyday posts for any event business'],
-        'trade-starters' => ['Made for your trade', 'Free designs for one kind of supplier'],
-        'editorial' => ['Editorial', 'Magazine layouts led by your photos'],
-        'signature' => ['Signature', 'Premium designs shaped around one trade'],
-        'seasons' => ['Seasons', 'Holidays and peak months'],
+        'essentials' => ['Essentials', 'Free designs for everyday posts, easy to fill'],
+        'editorial' => ['Editorial', 'Magazine layouts led by type and photos'],
+        'signature' => ['Signature', 'One strong idea per design, for posts that should stand out'],
     ];
 
-    public const FILES = ['free', 'premium-gallery', 'premium-trade'];
+    public const FILES = ['essentials', 'editorial', 'signature'];
 
     public function run(): void
     {

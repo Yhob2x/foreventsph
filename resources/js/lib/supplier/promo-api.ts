@@ -11,7 +11,8 @@ const contentSchema = z.object({
   headline: text, subline: text, body: text, price: text, cta: text,
   details: z.array(z.string()).default([]),
   photos: z.array(z.string()).default([]),
-  accent: text,
+  palette: text, accent: text,
+  mirrored: z.boolean().default(false), mono: z.boolean().default(false),
   show_logo: z.boolean().default(true), show_contact: z.boolean().default(true), show_qr: z.boolean().default(true),
 })
 const offerSchema = z.object({
@@ -28,6 +29,8 @@ export const studioSchema = z.object({
   categories: z.array(named),
   photos: z.array(z.object({ id: z.string(), url: z.string(), srcset: z.string().nullish(), alt: z.string().nullable() })),
   offers: z.array(offerSchema),
+  /** Colour variations for every template: paper, ink and highlight. */
+  palettes: z.array(z.object({ key: z.string(), name: z.string(), colors: z.array(z.string()).length(3) })).default([]),
   profile: z.object({ name: z.string().default(''), town: text, public: z.boolean(), has_logo: z.boolean(), contacts: z.array(z.string()) }),
   limits: z.object({
     headline: z.number(), subline: z.number(), body: z.number(), price: z.number(), cta: z.number(),
@@ -42,7 +45,7 @@ export const templateSchema = z.object({
   categories: z.array(named),
   ratios: z.array(z.object({ key: ratioKey, width: z.number(), height: z.number() })).min(1),
   formats: z.array(formatKey).min(1),
-  editable: z.object({ fields: z.array(z.enum(['headline', 'subline', 'body', 'price', 'details', 'cta'])), photos: z.number() }),
+  editable: z.object({ fields: z.array(z.enum(['headline', 'subline', 'body', 'price', 'details', 'cta'])), photos: z.number(), mirrors: z.boolean().default(false) }),
   preview_url: z.string(),
 })
 const templateDetailSchema = templateSchema.extend({ allowed: z.boolean(), defaults: contentSchema })

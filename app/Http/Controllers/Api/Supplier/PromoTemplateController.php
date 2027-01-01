@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Supplier;
 
 use App\Enums\PromoEventType;
+use App\Enums\PromoPalette;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Promo\PromoContentRequest;
 use App\Http\Resources\Promo\PromoTemplateResource;
@@ -14,6 +15,7 @@ use App\Support\Media\ImageSrcset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
@@ -58,6 +60,7 @@ class PromoTemplateController extends Controller
                 'has_logo' => $supplier->logo_media_asset_id !== null,
                 'contacts' => $this->contents->contacts($supplier),
             ],
+            'palettes' => array_map(fn (PromoPalette $palette) => ['key' => $palette->value, 'name' => $palette->label(), 'colors' => array_values(Arr::only($palette->colors(), ['paper', 'ink', 'accent']))], PromoPalette::cases()),
             'limits' => [...PromoContentBuilder::LIMITS, 'details' => PromoContentBuilder::MAX_DETAILS, 'detail_length' => PromoContentBuilder::DETAIL_LENGTH],
         ]]);
     }

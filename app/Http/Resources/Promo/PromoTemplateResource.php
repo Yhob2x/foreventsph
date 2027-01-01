@@ -27,7 +27,7 @@ class PromoTemplateResource extends JsonResource
             'categories' => $template->categories->map(fn ($category) => ['slug' => $category->slug, 'name' => $category->name])->values(),
             'ratios' => array_map(fn (string $ratio) => ['key' => $ratio, 'width' => PromoRatio::from($ratio)->size()[0], 'height' => PromoRatio::from($ratio)->size()[1]], $template->ratios),
             'formats' => $template->formats,
-            'editable' => ['fields' => $composition->fields(), 'photos' => $composition->photos()],
+            'editable' => ['fields' => $composition->fields(), 'photos' => $composition->photos(), 'mirrors' => $composition->mirrors()],
             'preview_url' => "/promo/templates/{$template->ulid}/sample?v=".app(PromoStudioService::class)->version($template),
             'available_until' => $template->repeats_yearly ? null : $template->available_until?->toDateString(),
             'created_at' => $template->created_at?->toISOString(),

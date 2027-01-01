@@ -11,10 +11,11 @@ import { getTemplate, promoKeys, ratioOf, recordPromoEvent, type GoTo, type Prom
 
 const FIELD_NAME = { headline: 'headline', subline: 'short line', body: 'text', price: 'price', details: 'inclusions', cta: 'button text' }
 
-function editableText({ fields, photos }: PromoTemplate['editable']) {
+function editableText({ fields, photos, mirrors }: PromoTemplate['editable']) {
   const words = fields.map((field) => FIELD_NAME[field])
   if (photos > 0) words.push(photos === 1 ? '1 photo' : `up to ${photos} photos`)
-  words.push('color')
+  if (mirrors) words.push('arrangement')
+  words.push('colors')
   const list = `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
   return list.charAt(0).toUpperCase() + list.slice(1)
 }

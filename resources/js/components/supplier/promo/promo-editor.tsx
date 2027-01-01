@@ -35,7 +35,7 @@ const TEXTS = [
 type TextField = (typeof TEXTS)[number]['key']
 
 const ACCENTS = [
-  { value: null, name: 'Template color' },
+  { value: null, name: 'Same as the colors above' },
   { value: '#0057FF', name: 'Blue' },
   { value: '#0F6E73', name: 'Teal' },
   { value: '#2F6B3B', name: 'Green' },
@@ -323,6 +323,36 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
                   </div>
                 </>
               )}
+            </fieldset>
+          )}
+
+          {(template.editable.mirrors || maxPhotos > 0) && (
+            <fieldset className="min-w-0">
+              <legend className="text-sm font-medium">Arrangement</legend>
+              {template.editable.mirrors && <Switch label="Swap sides" on={content.mirrored} onChange={(on) => change({ mirrored: on })} hint="Moves what is on the left to the right." blocked={false} />}
+              {maxPhotos > 0 && <Switch label="Black and white photos" on={content.mono} onChange={(on) => change({ mono: on })} blocked={false} />}
+            </fieldset>
+          )}
+
+          {studio.palettes.length > 0 && (
+            <fieldset className="min-w-0">
+              <legend className="mb-2 text-sm font-medium">Color variation</legend>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {[{ key: null, name: 'Template colors', colors: [] }, ...studio.palettes].map((item) => (
+                  <label key={item.name} className={cn(
+                    'flex min-h-11 cursor-pointer items-center gap-2 rounded border px-3 py-2 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring',
+                    content.palette === item.key ? 'border-primary ring-2 ring-primary' : 'border-border',
+                  )}>
+                    <input type="radio" name={`${id}-palette`} checked={content.palette === item.key} onChange={() => change({ palette: item.key, accent: null })} className="sr-only" />
+                    {item.colors.length > 0 && (
+                      <span aria-hidden="true" className="flex shrink-0 overflow-hidden rounded-sm border border-border">
+                        {item.colors.map((color) => <span key={color} className="h-5 w-3" style={{ backgroundColor: color }} />)}
+                      </span>
+                    )}
+                    {item.name}
+                  </label>
+                ))}
+              </div>
             </fieldset>
           )}
 

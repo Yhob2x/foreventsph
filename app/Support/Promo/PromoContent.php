@@ -30,5 +30,7 @@ final readonly class PromoContent
         public ?GdImage $logo,
         /** Admin-uploaded background picture of the template. */
         public ?GdImage $artwork = null,
+        /** The second arrangement: sides swapped. */
+        public bool $mirrored = false,
     ) {}
 }

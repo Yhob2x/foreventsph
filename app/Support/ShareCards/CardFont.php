@@ -17,6 +17,10 @@ enum CardFont: string
     case Fashion = 'AbrilFatface-Regular';
     case Fine = 'Italiana-Regular';
     case Neon = 'Monoton-Regular';
+    case Editorial = 'InstrumentSerif-Regular';
+    case EditorialItalic = 'InstrumentSerif-Italic';
+    case Signature = 'MrsSaintDelafield-Regular';
+    case Mono = 'DMMono-Medium';
 
     /** GD needs an absolute path. */
     public function path(): string

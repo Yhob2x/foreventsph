@@ -38,7 +38,7 @@ const everyday = template('free1', { name: 'Clean intro' })
 const catering = template('free2', { name: 'Menu board', categories: [{ slug: 'catering', name: 'Catering' }], collection: null })
 const luxe = template('prem1', { name: 'Luxury cover', tier: 'premium', categories: [{ slug: 'photography', name: 'Photography' }], collection: { slug: 'editorial', name: 'Editorial' } })
 const defaults: promo.PromoContent = {
-  headline: 'Hello', subline: null, body: null, price: '₱100', cta: null, details: [], photos: ['photo-a'], accent: null, show_logo: true, show_contact: true, show_qr: true,
+  headline: 'Hello', subline: null, body: null, price: '₱100', cta: null, details: [], photos: ['photo-a'], palette: null, accent: null, mirrored: false, mono: false, show_logo: true, show_contact: true, show_qr: true,
 }
 const studio = (premium: boolean, access: Partial<promo.PromoStudio['access']> = {}) => promo.studioSchema.parse({
   access: { premium, plan: premium ? { code: 'pro', name: 'Pro' } : { code: 'free', name: 'Free' }, ended_at: null, checkout_url: null, ...access },
@@ -195,6 +195,23 @@ describe('Promo Studio editor', () => {
     expect(await screen.findByText('Design saved.')).toBeInTheDocument()
     expect(server.updateDesign).toHaveBeenCalledWith(business, 'design1', expect.objectContaining({ content: expect.objectContaining({ headline: 'Debut offer!' }) }))
     expect(server.createDesign).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers colors, arrangement and black and white photos, and only what the template has', async () => {
+    const turned = template('free3', { name: 'Two sides', editable: { fields: ['headline'], photos: 1, mirrors: true } })
+    server.getStudio.mockResolvedValue({ ...studio(false), palettes: [{ key: 'noir', name: 'Noir', colors: ['#111111', '#FFFFFF', '#D4AF37'] }] })
+    server.getTemplate.mockResolvedValue({ ...turned, allowed: true, defaults: { ...defaults, accent: '#0F6E73' } })
+    server.createDesign.mockResolvedValue(design({ template: turned }))
+    const user = open('?template=free3&new=1')
+
+    await user.click(await screen.findByRole('radio', { name: 'Noir' }))
+    await user.click(screen.getByRole('switch', { name: 'Swap sides' }))
+    await user.click(screen.getByRole('switch', { name: 'Black and white photos' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    // A color variation brings its own highlight, so an accent picked before is let go.
+    await waitFor(() => expect(server.createDesign).toHaveBeenCalledWith(business, expect.objectContaining({
+      content: expect.objectContaining({ palette: 'noir', accent: null, mirrored: true, mono: true }),
+    })))
   })
 
   it('draws again after a pause in typing, never for unchanged content', async () => {

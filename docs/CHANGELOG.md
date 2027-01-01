@@ -2,6 +2,18 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-01 - Promo Studio templates redesigned (WP-9.42)
+
+Owner request. It has a migration: back up the database, then run `php artisan migrate` and `npm run build`.
+
+- **All 51 templates have a new design**, each with its own layout, in three collections: **Essentials** (25, Free), **Editorial** (13, Pro) and **Signature** (13, Pro). "Made for your trade" and "Seasons" are hidden once they are empty. Which templates are Free or Pro did not change.
+- **New choices in the editor:** eight color variations, **Swap sides** (templates that have a second arrangement) and **Black and white photos**.
+- **Real details only, as before.** Missing details leave no gap. Long names, texts and prices get smaller and wrap instead of being cut. Without photos there are quiet color panels.
+- **Library pictures** show five placeholder photos in place of blurred color. They were generated in Canva for this purpose, and stand only beside "Your business name".
+- **Stories** continue the color of the design above and below it.
+- **Saved designs stay** and are drawn in the new layouts. Templates an admin has changed keep their name, texts, colors and collection.
+- Drawing stays on the server. Canva was used for concepts only; nothing of it runs in the app.
+
 ## 2027-01-01 - Fixes from the UX audit, tab bar and app install on phones (WP-9.41)
 
 Owner request. No migration; run `npm run build`.
