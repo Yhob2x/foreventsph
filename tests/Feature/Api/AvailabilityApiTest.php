@@ -263,10 +263,7 @@ class AvailabilityApiTest extends TestCase
         foreach (['', '2027-13', '2027-03-01', 'soon'] as $wrong) {
             $month($wrong)->assertUnprocessable();
         }
-        $profile = fn () => $this->getJson("/api/v1/suppliers/{$this->studio->slug}");
-        $profile()->assertJsonPath('data.has_calendar', true)->assertJsonMissingPath('data.events_per_day');
-        DB::table('supplier_availability_dates')->where('availability_date', '>=', '2027-01-20')->delete();
-        $profile()->assertJsonPath('data.has_calendar', false);
+        $this->getJson("/api/v1/suppliers/{$this->studio->slug}")->assertOk()->assertJsonMissingPath('data.events_per_day');
         $this->studio->forceFill(['status' => 'unpublished'])->save();
         $month('2027-03')->assertNotFound();
     }

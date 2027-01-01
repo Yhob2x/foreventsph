@@ -27,8 +27,7 @@ export const inquiryLabel = (status: string) => ({ new: 'Sent', viewed: 'Seen by
 export const planDate = (date: string, style: 'long' | 'medium' = 'medium') => style === 'medium' ? formatDate(date) : new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date(`${date}T00:00:00`))
 export const planTime = formatDateTime
 
-/** "14:30" as "2:30 PM". */
-export const clock = (time: string) => new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(`2000-01-01T${time}:00`))
+export { clock } from '@/lib/format/time'
 
 /** What the plan knows about the inquiry to a supplier. */
 export const inquiryLine = (row: PlanSupplier) => row.inquiry ? `Inquiry: ${inquiryLabel(row.inquiry.status)}, ${planDate(new Date(row.inquiry.sent_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))}` : 'No inquiry sent yet'

@@ -11,6 +11,7 @@ import { mayLeave } from '@/hooks/use-leave-warning'
 import { useMe } from '@/hooks/use-me'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { formatDate } from '@/lib/admin/format'
+import { withTime } from '@/lib/format/time'
 import { toApiError } from '@/lib/api'
 import { useSearchParams } from '@/hooks/use-search-params'
 import { eventPlanKeys } from '@/lib/event-plans'
@@ -115,7 +116,7 @@ function FullPackage({ inquiry, name }: { inquiry: MyInquiry; name: string }) {
 
 function InquiryRow({ inquiry, openThread }: { inquiry: MyInquiry; openThread: boolean }) {
   const name = inquiry.supplier.name ?? 'Supplier'
-  const eventDate = dateOrNull(inquiry.event_date)
+  const eventDate = withTime(dateOrNull(inquiry.event_date), inquiry.event_time)
 
   return (
     <li className="py-4">

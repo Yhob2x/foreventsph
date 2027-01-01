@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\ClockTime;
 use App\Enums\EventPlanRole;
 use App\Enums\EventPlanSetting;
 use App\Models\Concerns\HasPublicUlid;
@@ -35,6 +36,7 @@ class EventPlan extends Model
     {
         return [
             'event_date' => 'date',
+            'event_time' => ClockTime::class,
             'is_date_confirmed' => 'boolean',
             'guest_count' => 'integer',
             'budget_total' => 'decimal:2',

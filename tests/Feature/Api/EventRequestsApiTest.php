@@ -84,7 +84,7 @@ class EventRequestsApiTest extends TestCase
             ->assertJsonPath('data.can_cancel', true)
             ->assertJsonPath('data.location.name', 'City of Kabankalan')
             ->assertJsonCount(2, 'data.categories');
-        $this->assertSame(['applications', 'budget_total', 'can_cancel', 'categories', 'created_at', 'declined_categories', 'event_date', 'event_type', 'guest_count', 'id', 'location', 'notes', 'open_to_applications', 'status', 'suppliers_declined', 'suppliers_found', 'unmatched_categories'], collect($response->json('data'))->keys()->sort()->values()->all());
+        $this->assertSame(['applications', 'budget_total', 'can_cancel', 'categories', 'created_at', 'declined_categories', 'event_date', 'event_time', 'event_type', 'guest_count', 'id', 'location', 'notes', 'open_to_applications', 'status', 'suppliers_declined', 'suppliers_found', 'unmatched_categories'], collect($response->json('data'))->keys()->sort()->values()->all());
 
         $request = EventRequest::sole();
         $this->assertSame($this->customer->id, $request->customer_user_id);
@@ -93,6 +93,22 @@ class EventRequestsApiTest extends TestCase
         $this->assertNotNull($request->consent_given_at);
         $this->assertSame(2, $request->categories()->count());
         $this->assertNull(AuditLog::where('action', 'event_request.submitted')->sole()->changes);
+    }
+
+    public function test_the_start_time_is_optional_checked_and_shown(): void
+    {
+        $request = $this->submit(overrides: ['event_time' => '14:30']);
+        $this->assertSame('14:30', $request->event_time);
+        $this->getJson('/api/v1/me/event-requests')->assertJsonPath('data.0.event_time', '14:30');
+        $this->getJson('/api/v1/me/export')->assertJsonPath('data.event_requests.0.event_time', '14:30');
+        // The same again is one request (BR-120); another time is another request.
+        $this->postJson('/api/v1/me/event-requests', $this->payload(['event_time' => '14:30']))->assertSuccessful()->assertJsonPath('data.id', $request->ulid);
+        $this->assertNull($this->submit()->event_time);
+        $this->assertSame(2, EventRequest::count());
+        foreach (['2:30 PM', '25:00', '14:30:00', ['14:30']] as $wrong) {
+            $this->postJson('/api/v1/me/event-requests', $this->payload(['event_time' => $wrong]))->assertJsonValidationErrors(['event_time' => 'Enter the start time, for example 14:30.'], 'error.details');
+        }
+        $this->actingAs($this->user('admin', 'time@example.test'))->getJson("/api/v1/admin/event-requests/{$request->ulid}")->assertJsonPath('data.event_time', '14:30');
     }
 
     public function test_validation_rules(): void

@@ -61,6 +61,7 @@ class SaveEventPlanRequest extends FormRequest
                     $fail('The event date cannot be in the past.');
                 }
             }],
+            'event_time' => ['bail', 'sometimes', 'nullable', 'string', 'date_format:H:i'],
             'is_date_confirmed' => ['sometimes', 'boolean'],
             'location' => ['sometimes', 'nullable', 'string', Rule::exists('locations', 'slug')->where('is_active', true)
                 ->whereIn('type', [LocationType::City->value, LocationType::Municipality->value])],
@@ -87,6 +88,7 @@ class SaveEventPlanRequest extends FormRequest
             'colors.max' => 'Choose up to 6 colors.',
             'colors.*.distinct' => 'You chose the same color twice.',
             'colors.*.regex' => 'Choose a color from the color box.',
+            'event_time' => 'Enter the start time, for example 14:30.',
             'location.exists' => 'Choose a town or city in Negros.',
             'budget_total.decimal' => 'Enter an amount in pesos with at most 2 decimals.',
         ];

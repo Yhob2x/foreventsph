@@ -144,6 +144,7 @@ class EventRequestController extends Controller
             'status' => $eventRequest->status->value,
             'event_type' => $eventRequest->eventType?->name,
             'event_date' => $eventRequest->event_date?->toDateString(),
+            'event_time' => $eventRequest->event_time,
             'location' => $eventRequest->location?->name,
             'guest_count' => $eventRequest->guest_count,
             'budget_total' => $eventRequest->budget_total,

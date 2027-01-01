@@ -4,7 +4,7 @@ import { picture } from '@/lib/supplier/promo-api'
 
 const amount = z.union([z.string(), z.number()]).transform(String)
 const text = z.string().nullable()
-const detailsSchema = z.object({ customer_name: text, event_name: text, event_date: text, inclusions: text, note: text, valid_until: text })
+const detailsSchema = z.object({ customer_name: text, event_name: text, event_date: text, event_time: z.string().nullish(), inclusions: text, note: text, valid_until: text })
 const quotationSchema = detailsSchema.extend({
   id: z.string(),
   lines: z.array(z.object({ description: z.string(), quantity: amount, unit_price: amount })),
@@ -57,4 +57,4 @@ export const quotationPreviewUrl = (business: string, quotation: Quotation) => `
 
 /** For the next customer: the same work and prices, nothing about this customer or event. The note may name them, so it goes too. */
 export const copyForNext = ({ lines, inclusions }: Quotation): QuotationInput =>
-  ({ customer_name: null, event_name: null, event_date: null, valid_until: null, note: null, lines, inclusions })
+  ({ customer_name: null, event_name: null, event_date: null, event_time: null, valid_until: null, note: null, lines, inclusions })

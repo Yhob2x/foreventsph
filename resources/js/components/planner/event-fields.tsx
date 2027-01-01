@@ -29,7 +29,7 @@ export function PrivateFields({ idPrefix, defaults, errors = {} }: { idPrefix: s
   )
 }
 
-/** Date, town, guests and budget of an event, all optional: the new plan, plan settings and "Use this plan" share them. */
+/** Date, start time, town, guests and budget of an event, all optional: the new plan, plan settings and "Use this plan" share them. */
 export function EventFields({ idPrefix, defaults, town, errors = {} }: { idPrefix: string; defaults?: Partial<EventFieldValues>; /** The saved town: always a choice, also while the list loads, fails, or no longer has it. */ town?: { slug: string; name: string } | null; errors?: FieldErrors }) {
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations })
   const towns = (locations.data ?? []).filter((item) => item.type === 'city' || item.type === 'municipality')
@@ -41,6 +41,9 @@ export function EventFields({ idPrefix, defaults, town, errors = {} }: { idPrefi
     <div className="grid gap-4 sm:grid-cols-2">
       <Field id={`${idPrefix}-event_date`} label="Event date" hint="Not sure yet? Leave it empty." error={errors.event_date}>
         {(props) => <input {...props} name="event_date" type="date" min={earliest} defaultValue={defaults?.event_date ?? ''} />}
+      </Field>
+      <Field id={`${idPrefix}-event_time`} label="Start time" error={errors.event_time}>
+        {(props) => <input {...props} name="event_time" type="time" defaultValue={defaults?.event_time ?? ''} />}
       </Field>
       <Field id={`${idPrefix}-location`} label="Town or city" error={errors.location ?? (locations.isError ? 'Towns could not be loaded. You can add yours later.' : undefined)}>
         {(props) => (

@@ -19,7 +19,7 @@ export function SettingsTab({ plan, change }: PlanTabProps) {
   // What the form shows: its values when it opened, then what was saved. Compared with these, a save sends only what
   // this person changed, also when someone else changed the plan meanwhile.
   const [shown, setShown] = useState<PlanDetails>(() => ({
-    event_type: plan.event_type.slug, title: plan.title, theme: plan.theme, style: plan.style, setting: plan.setting, colors: plan.colors, description: plan.description, event_date: plan.event_date, is_date_confirmed: plan.is_date_confirmed,
+    event_type: plan.event_type.slug, title: plan.title, theme: plan.theme, style: plan.style, setting: plan.setting, colors: plan.colors, description: plan.description, event_date: plan.event_date, event_time: plan.event_time ?? null, is_date_confirmed: plan.is_date_confirmed,
     location: plan.location?.slug ?? null, guest_count: plan.guest_count, budget_total: plan.budget_total?.replace(/\.00$/, '') ?? null,
     venue_name: plan.venue_name, is_budget_flexible: plan.is_budget_flexible,
   }))

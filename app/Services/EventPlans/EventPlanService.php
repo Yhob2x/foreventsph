@@ -344,7 +344,7 @@ class EventPlanService
      */
     private function columns(array $data): array
     {
-        $columns = Arr::only($data, ['title', 'theme', 'style', 'setting', 'colors', 'description', 'event_date', 'is_date_confirmed', 'venue_name', 'guest_count', 'budget_total', 'is_budget_flexible']);
+        $columns = Arr::only($data, ['title', 'theme', 'style', 'setting', 'colors', 'description', 'event_date', 'event_time', 'is_date_confirmed', 'venue_name', 'guest_count', 'budget_total', 'is_budget_flexible']);
         if (array_key_exists('event_date', $data) && $data['event_date'] === null) {
             $columns['is_date_confirmed'] = false;
         }

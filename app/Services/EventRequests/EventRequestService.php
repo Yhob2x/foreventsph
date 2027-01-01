@@ -61,6 +61,7 @@ class EventRequestService
                 'event_type_id' => EventType::query()->where('slug', $data['event_type'])->value('id'),
                 'location_id' => Location::query()->where('slug', $data['location'])->value('id'),
                 'event_date' => $data['event_date'],
+                'event_time' => $data['event_time'] ?? null,
                 'guest_count' => $data['guest_count'],
                 'budget_total' => $data['budget_total'] ?? null,
                 'notes' => filled($data['notes'] ?? null) ? trim($data['notes']) : null,
@@ -100,7 +101,7 @@ class EventRequestService
     private function alreadySent(EventRequest $request, Collection $categories): ?EventRequest
     {
         $values = fn (EventRequest $of) => array_map(fn (string $field) => (string) $of->{$field},
-            ['event_plan_id', 'event_type_id', 'location_id', 'event_date', 'guest_count', 'budget_total', 'notes', 'open_to_applications']);
+            ['event_plan_id', 'event_type_id', 'location_id', 'event_date', 'event_time', 'guest_count', 'budget_total', 'notes', 'open_to_applications']);
 
         return EventRequest::query()->where('customer_user_id', $request->customer_user_id)->whereIn('status', EventRequestStatus::LIVE)
             ->where('created_at', '>', now()->subDay())->with('categories')->get()

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { toApiError } from '@/lib/api'
 import { peso } from '@/lib/format/price'
+import { withTime } from '@/lib/format/time'
 import { manilaDate } from '@/lib/supplier/billing'
 import { copyForNext, deleteQuotation, getQuotations, quotationPreviewUrl, quotationsKey, type Quotation, type QuotationInput } from '@/lib/supplier/quotations'
 
@@ -44,7 +45,7 @@ export function QuotationList({ business }: { business: { id: string; slug: stri
                     <li key={item.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0">
                         <h3 className="font-medium break-words">{nameOf(item)}</h3>
-                        <p className="mt-1 text-sm break-words text-muted-foreground">{[item.event_name, item.event_date && manilaDate(item.event_date)].filter(Boolean).join(', ') || item.lines[0]?.description}</p>
+                        <p className="mt-1 text-sm break-words text-muted-foreground">{[item.event_name, withTime(item.event_date && manilaDate(item.event_date), item.event_time)].filter(Boolean).join(', ') || item.lines[0]?.description}</p>
                         <p className="mt-1 text-sm"><span className="font-semibold tabular-nums">{peso(item.total_amount)}</span>{item.updated_at && <span className="text-muted-foreground"> · changed {manilaDate(item.updated_at)}</span>}</p>
                       </div>
                       <div className="flex shrink-0 flex-wrap gap-1">

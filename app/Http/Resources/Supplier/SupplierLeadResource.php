@@ -41,6 +41,7 @@ class SupplierLeadResource extends JsonResource
             'category' => $this->category?->name,
             'event_type' => $eventRequest->eventType?->name,
             'event_date' => $eventRequest->event_date?->toDateString(),
+            'event_time' => $eventRequest->event_time,
             'location' => $eventRequest->location?->name,
             'guest_count' => $eventRequest->guest_count,
             'budget_band' => self::band($eventRequest->budget_total),

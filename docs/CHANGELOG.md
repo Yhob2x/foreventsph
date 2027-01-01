@@ -2,6 +2,23 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-02 - Start time next to the event date (WP-9.53)
+
+Owner request. **Has a migration** (back up first), then `npm run build`. It adds one empty column, `event_time`, to four tables.
+
+- **Forms with an event date** now also ask for the start time, always optional: the message to a supplier, Ask for offers, the event planner (new plan, settings, Use this plan) and the supplier's quotation.
+- **Shown** next to the date to the customer, the supplier who got the message or lead, and the admin, and in the Messenger text and the quotation picture. A quotation or plan made from a message takes the time along.
+- **Private:** open jobs show the date only, and a published plan has neither date nor time.
+- **Not included:** an end time, and a time in the supplier calendar, which counts bookings per day.
+
+## 2027-01-02 - The Calendar tab is on every public profile (WP-9.52)
+
+Owner request. No migration; run `npm run build`.
+
+- **Customers** see the Calendar tab on every supplier's profile. Before, it was hidden until the supplier marked a date. Dates nobody marked say "Not confirmed", and pressing one starts a message about it.
+- **New look** of the calendar, for suppliers and customers: one connected month in place of separate boxes, the month and year as its title, the status with its icon in each date, days that passed in grey, Saturdays and Sundays in light blue, today in teal, and the meaning of the colors below it.
+- **API:** `has_calendar` is gone from `GET /suppliers/{slug}`; nothing used it any more.
+
 ## 2027-01-01 - Calendar on the public profile, and several events a day (WP-9.51)
 
 Owner request. **Has a migration** (back up first), then `npm run build`.

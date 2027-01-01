@@ -127,6 +127,18 @@ class QuotationsApiTest extends TestCase
         $this->getJson($this->url("/start?proposal={$offer->ulid}"))->assertJsonPath('data.customer_name', $offer->eventRequest->customer->name);
     }
 
+    public function test_the_start_time_comes_along_is_saved_and_is_drawn(): void
+    {
+        $this->pro();
+        $this->getJson($this->url('/start?inquiry='.$this->inquiry(['event_time' => '18:30'])->ulid))->assertOk()->assertJsonPath('data.event_time', '18:30');
+        $texts = $this->drawnTexts();
+        $quotation = $this->save(['event_date' => '2029-02-14', 'event_time' => '18:30']);
+        $this->getJson($this->url())->assertJsonPath('data.0.event_time', '18:30');
+        $this->post($this->url("/{$quotation->ulid}/export"))->assertOk();
+        $this->assertStringContainsString('Feb 14, 2029, 6:30 PM', implode(' ', $texts->getArrayCopy()));
+        $this->postJson($this->url(), ['lines' => self::LINES, 'event_time' => 'evening'])->assertJsonValidationErrors('event_time', 'error.details');
+    }
+
     public function test_a_hidden_customer_gives_no_name(): void
     {
         $inquiry = $this->inquiry();

@@ -26,6 +26,7 @@ class StoreEventRequestRequest extends FormRequest
             'categories.*' => ['required', 'string', 'distinct', Rule::exists('supplier_categories', 'slug')->where('is_active', true)],
             'event_type' => ['required', 'string', Rule::exists('event_types', 'slug')->where('is_active', true)],
             'event_date' => ['bail', 'required', 'string', 'date_format:Y-m-d', 'after_or_equal:'.LocalDate::today()],
+            'event_time' => ['bail', 'nullable', 'string', 'date_format:H:i'],
             'location' => ['required', 'string', Rule::exists('locations', 'slug')->where('is_active', true)
                 ->whereIn('type', [LocationType::City->value, LocationType::Municipality->value])],
             'guest_count' => ['required', 'integer', 'min:1', 'max:65535'],
@@ -49,6 +50,7 @@ class StoreEventRequestRequest extends FormRequest
             'event_type.exists' => 'Choose an available event type.',
             'location.exists' => 'Choose a town or city in Negros.',
             'event_date.after_or_equal' => 'The event date cannot be in the past.',
+            'event_time' => 'Enter the start time, for example 14:30.',
             'consent.accepted' => 'Please agree to how your request is shared.',
         ];
     }

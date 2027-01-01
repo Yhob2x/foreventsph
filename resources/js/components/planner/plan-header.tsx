@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { CalendarPage, EventIcon, PlanCover } from '@/components/event-plans/plan-cover'
 import { countdown, planDate, PUBLICATION_LABEL, ROLE_LABEL } from '@/components/planner/plan-text'
 import type { Plan } from '@/lib/event-plans'
+import { withTime } from '@/lib/format/time'
 import { cn } from '@/lib/utils'
 
 const Fact = ({ icon: Icon, children }: { icon?: DafynIcon; children: ReactNode }) => <li className="inline-flex min-w-0 items-center gap-1.5">{Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}<span className="min-w-0 break-words">{children}</span></li>
@@ -29,7 +30,7 @@ export function PlanHeader({ plan, canEdit, full }: { plan: Plan; canEdit: boole
         <h1 className={cn('col-start-2 min-w-0 font-semibold tracking-tight break-words', full ? 'pt-3 text-2xl sm:pt-4 sm:text-3xl' : cn('text-xl sm:text-2xl', plan.event_date && 'max-sm:row-span-2'))}>{plan.title}</h1>
         <ul className={cn('flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:mt-1.5', full ? 'col-span-2 row-start-3 mt-4' : 'max-sm:hidden')}>
           <li className="inline-flex items-center gap-1.5"><EventIcon type={plan.event_type.slug} className="size-4 shrink-0" />{plan.event_type.name}</li>
-          {plan.event_date && <Fact icon={CalendarDaysIcon}>{planDate(plan.event_date, 'long')}{!plan.is_date_confirmed && ', estimated'}</Fact>}
+          {plan.event_date && <Fact icon={CalendarDaysIcon}>{withTime(planDate(plan.event_date, 'long'), plan.event_time)}{!plan.is_date_confirmed && ', estimated'}</Fact>}
           {plan.location && <Fact icon={MapPinIcon}>{plan.venue_name ? `${plan.venue_name}, ${plan.location.name}` : plan.location.name}</Fact>}
           {plan.guest_count !== null && <Fact icon={UsersIcon}>{plan.guest_count.toLocaleString('en-PH')} {plan.guest_count === 1 ? 'guest' : 'guests'}</Fact>}
           <Fact icon={SharedIcon}>{PUBLICATION_LABEL[plan.publication.state]}</Fact>

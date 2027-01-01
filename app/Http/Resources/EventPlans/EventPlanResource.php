@@ -147,6 +147,7 @@ class EventPlanResource extends JsonResource
             'theme' => $plan->theme,
             'colors' => $plan->colors ?? [],
             'event_date' => $plan->event_date?->toDateString(),
+            'event_time' => $plan->event_time,
             'is_date_confirmed' => $plan->is_date_confirmed,
             'days_left' => $plan->event_date === null ? null : (int) LocalDate::now()->startOfDay()->diffInDays($plan->event_date->copy()->shiftTimezone(LocalDate::TIMEZONE)),
             'location' => $plan->location === null ? null : ['slug' => $plan->location->slug, 'name' => $plan->location->name],

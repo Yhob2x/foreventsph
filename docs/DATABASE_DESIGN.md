@@ -1167,6 +1167,7 @@ Columns: `id`, `portfolio_item_id` FK→portfolio_items **CASCADE**, `visitor_ha
 | customer_user_id | BIGINT UNSIGNED | no | — | FK→users **RESTRICT** (an account purge anonymizes requests first) |
 | event_type_id | BIGINT UNSIGNED | no | — | FK→event_types **RESTRICT** |
 | event_date | DATE | no | — | |
+| event_time | TIME | yes | NULL | Start time (WP-9.53); also on `supplier_inquiries`, `event_plans`, `supplier_quotations` |
 | location_id | BIGINT UNSIGNED | no | — | FK→locations **RESTRICT**. City or municipality |
 | venue_note | VARCHAR(255) | yes | NULL | Free text. Personal (may be a home address). Never shown before a reveal |
 | guest_count | SMALLINT UNSIGNED | yes | NULL | |

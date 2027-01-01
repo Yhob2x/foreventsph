@@ -49,6 +49,7 @@ class MyInquiryController extends Controller
                     ],
                     'event_type' => $inquiry->eventType?->name,
                     'event_date' => $inquiry->event_date?->toDateString(),
+                    'event_time' => $inquiry->event_time,
                     'created_at' => $inquiry->created_at?->toIso8601String(),
                     'message' => $inquiry->message,
                     'status' => $this->status($inquiry),

@@ -8,6 +8,7 @@ import { getAvailabilityOn,submitPublicInquiry } from '@/lib/public/discovery'
 import { ApiError } from '@/lib/api'
 import { fetchMe } from '@/lib/auth/api'
 import { myInquiriesKey } from '@/lib/public/my-inquiries'
+import { createPlan } from '../fixtures/event-plan'
 import { createMe } from '../fixtures/me'
 import { renderWithQueryClient as render } from '../support/render-with-providers'
 
@@ -130,6 +131,20 @@ describe('public supplier inquiry handoff',()=>{
   expect(screen.getByLabelText(/^Event date/)).toHaveValue(date)
   expect(await screen.findByText(/has not said whether this date is free/)).toBeInTheDocument()
   expect(screen.queryByText(/as available/)).not.toBeInTheDocument()
+ })
+
+ it('sends the start time and starts with the one of the plan',async()=>{
+  const user=userEvent.setup()
+  const own={...supplier,slug:'with-a-time'}
+  render(<SupplierInquiryDialog supplier={own} plan={createPlan({event_time:'15:00'})} onClose={vi.fn()}/>)
+  const time=screen.getByLabelText('Start time')
+  expect(time).toHaveValue('15:00')
+  fireEvent.change(time,{target:{value:'16:30'}})
+  await user.type(screen.getByLabelText('Your name *'),'Jamie Customer')
+  await user.type(screen.getByLabelText('Mobile number'),'09171234567')
+  await user.click(screen.getByRole('checkbox'))
+  await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
+  await waitFor(()=>expect(submitPublicInquiry).toHaveBeenCalledWith('with-a-time',expect.objectContaining({event_time:'16:30'})))
  })
 
  it('saves an inquiry without a message, records the service and pre-fills Messenger',async()=>{

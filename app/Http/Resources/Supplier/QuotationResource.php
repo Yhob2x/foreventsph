@@ -19,6 +19,7 @@ class QuotationResource extends JsonResource
             'customer_name' => $shown->customer_name,
             'event_name' => $shown->event_name,
             'event_date' => $this->event_date?->toDateString(),
+            'event_time' => $this->event_time,
             'lines' => $this->lines,
             'total_amount' => $this->total_amount,
             'inclusions' => $this->inclusions,

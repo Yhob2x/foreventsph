@@ -150,7 +150,7 @@ describe('the supplier calendar (WP-9.50)', () => {
 })
 
 describe('the calendar on a public profile (WP-9.51)', () => {
-  const profile = (extra: object) => vi.mocked(discovery.getSupplier).mockResolvedValue(discovery.supplierSchema.parse({ slug: 'bloom', name: 'Bloom', has_calendar: true, contact: { messenger_url: 'https://m.me/bloom' }, inquiry_consent: 'I agree.', ...extra }))
+  const profile = (extra: object) => vi.mocked(discovery.getSupplier).mockResolvedValue(discovery.supplierSchema.parse({ slug: 'bloom', name: 'Bloom', contact: { messenger_url: 'https://m.me/bloom' }, inquiry_consent: 'I agree.', ...extra }))
   beforeEach(() => {
     vi.mocked(authApi.fetchMe).mockResolvedValue(null)
     vi.mocked(discovery.getSupplierCalendar).mockImplementation(async (_slug, month) => month === `${year}-03` ? [{ date, status: 'limited' }] : [])
@@ -172,11 +172,16 @@ describe('the calendar on a public profile (WP-9.51)', () => {
     }
   })
 
-  it('has no calendar tab for a supplier that never marked a date', async () => {
-    profile({ has_calendar: false })
-    renderRoute('/suppliers/bloom?tab=calendar')
-    expect(await screen.findByRole('tab', { name: 'Work' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.queryByRole('tab', { name: 'Calendar' })).not.toBeInTheDocument()
+  it('shows the calendar of a supplier that never marked a date, and its dates can be asked about', async () => {
+    vi.mocked(discovery.getSupplierCalendar).mockResolvedValue([])
+    profile({})
+    renderRoute('/suppliers/bloom')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Calendar' }))
+    await userEvent.selectOptions(await screen.findByLabelText('Year'), String(year))
+    await userEvent.selectOptions(screen.getByLabelText('Month'), 'March')
+    await waitFor(() => expect(cell(15)).toHaveAccessibleName(/Not confirmed$/))
+    await userEvent.click(cell(15))
+    expect(await screen.findByLabelText(/^Event date/)).toHaveValue(date)
   })
 })
 

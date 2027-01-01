@@ -20,6 +20,7 @@ import {
   type AdminEventRequest, type AdminEventRequestStatus, type EventRequestDecision, type EventRequestFilters,
 } from '@/lib/admin/event-requests-api'
 import { useListParams } from '@/lib/admin/use-list-params'
+import { withTime } from '@/lib/format/time'
 import { peso } from '@/lib/format/price'
 import { toast } from '@/lib/toast'
 import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
@@ -180,7 +181,7 @@ export function AdminEventRequestsPage() {
             {query.data.data.map((item) => (
               <li key={item.id} className="flex flex-col gap-1.5 rounded-lg border border-border p-4 text-sm sm:p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="text-base font-semibold">{[item.event_type, item.event_date && formatDate(item.event_date), item.location].filter(Boolean).join(' · ')}</p>
+                  <p className="text-base font-semibold">{[item.event_type, withTime(item.event_date && formatDate(item.event_date), item.event_time), item.location].filter(Boolean).join(' · ')}</p>
                   <StatusPill status={item.status} label={STATUS_LABEL[item.status]} />
                 </div>
                 <p>{item.categories.join(', ')}</p>

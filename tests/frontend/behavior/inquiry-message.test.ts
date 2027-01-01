@@ -14,7 +14,7 @@ describe('Messenger inquiry text', () => {
   it('reads as a polite, grouped message', () => {
     const text = buildInquiryMessage({
       supplierName: 'Sample Studio', reference: 'REF1', contactName: 'Jamie Customer', email: 'jamie@example.test',
-      interest: 'Wedding photography', eventType: 'Wedding', eventDate: '2026-12-22', location: 'City of Kabankalan', guests: '500', budget: '50000',
+      interest: 'Wedding photography', eventType: 'Wedding', eventDate: '2026-12-22', eventTime: '14:30', location: 'City of Kabankalan', guests: '500', budget: '50000',
     })
     expect(text).toBe([
       'Hi Sample Studio, good day!',
@@ -24,6 +24,7 @@ describe('Messenger inquiry text', () => {
       'Event details',
       '• Event: Wedding',
       '• Date: Tuesday, December 22, 2026',
+      '• Start time: 2:30 PM',
       '• Location: City of Kabankalan',
       '• Estimated guests: 500',
       '• Budget: ₱50,000',

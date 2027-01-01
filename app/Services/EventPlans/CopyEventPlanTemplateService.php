@@ -24,7 +24,7 @@ class CopyEventPlanTemplateService
 {
     public function __construct(private readonly EventPlanService $plans, private readonly AuditLogger $audit) {}
 
-    /** @param  array{request_key: string, title: string, event_date?: ?string, location?: ?string, guest_count?: ?int, budget_total?: string|int|float|null}  $data */
+    /** @param  array{request_key: string, title: string, event_date?: ?string, event_time?: ?string, location?: ?string, guest_count?: ?int, budget_total?: string|int|float|null}  $data */
     public function copy(string $slug, User $user, array $data): EventPlan
     {
         $plan = $this->plans->once($user, $data['request_key'], function () use ($slug, $user, $data): EventPlan {
@@ -49,6 +49,7 @@ class CopyEventPlanTemplateService
                 'colors' => $snapshot['colors'] ?? null,
                 'description' => $snapshot['description'],
                 'event_date' => $data['event_date'] ?? null,
+                'event_time' => $data['event_time'] ?? null,
                 'location_id' => isset($data['location']) ? Location::query()->where('slug', $data['location'])->value('id') : null,
                 'guest_count' => $data['guest_count'] ?? null,
                 'budget_total' => $data['budget_total'] ?? null,

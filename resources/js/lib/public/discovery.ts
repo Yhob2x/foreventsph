@@ -28,7 +28,6 @@ export const supplierSchema = z.object({
   /** Only on a list for one date. */
   availability: availabilitySchema.optional(),
   /** Profile only: its calendar says something from today on. */
-  has_calendar: z.boolean().default(false),
   // Factual badges, Verified first (recognition audit R-2); each description is its rule.
   badges: z.array(z.object({ key: z.string(), label: z.string(), description: z.string() })).default([]),
   published_at: z.string().nullable().optional(), min_package_price: z.union([z.string(), z.number()]).nullable().optional(), min_package_price_basis: z.string().nullable().optional(),
@@ -123,6 +122,7 @@ export type PublicInquiryInput = {
   preferred_contact_method: 'messenger'
   event_type?: string
   event_date?: string
+  event_time?: string
   location?: string
   guest_count?: number
   budget?: number

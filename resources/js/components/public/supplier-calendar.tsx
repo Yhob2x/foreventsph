@@ -14,7 +14,7 @@ export function SupplierCalendar({ slug, name, preview, onAsk }: { slug: string;
   return (
     <section className="max-w-4xl pt-6">
       <h2 className="text-lg font-semibold">Calendar</h2>
-      <p className="mt-1 mb-4 max-w-prose text-sm text-muted-foreground">{name} keeps these dates. “Not confirmed” means {name} has not said yet, so ask.{onAsk && ' Press a date to send a message about it.'}</p>
+      <p className="mt-1 mb-4 max-w-prose text-sm text-muted-foreground">{onAsk && 'Press a date to send a message about it. '}“Not confirmed” means {name} has not said yet, so ask.</p>
       {query.isError && <div className="mb-4"><FormAlert error={toApiError(query.error)} onRetry={() => void query.refetch()} /></div>}
       <MonthCalendar today={today} month={month} onMonth={setMonth} days={query.data && new Map(query.data.map((day) => [day.date, day]))} emptyLabel="Not confirmed" disabled={!onAsk} onPress={(date) => onAsk?.(date)} />
     </section>

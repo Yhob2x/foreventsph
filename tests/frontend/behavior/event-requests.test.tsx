@@ -77,6 +77,7 @@ describe('Ask for offers form', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Photography' }))
     await userEvent.selectOptions(screen.getByLabelText(/Event type/), 'birthday')
     await userEvent.type(screen.getByLabelText(/Event date/), '2027-02-14')
+    await userEvent.type(screen.getByLabelText('Start time (optional)'), '14:30')
     await userEvent.selectOptions(screen.getByLabelText(/Town or city/), 'kabankalan-city')
     await userEvent.type(screen.getByLabelText(/Guests/), '100')
     await userEvent.type(screen.getByLabelText(/Total budget/), '250,000')
@@ -85,7 +86,7 @@ describe('Ask for offers form', () => {
 
     await waitFor(() => expect(eventRequests.createEventRequest).toHaveBeenCalled())
     expect(vi.mocked(eventRequests.createEventRequest).mock.calls[0][0]).toEqual({
-      categories: ['catering', 'photography'], event_type: 'birthday', event_date: '2027-02-14',
+      categories: ['catering', 'photography'], event_type: 'birthday', event_date: '2027-02-14', event_time: '14:30',
       location: 'kabankalan-city', guest_count: 100, budget_total: 250000, consent: true,
     })
     expect(await screen.findByRole('heading', { name: 'Request received' })).toBeInTheDocument()

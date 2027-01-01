@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\ClockTime;
 use App\Enums\EventRequestStatus;
 use App\Enums\LeadDistributionStatus;
 use App\Enums\LeadMatchReason;
@@ -51,6 +52,7 @@ class EventRequest extends Model
     {
         return [
             'event_date' => 'date',
+            'event_time' => ClockTime::class,
             'budget_total' => 'decimal:2',
             'status' => EventRequestStatus::class,
             'consent_given_at' => 'datetime',

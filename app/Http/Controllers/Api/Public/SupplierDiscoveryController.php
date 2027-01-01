@@ -110,7 +110,7 @@ class SupplierDiscoveryController extends Controller
             'logo', 'cover',
             'previewPhotos' => fn ($q) => $q->limit(4),
             'attributeValues' => Supplier::publicAttributeValues(...),
-        ])->loadPublicCounts()->loadExists(['availabilityDates as has_calendar' => fn ($q) => $q->where('availability_date', '>=', LocalDate::today())])->loadMax(['packages as guest_capacity' => Supplier::mainCategoryPackages(...)], 'max_guests');
+        ])->loadPublicCounts()->loadMax(['packages as guest_capacity' => Supplier::mainCategoryPackages(...)], 'max_guests');
 
         return new PublicSupplierResource($supplier);
     }

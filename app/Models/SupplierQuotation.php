@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\ClockTime;
 use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A quotation a business made for its own customer (WP-4.8). The picture is drawn again each time. It may hold a
  * customer's name, so it is private to the business and has its own retention period (BR-291).
  */
-#[Fillable(['customer_name', 'event_name', 'event_date', 'lines', 'inclusions', 'note', 'valid_until'])]
+#[Fillable(['customer_name', 'event_name', 'event_date', 'event_time', 'lines', 'inclusions', 'note', 'valid_until'])]
 class SupplierQuotation extends Model
 {
     use HasPublicUlid;
@@ -22,7 +23,7 @@ class SupplierQuotation extends Model
 
     protected function casts(): array
     {
-        return ['event_date' => 'date', 'valid_until' => 'date', 'lines' => 'array', 'total_amount' => 'decimal:2'];
+        return ['event_date' => 'date', 'event_time' => ClockTime::class, 'valid_until' => 'date', 'lines' => 'array', 'total_amount' => 'decimal:2'];
     }
 
     /** @return BelongsTo<Supplier, $this> */

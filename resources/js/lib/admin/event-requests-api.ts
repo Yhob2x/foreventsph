@@ -8,6 +8,7 @@ const summarySchema = z.object({
   status: z.enum(STATUSES),
   event_type: z.string().nullable(),
   event_date: z.string().nullable(),
+  event_time: z.string().nullish(),
   location: z.string().nullable(),
   guest_count: z.number(),
   budget_total: z.string().nullable(),

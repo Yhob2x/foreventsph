@@ -20,6 +20,7 @@ import { useSearchParams } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { keepPreviousOf } from '@/lib/keep-previous'
 import { peso } from '@/lib/format/price'
+import { withTime } from '@/lib/format/time'
 import { getInquiries, inquiriesKey, moveInquiryToInbox, updateInquiryStatus, type SupplierInquiry } from '@/lib/supplier/api'
 import { manilaToday } from '@/lib/supplier/promo-discount'
 import { mailto } from '@/lib/utils'
@@ -235,7 +236,7 @@ function InquiryInbox() {
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-2">
                           <span className={item.status === 'new' ? 'font-bold' : 'font-semibold'}>{item.contact.name}</span>
-                          <span className="text-sm text-muted-foreground">{[item.event.type, item.event.date && date(item.event.date)].filter(Boolean).join(' · ')}</span>
+                          <span className="text-sm text-muted-foreground">{[item.event.type, withTime(item.event.date && date(item.event.date), item.event.time)].filter(Boolean).join(' · ')}</span>
                         </span>
                         {!open && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{item.message || 'No message'}</span>}
                       </span>
@@ -254,7 +255,7 @@ function InquiryInbox() {
                     <div><span className="text-muted-foreground">Email</span><p className="break-all font-medium">{item.contact.email ? <a href={mailto(item.contact.email)} className="underline">{item.contact.email}</a> : noContact(item)}</p></div>
                     <div><span className="text-muted-foreground">Mobile</span><p className="font-medium">{item.contact.mobile ? <a href={`tel:${item.contact.mobile}`} className="underline">{item.contact.mobile}</a> : noContact(item)}</p></div>
                     <div><span className="text-muted-foreground">Event</span><p className="font-medium">{item.event.type ?? 'Not specified'}</p></div>
-                    <div><span className="text-muted-foreground">Event date</span><p className="font-medium">{date(item.event.date)}</p></div>
+                    <div><span className="text-muted-foreground">Event date</span><p className="font-medium">{withTime(date(item.event.date), item.event.time)}</p></div>
                     <div><span className="text-muted-foreground">Location</span><p className="font-medium">{item.event.location ?? 'Not specified'}</p></div>
                     <div><span className="text-muted-foreground">Guests / budget</span><p className="font-medium">{item.event.guest_count === null && item.event.budget === null ? 'Not specified' : `${item.event.guest_count === null ? 'Guests not specified' : `${item.event.guest_count.toLocaleString('en-PH')} guests`} · ${money(item.event.budget)}`}</p></div>
                   </div>

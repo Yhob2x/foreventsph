@@ -7,6 +7,7 @@ import { ProposalComparison } from '@/components/public/proposal-comparison'
 import { SkeletonCards } from '@/components/skeletons'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/admin/format'
+import { withTime } from '@/lib/format/time'
 import { toApiError } from '@/lib/api'
 import { closeApplications, myEventRequestsKey, type MyEventRequest } from '@/lib/public/event-requests'
 import { listMyProposals, myProposalsKey, type MyProposal } from '@/lib/public/proposals'
@@ -53,7 +54,7 @@ export function EventRequestItem({ request, consent, busy, onCancel, extra }: { 
   return (
     <li className="flex flex-wrap items-start gap-4 py-4">
       <div className="min-w-0 basis-full sm:flex-1">
-        <p className="font-semibold">{[request.event_type?.name, dateOrNull(request.event_date)].filter(Boolean).join(' · ')}</p>
+        <p className="font-semibold">{[request.event_type?.name, withTime(dateOrNull(request.event_date), request.event_time)].filter(Boolean).join(' · ')}</p>
         <p className="text-sm text-muted-foreground">
           {[request.location?.name, `${request.guest_count} guests`, request.categories.map((item) => item.name).join(', ')].filter(Boolean).join(' · ')}
         </p>

@@ -94,6 +94,7 @@ const inquirySchema = z.object({
   event: z.object({
     type: z.string().nullable(),
     date: z.string().nullable(),
+    time: z.string().nullish(),
     location: z.string().nullable(),
     guest_count: z.number().int().nullable(),
     budget: z.string().nullable(),
@@ -159,6 +160,7 @@ const leadSchema = z.object({
   category: z.string().nullable(),
   event_type: z.string().nullable(),
   event_date: z.string().nullable(),
+  event_time: z.string().nullish(),
   location: z.string().nullable(),
   guest_count: z.number().int().nullable(),
   budget_band: z.string().nullable(),

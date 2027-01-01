@@ -27,7 +27,7 @@ const api = vi.mocked(quotationsApi)
 const ID = '01jfake0000000000000000001'
 const png = new Blob(['png'], { type: 'image/png' })
 const started: QuotationInput = {
-  customer_name: 'Ana', event_name: 'Wedding', event_date: '2027-06-20', valid_until: null, inclusions: null, note: null, inquiry: 'inq', proposal: null,
+  customer_name: 'Ana', event_name: 'Wedding', event_date: '2027-06-20', event_time: '18:30', valid_until: null, inclusions: null, note: null, inquiry: 'inq', proposal: null,
   lines: [{ description: 'Full coverage', quantity: '1.00', unit_price: '18000.00' }],
 }
 const saved: Quotation = { ...started, id: 'q1', lines: started.lines, total_amount: '18000.00', updated_at: '2026-12-25T02:00:00+00:00' }
@@ -138,7 +138,7 @@ describe('quotations (WP-4.8)', () => {
     await user.click(await screen.findByRole('button', { name: 'Copy the quotation for Ana for another customer' }))
     const dialog = await screen.findByRole('dialog', { name: 'Make a quotation' })
     expect(within(dialog).getByLabelText('Note (optional)')).toHaveValue('')
-    for (const label of ['Customer name (optional)', 'Event (optional)', 'Event date (optional)']) expect(within(dialog).getByLabelText(label)).toHaveValue('')
+    for (const label of ['Customer name (optional)', 'Event (optional)', 'Event date (optional)', 'Start time (optional)']) expect(within(dialog).getByLabelText(label)).toHaveValue('')
     expect(within(dialog).getByLabelText('Description')).toHaveValue('Full coverage')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.saveQuotation).toHaveBeenCalledWith(ID, null, expect.not.objectContaining({ inquiry: 'inq' })))

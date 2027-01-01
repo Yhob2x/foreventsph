@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useActiveBusiness } from '@/hooks/use-active-business'
 import { mayLeave } from '@/hooks/use-leave-warning'
 import { useSearchParams } from '@/hooks/use-search-params'
+import { withTime } from '@/lib/format/time'
 import { toApiError } from '@/lib/api'
 import { cn, mailto } from '@/lib/utils'
 import { threadKey } from '@/lib/inquiry-messages'
@@ -190,7 +191,7 @@ function LeadInbox() {
                     <span className="font-semibold">{item.category ?? 'Event request'} · {item.event_type ?? 'Event'}</span>
                     <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-xs font-medium">{STATUS_LABEL[item.status]}</span>
                   </span>
-                  <span className="mt-1 block text-sm text-muted-foreground">{date(item.event_date)} · {item.location ?? 'Location not specified'}</span>
+                  <span className="mt-1 block text-sm text-muted-foreground">{withTime(date(item.event_date), item.event_time)} · {item.location ?? 'Location not specified'}</span>
                   {item.proposal && <span className="mt-1 block text-sm">{PROPOSAL_STATUS_LABEL[item.proposal.status]}</span>}
                   {!!item.thread?.unread && <span className="mt-2 inline-block rounded-full bg-brand-subtle px-3 py-1 text-xs font-semibold text-brand-strong">{item.thread.unread} new {item.thread.unread === 1 ? 'message' : 'messages'}</span>}
                   {item.applied && !item.proposal && <span className="mt-1 block text-sm">You applied. Send your proposal so the customer sees it.</span>}
@@ -221,7 +222,7 @@ function LeadInbox() {
                   </span>
                 </div>
                 <dl className="mt-4 grid gap-3 rounded-md bg-muted/40 p-4 text-sm sm:grid-cols-2">
-                  <div><dt className="text-muted-foreground">Event date</dt><dd className="font-medium">{date(lead.event_date)}</dd></div>
+                  <div><dt className="text-muted-foreground">Event date</dt><dd className="font-medium">{withTime(date(lead.event_date), lead.event_time)}</dd></div>
                   <div><dt className="text-muted-foreground">Town or city</dt><dd className="font-medium">{lead.location ?? 'Not specified'}</dd></div>
                   <div><dt className="text-muted-foreground">Guests</dt><dd className="font-medium">{lead.guest_count ?? 'Not specified'}</dd></div>
                   <div><dt className="text-muted-foreground">Budget</dt><dd className="font-medium">{lead.budget_band ?? 'Not specified'}</dd></div>

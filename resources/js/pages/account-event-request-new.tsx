@@ -79,7 +79,7 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
   const errors = fieldErrors(create.error ? toApiError(create.error) : null)
   const servicesError = Object.entries(errors).find(([key]) => key.startsWith('categories'))?.[1]
   // What has no box of its own to stand under is said above the button.
-  const shownInField = !!servicesError || ['event_type', 'event_date', 'location', 'guest_count', 'budget_total', 'notes'].some((key) => errors[key])
+  const shownInField = !!servicesError || ['event_type', 'event_date', 'event_time', 'location', 'guest_count', 'budget_total', 'notes'].some((key) => errors[key])
 
   const back = plan ? { href: `/account/plans/${plan.id}/proposals`, label: 'Back to your plan' } : { href: '/account/event-requests', label: 'Event requests' }
   const wrap = (content: React.ReactNode, sent = false) => (
@@ -130,6 +130,7 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
       categories: services,
       event_type: value('event_type'),
       event_date: value('event_date'),
+      ...(value('event_time') ? { event_time: value('event_time') } : {}),
       location: value('location'),
       guest_count: Number(value('guest_count')),
       ...(budget ? { budget_total: Number(budget) } : {}),
@@ -192,13 +193,14 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
                 {(eventTypes.data ?? []).map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
               </select>
             )}</Field>
-            <Field id="request-event_date" label="Event date *" error={errors.event_date}>{(props) => <input {...props} name="event_date" type="date" required min={manilaToday()} defaultValue={plan?.event_date ?? undefined} />}</Field>
             <Field id="request-location" label="Town or city *" error={errors.location}>{(props) => (
               <select {...props} name="location" key={`town-${towns.length}`} required defaultValue={plan?.location?.slug ?? ''}>
                 <option value="" disabled>{locations.isPending ? 'Loading…' : 'Select town or city'}</option>
                 {towns.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
               </select>
             )}</Field>
+            <Field id="request-event_date" label="Event date *" error={errors.event_date}>{(props) => <input {...props} name="event_date" type="date" required min={manilaToday()} defaultValue={plan?.event_date ?? undefined} />}</Field>
+            <Field id="request-event_time" label="Start time (optional)" error={errors.event_time}>{(props) => <input {...props} name="event_time" type="time" defaultValue={plan?.event_time ?? undefined} />}</Field>
             <Field id="request-guest_count" label="Guests *" hint="Your best guess is fine." error={errors.guest_count}>{(props) => <input {...props} name="guest_count" type="number" inputMode="numeric" required min="1" max="65535" defaultValue={plan?.guest_count ?? undefined} />}</Field>
             <Field id="request-budget_total" label="Total budget in PHP (optional)" hint="Helps suppliers offer what you can afford." error={errors.budget_total}>{(props) => <input {...props} name="budget_total" type="text" inputMode="decimal" pattern={AMOUNT_PATTERN} title={AMOUNT_HINT} maxLength={20} placeholder="For example 250,000" defaultValue={plan?.budget_total?.replace(/\.00$/, '')} />}</Field>
           </div>

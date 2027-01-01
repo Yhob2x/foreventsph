@@ -56,7 +56,6 @@ class PublicSupplierResource extends JsonResource
             // Only when a customer asked about a date (BR-097): `not_set` is never shown as available.
             'availability' => $this->when(array_key_exists('availability_status', $supplier->getAttributes()), fn () => $supplier->getAttribute('availability_status') ?? 'not_set'),
             // Profile only: whether its calendar says anything from today on (WP-9.51).
-            'has_calendar' => $this->when(array_key_exists('has_calendar', $supplier->getAttributes()), fn () => (bool) $supplier->getAttribute('has_calendar')),
             'public_portfolio_count' => (int) ($supplier->public_portfolio_count ?? 0),
             'base_location' => $this->whenLoaded('baseLocation', fn () => $supplier->baseLocation ? [
                 'slug' => $supplier->baseLocation->slug,

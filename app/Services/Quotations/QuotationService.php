@@ -53,7 +53,7 @@ final class QuotationService
     public function start(Supplier $supplier, array $from): array
     {
         $empty = [
-            'customer_name' => null, 'event_name' => null, 'event_date' => null, 'lines' => [], 'inclusions' => null, 'note' => null,
+            'customer_name' => null, 'event_name' => null, 'event_date' => null, 'event_time' => null, 'lines' => [], 'inclusions' => null, 'note' => null,
             'valid_until' => null, 'inquiry' => null, 'proposal' => null,
         ];
         if (isset($from['proposal'])) {
@@ -66,6 +66,7 @@ final class QuotationService
                 'customer_name' => $lead?->showsContact() && ! $supplier->hidesCustomerContact() ? self::short($lead->eventRequest->customer->name) : null,
                 'event_name' => $proposal->eventRequest?->eventType?->name,
                 'event_date' => $proposal->eventRequest?->event_date?->toDateString(),
+                'event_time' => $proposal->eventRequest?->event_time,
                 'lines' => $proposal->items->map->only(['description', 'quantity', 'unit_price'])->values()->all(),
                 // An offer from last month would give a date that has passed.
                 'valid_until' => $proposal->valid_until?->toDateString() >= LocalDate::today() ? $proposal->valid_until->toDateString() : null,
@@ -81,6 +82,7 @@ final class QuotationService
                 'customer_name' => $supplier->hidesCustomerContact() || $inquiry->anonymized_at !== null ? null : self::short($inquiry->contact_name),
                 'event_name' => $inquiry->eventType?->name,
                 'event_date' => $inquiry->event_date?->toDateString(),
+                'event_time' => $inquiry->event_time,
             ];
         }
         if (isset($from['package'])) {

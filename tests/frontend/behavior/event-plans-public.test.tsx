@@ -147,7 +147,7 @@ describe('A published plan and "Use this plan"', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/account/plans/01jplan0000000000000000001'))
     expect(router.state.location.search).toBe('?copied=1')
     // Nothing of the creator's own event is sent: only what this person typed.
-    expect(copy.mock.calls[1]).toEqual(['garden-wedding-abc123def456', { request_key: copy.mock.calls[0][1].request_key, title: 'Our day', event_date: null, location: null, guest_count: 80, budget_total: '150000' }])
+    expect(copy.mock.calls[1]).toEqual(['garden-wedding-abc123def456', { request_key: copy.mock.calls[0][1].request_key, title: 'Our day', event_date: null, event_time: null, location: null, guest_count: 80, budget_total: '150000' }])
   })
 
   it.each([

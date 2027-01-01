@@ -34,7 +34,7 @@ type Props = {
 const fieldClass = 'mt-1 min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30'
 const labelClass = 'block text-sm font-medium'
 /** Fields that show the server's own answer under them. */
-const CHECKED = ['contact_name', 'contact_mobile', 'contact_email', 'event_date', 'guest_count', 'budget', 'message']
+const CHECKED = ['contact_name', 'contact_mobile', 'contact_email', 'event_date', 'event_time', 'guest_count', 'budget', 'message']
 
 /** Messenger drops very long links. */
 const LINK_TEXT_LIMIT = 1500
@@ -164,6 +164,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
         preferred_contact_method: 'messenger',
         ...(value('event_type') ? { event_type: value('event_type') } : {}),
         ...(value('event_date') ? { event_date: value('event_date') } : {}),
+        ...(value('event_time') ? { event_time: value('event_time') } : {}),
         ...(value('location') ? { location: value('location') } : {}),
         ...(value('guest_count') ? { guest_count: Number(value('guest_count')) } : {}),
         ...(budget ? { budget: Number(budget) } : {}),
@@ -190,6 +191,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
         interest: picked ? (picked.clash ? `${picked.name} (${picked.kind}, ${picked.price})` : picked.name) : '',
         eventType: eventTypes.find((item) => item.slug === value('event_type'))?.name ?? value('event_type'),
         eventDate: value('event_date'),
+        eventTime: value('event_time'),
         location: places.find((item) => item.slug === value('location'))?.name ?? value('location'),
         guests: value('guest_count'),
         budget,
@@ -353,6 +355,15 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
                 </select>
               </label>
               <div>
+                <label className={labelClass}>Event location
+                  <select name="location" aria-describedby="inquiry-places" defaultValue={draft.location || (plan?.location?.slug ?? onlyPlace)} className={fieldClass}>
+                    <option value="">Select location</option>
+                    {places.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
+                  </select>
+                </label>
+                <p id="inquiry-places" className="mt-1 text-xs text-muted-foreground">Places {supplier.name} serves. Another place? Write it in your message.</p>
+              </div>
+              <div>
                 <label className={labelClass}>Event date
                   <input name="event_date" type="date" {...describe('event_date')} value={date} onChange={(event) => setDate(event.target.value)} min={today} className={fieldClass} />
                   <span aria-live="polite" className={`text-sm font-normal empty:hidden ${said.data === 'available' ? 'text-success' : said.data === 'not_set' ? 'text-muted-foreground' : 'text-warning'}`}>
@@ -367,13 +378,10 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
                 {problem('event_date')}
               </div>
               <div>
-                <label className={labelClass}>Event location
-                  <select name="location" aria-describedby="inquiry-places" defaultValue={draft.location || (plan?.location?.slug ?? onlyPlace)} className={fieldClass}>
-                    <option value="">Select location</option>
-                    {places.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
-                  </select>
+                <label className={labelClass}>Start time
+                  <input name="event_time" type="time" {...describe('event_time')} defaultValue={draft.event_time ?? plan?.event_time ?? ''} className={fieldClass} />
                 </label>
-                <p id="inquiry-places" className="mt-1 text-xs text-muted-foreground">Places {supplier.name} serves. Another place? Write it in your message.</p>
+                {problem('event_time')}
               </div>
               <div>
                 <label className={labelClass}>Estimated guests

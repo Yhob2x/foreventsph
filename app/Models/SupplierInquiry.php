@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\ClockTime;
 use App\Enums\InquiryMessageSender;
 use App\Enums\InquiryOutcome;
 use App\Enums\InquiryStatus;
@@ -28,6 +29,7 @@ class SupplierInquiry extends Model
     {
         return [
             'event_date' => 'date',
+            'event_time' => ClockTime::class,
             'budget' => 'decimal:2',
             'status' => InquiryStatus::class,
             'outcome' => InquiryOutcome::class,

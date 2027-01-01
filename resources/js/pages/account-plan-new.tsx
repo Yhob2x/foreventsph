@@ -22,13 +22,14 @@ import { usePageUrl } from '@/hooks/use-search-params'
 import { toApiError } from '@/lib/api'
 import { withFieldMessage } from '@/lib/auth/form-errors'
 import { addPlanItem, addPlanSupplier, createPlan, eventPlanKeys, type Plan, type PlanStart } from '@/lib/event-plans'
+import { clock } from '@/lib/format/time'
 import { peso } from '@/lib/format/price'
 import { discoveryKeys, getSupplier } from '@/lib/public/discovery'
 import { listCategories, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
 const STEPS = [
   { title: 'Your event', fields: ['title', 'event_type', 'description'] },
-  { title: 'Date, place and budget', fields: ['event_date', 'location', 'guest_count', 'budget_total', 'venue_name'] },
+  { title: 'Date, place and budget', fields: ['event_date', 'event_time', 'location', 'guest_count', 'budget_total', 'venue_name'] },
   { title: 'Style', fields: ['theme', 'style', 'setting', 'colors'] },
   { title: 'Suppliers and checklist', fields: ['services', 'checklist'] },
   { title: 'Check your plan', fields: [] },
@@ -130,6 +131,7 @@ function NewPlan({ eventTypes }: { eventTypes: { slug: string; name: string }[] 
       ['Name', input.title, 0],
       ['Event type', eventTypes.find((type) => type.slug === input.event_type)?.name, 0],
       ['Date', input.event_date && `${planDate(input.event_date, 'long')}, ${input.is_date_confirmed ? 'confirmed' : 'estimated'}`, 1],
+      ['Start time', input.event_time && clock(input.event_time), 1],
       ['Town or city', input.location && town.selectedOptions[0]?.text, 1],
       ['Venue', input.venue_name, 1],
       ['Guests', input.guest_count?.toLocaleString('en-PH'), 1],

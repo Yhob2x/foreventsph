@@ -1,4 +1,5 @@
 import { peso } from '@/lib/format/price'
+import { clock } from '@/lib/format/time'
 
 export type InquiryMessageInput = {
   supplierName: string
@@ -9,6 +10,7 @@ export type InquiryMessageInput = {
   interest?: string
   eventType?: string
   eventDate?: string // yyyy-mm-dd
+  eventTime?: string // hh:mm
   location?: string
   guests?: string
   budget?: string
@@ -47,6 +49,7 @@ export function buildInquiryMessage(input: InquiryMessageInput): string {
     ...section('Event details', [
       ['Event', input.eventType],
       ['Date', input.eventDate ? longDate(input.eventDate) : null],
+      ['Start time', input.eventTime ? clock(input.eventTime) : null],
       ['Location', input.location],
       ['Estimated guests', input.guests],
       ['Budget', peso(input.budget)],

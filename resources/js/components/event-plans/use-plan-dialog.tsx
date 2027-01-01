@@ -37,7 +37,7 @@ export function UsePlanDialog({ plan, me, requestKey, onNewKey, onClose }: { pla
   })
   const error = copy.isError ? explain(toApiError(copy.error)) : null
   const errors = fieldErrors(error)
-  const inField = Object.keys(errors).some((key) => ['title', 'event_date', 'location', 'guest_count', 'budget_total'].includes(key))
+  const inField = Object.keys(errors).some((key) => ['title', 'event_date', 'event_time', 'location', 'guest_count', 'budget_total'].includes(key))
   useEffect(() => {
     if (copy.isError) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [copy.isError, copy.error])

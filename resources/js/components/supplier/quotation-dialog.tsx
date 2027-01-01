@@ -18,7 +18,7 @@ import { canShareFiles, downloadBlob } from '@/lib/supplier/share-card'
 import { confirmDiscard } from '@/lib/unsaved'
 
 const blank = (): QuotationLine => ({ description: '', quantity: '1', unit_price: '' })
-const EMPTY: QuotationInput = { customer_name: null, event_name: null, event_date: null, valid_until: null, inclusions: null, note: null, lines: [] }
+const EMPTY: QuotationInput = { customer_name: null, event_name: null, event_date: null, event_time: null, valid_until: null, inclusions: null, note: null, lines: [] }
 const centsToPeso = (cents: number) => peso((cents / 100).toFixed(2)) ?? '₱0'
 /** "18000.00" → "18000", so a box shows what a person would type. */
 const tidy = (value: string) => value.replace(/\.00$/, '')
@@ -139,7 +139,7 @@ function QuotationForm({ business, start, onDirty }: { business: Business; start
   }
   /** The other buttons need a complete form too. */
   const checked = (work: () => Promise<void>) => (event: { currentTarget: HTMLButtonElement }) => { if (event.currentTarget.form?.reportValidity()) void work() }
-  const text = (key: 'customer_name' | 'event_name' | 'event_date' | 'valid_until') => ({ value: form[key] ?? '', onChange: (event: { target: { value: string } }) => change({ [key]: event.target.value || null }) })
+  const text = (key: 'customer_name' | 'event_name' | 'event_date' | 'event_time' | 'valid_until') => ({ value: form[key] ?? '', onChange: (event: { target: { value: string } }) => change({ [key]: event.target.value || null }) })
 
   return (
     <form aria-label="Quotation" className="grid min-w-0 gap-5" onSubmit={submit}>
@@ -147,6 +147,7 @@ function QuotationForm({ business, start, onDirty }: { business: Business; start
         <label className={label}>Customer name (optional)<Input className="h-11 font-normal" maxLength={120} autoComplete="off" {...text('customer_name')} /></label>
         <label className={label}>Event (optional)<Input className="h-11 font-normal" maxLength={120} placeholder="For example: Wedding" {...text('event_name')} /></label>
         <label className={label}>Event date (optional)<Input type="date" className="h-11 font-normal" {...text('event_date')} /></label>
+        <label className={label}>Start time (optional)<Input type="time" className="h-11 font-normal" {...text('event_time')} /></label>
         <label className={label}>Valid until (optional)<Input type="date" className="h-11 font-normal" {...text('valid_until')} /></label>
       </div>
 

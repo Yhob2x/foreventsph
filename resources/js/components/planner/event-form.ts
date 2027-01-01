@@ -7,7 +7,7 @@ import { cleanAmount } from '@/lib/format/price'
 export const fieldClass = 'mt-1 min-h-11 scroll-mt-10 w-full rounded-md border border-input bg-background px-3 py-2 text-base font-normal outline-none sm:text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive'
 export const labelClass = 'block text-sm font-medium'
 
-export type EventFieldValues = Pick<PlanDetails, 'event_date' | 'location' | 'guest_count' | 'budget_total'>
+export type EventFieldValues = Pick<PlanDetails, 'event_date' | 'event_time' | 'location' | 'guest_count' | 'budget_total'>
 export type StyleFieldValues = Pick<PlanDetails, 'theme' | 'style' | 'setting' | 'colors'>
 export type FieldErrors = Record<string, string | undefined>
 
@@ -38,6 +38,7 @@ export function readEventFields(form: FormData): EventFieldValues {
   const value = (key: string) => String(form.get(key) ?? '').trim()
   return {
     event_date: value('event_date') || null,
+    event_time: value('event_time') || null,
     location: value('location') || null,
     guest_count: value('guest_count') ? Number(value('guest_count')) : null,
     budget_total: cleanAmount(value('budget_total')),

@@ -117,7 +117,7 @@ class DataExposureTest extends TestCase
         $owner = $this->member($this->studio, 'owner@example.test');
         $base = "/api/v1/supplier/businesses/{$this->studio->ulid}";
         $calls = [
-            [null, 'POST', "/api/v1/suppliers/{$this->studio->slug}/inquiries", $this->inquiry(), ['contact_name', 'contact_email', 'contact_mobile', 'preferred_contact_method', 'event_type', 'event_date', 'location', 'guest_count', 'budget', 'interest', 'package', 'event_plan', 'message', 'search', 'consent']],
+            [null, 'POST', "/api/v1/suppliers/{$this->studio->slug}/inquiries", $this->inquiry(), ['contact_name', 'contact_email', 'contact_mobile', 'preferred_contact_method', 'event_type', 'event_date', 'event_time', 'location', 'guest_count', 'budget', 'interest', 'package', 'event_plan', 'message', 'search', 'consent']],
             [null, 'POST', "/api/v1/suppliers/{$this->studio->slug}/views", [], ['ref', 'place', 'search']],
             [null, 'POST', "/api/v1/suppliers/{$this->studio->slug}/share-visits", [], ['ref']],
             [null, 'POST', '/api/v1/reports', ['target_type' => 'supplier', 'target' => $this->studio->slug, 'reason' => 'spam'], ['target_type', 'target', 'reason', 'details', 'reporter_email']],
@@ -132,12 +132,12 @@ class DataExposureTest extends TestCase
             [$owner, 'POST', "{$base}/albums", ['title' => 'Album'], ['title', 'event_month', 'event_type', 'location', 'category', 'tags', 'tags.style', 'layout']],
             [$owner, 'PUT', "{$base}/attributes", ['category' => 'photography', 'values' => []], ['category', 'values', 'values.style', 'values.coverage']],
             [$owner, 'PUT', "{$base}/categories", [], ['categories', 'categories.0', 'primary']],
-            [$owner, 'POST', "{$base}/quotations", ['lines' => [['description' => 'A', 'quantity' => 1, 'unit_price' => 1]]], ['event_date', 'valid_until', 'lines', 'lines.0', 'lines.0.quantity', 'inquiry', 'proposal']],
+            [$owner, 'POST', "{$base}/quotations", ['lines' => [['description' => 'A', 'quantity' => 1, 'unit_price' => 1]]], ['event_date', 'event_time', 'valid_until', 'lines', 'lines.0', 'lines.0.quantity', 'inquiry', 'proposal']],
             [$owner, 'POST', "{$base}/portfolio/videos", [], ['url', 'caption', 'album']],
             [$owner, 'POST', "{$base}/team/invites", [], ['email', 'role']],
             [$this->customer, 'PUT', '/api/v1/me/interests', [], ['categories', 'categories.0']],
-            [$this->customer, 'POST', '/api/v1/me/event-requests', ['categories' => ['photography'], 'event_type' => 'wedding', 'event_date' => now()->addMonth()->toDateString(), 'location' => 'kabankalan-city', 'guest_count' => 10, 'consent' => true], ['categories', 'categories.0', 'event_type', 'event_date', 'location', 'guest_count', 'budget_total', 'notes', 'plan']],
-            [$this->customer, 'POST', '/api/v1/me/event-plans', ['request_key' => (string) \Str::uuid(), 'title' => 'Plan', 'event_type' => 'wedding'], ['request_key', 'title', 'event_type', 'event_date', 'colors', 'colors.0', 'services', 'budget_total', 'checklist', 'setting']],
+            [$this->customer, 'POST', '/api/v1/me/event-requests', ['categories' => ['photography'], 'event_type' => 'wedding', 'event_date' => now()->addMonth()->toDateString(), 'location' => 'kabankalan-city', 'guest_count' => 10, 'consent' => true], ['categories', 'categories.0', 'event_type', 'event_date', 'event_time', 'location', 'guest_count', 'budget_total', 'notes', 'plan']],
+            [$this->customer, 'POST', '/api/v1/me/event-plans', ['request_key' => (string) \Str::uuid(), 'title' => 'Plan', 'event_type' => 'wedding'], ['request_key', 'title', 'event_type', 'event_date', 'event_time', 'colors', 'colors.0', 'services', 'budget_total', 'checklist', 'setting']],
         ];
         $values = ['array' => ['x'], 'nested' => ['a' => ['b' => 1]], 'nul' => "ab\0cd", 'number' => 9.9e300, 'bool' => true, 'long' => str_repeat('9', 70000)];
         $this->withoutMiddleware(ThrottleRequests::class);

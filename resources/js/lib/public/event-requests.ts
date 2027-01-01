@@ -10,6 +10,7 @@ const eventRequestSchema = z.object({
   can_cancel: z.boolean(),
   event_type: named.nullable(),
   event_date: z.string().nullable(),
+  event_time: z.string().nullish(),
   location: named.nullable(),
   guest_count: z.number(),
   budget_total: z.string().nullable(),
@@ -37,6 +38,7 @@ export type NewEventRequest = {
   categories: string[]
   event_type: string
   event_date: string
+  event_time?: string
   location: string
   guest_count: number
   budget_total?: number

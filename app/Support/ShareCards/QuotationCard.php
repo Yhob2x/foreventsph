@@ -75,7 +75,7 @@ class QuotationCard
         $this->block('Quotation', self::MARGIN, 600, 52, CardFont::Serif, self::TEAL);
         $for = implode(' · ', array_filter([
             CardCanvas::clean($quotation->customer_name),
-            implode(', ', array_filter([CardCanvas::clean($quotation->event_name), $quotation->event_date === null ? null : self::date($quotation->event_date->toDateString())])),
+            implode(', ', array_filter([CardCanvas::clean($quotation->event_name), $quotation->event_date === null ? null : self::date($quotation->event_date->toDateString()), $quotation->event_time === null ? null : date('g:i A', (int) strtotime($quotation->event_time))])),
         ]));
         $this->block($for === '' ? null : (CardCanvas::clean($quotation->customer_name) === null ? '' : 'For ').$for, self::MARGIN, $right - self::MARGIN, 30, CardFont::SansSemibold, self::INK);
         $this->y += 28;

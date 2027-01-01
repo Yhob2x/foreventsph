@@ -37,7 +37,7 @@ class SupplierInquiryController extends Controller
     public const DAILY_CONTACT_LIMIT = 3;
 
     /** What must be equal, besides sender and supplier, for an inquiry to be a repeat (BR-120). */
-    private const SAME = ['contact_name', 'event_plan_id', 'supplier_package_id', 'event_type_id', 'event_date', 'location_id', 'guest_count', 'budget', 'message'];
+    private const SAME = ['contact_name', 'event_plan_id', 'supplier_package_id', 'event_type_id', 'event_date', 'event_time', 'location_id', 'guest_count', 'budget', 'message'];
 
     public function store(Request $request, Supplier $supplier, EventPlanService $plans): JsonResponse
     {
@@ -51,6 +51,7 @@ class SupplierInquiryController extends Controller
             'preferred_contact_method' => ['nullable', 'in:email,mobile,messenger'],
             'event_type' => ['nullable', 'string', 'max:160'],
             'event_date' => ['bail', 'nullable', 'string', 'date', 'after_or_equal:'.LocalDate::today()],
+            'event_time' => ['bail', 'nullable', 'string', 'date_format:H:i'],
             'location' => ['nullable', 'string', 'max:160'],
             'guest_count' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'budget' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
@@ -60,7 +61,7 @@ class SupplierInquiryController extends Controller
             'message' => ['nullable', 'string', 'max:5000'],
             'consent' => ['accepted'],
             'search' => ['nullable', 'string', 'max:26'], // the search that led here (WP-9.8), not stored with the inquiry
-        ], ['contact_mobile' => 'Enter a mobile number like 0917 123 4567.']);
+        ], ['contact_mobile' => 'Enter a mobile number like 0917 123 4567.', 'event_time' => 'Enter the start time, for example 14:30.']);
 
         $consent = ConsentText::current('inquiry.share_with_supplier')->first();
         if ($consent === null) {
@@ -149,6 +150,7 @@ class SupplierInquiryController extends Controller
                 'preferred_contact_method' => $data['preferred_contact_method'] ?? 'messenger',
                 'event_type_id' => $eventTypeId,
                 'event_date' => $data['event_date'] ?? null,
+                'event_time' => $data['event_time'] ?? null,
                 'location_id' => $locationId,
                 'guest_count' => $data['guest_count'] ?? null,
                 'budget' => $data['budget'] ?? null,

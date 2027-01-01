@@ -26,6 +26,7 @@ class QuotationRequest extends FormRequest
             'customer_name' => ['nullable', 'string', 'max:120'],
             'event_name' => ['nullable', 'string', 'max:120'],
             'event_date' => ['bail', 'nullable', 'string', 'date_format:Y-m-d'],
+            'event_time' => ['bail', 'nullable', 'string', 'date_format:H:i'],
             'valid_until' => ['bail', 'nullable', 'string', 'date_format:Y-m-d'],
             'inclusions' => ['nullable', 'string', 'max:1000'],
             'note' => ['nullable', 'string', 'max:500'],
@@ -43,6 +44,7 @@ class QuotationRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'event_time' => 'Enter the start time, for example 14:30.',
             'lines.required' => 'Add at least one line.',
             'lines.max' => 'A quotation has up to '.self::MAX_LINES.' lines.',
             'lines.*.description.required' => 'Line :position: enter a description.',

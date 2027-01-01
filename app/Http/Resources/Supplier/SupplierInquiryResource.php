@@ -30,6 +30,7 @@ class SupplierInquiryResource extends JsonResource
             'event' => [
                 'type' => $inquiry->eventType?->name,
                 'date' => $inquiry->event_date?->toDateString(),
+                'time' => $inquiry->event_time,
                 'location' => $inquiry->location?->name,
                 'guest_count' => $inquiry->guest_count,
                 'budget' => $inquiry->budget,

@@ -7,6 +7,7 @@ import { Empty, TabHeader, type PlanTabProps } from '@/components/planner/tab-he
 import { useShown } from '@/components/planner/use-shown'
 import { Button } from '@/components/ui/button'
 import { addPlanItem, removePlanItem, reorderPlanItems, updatePlanItem, type PlanRunSheetItem } from '@/lib/event-plans'
+import { withTime } from '@/lib/format/time'
 import { cn } from '@/lib/utils'
 
 type Status = PlanRunSheetItem['status']
@@ -31,7 +32,7 @@ export function EventDayTab({ plan, canEdit, change }: PlanTabProps) {
 
   return (
     <div>
-      <TabHeader title="Event day" text={`What happens when, and who takes care of it. ${plan.event_date ? `${planDate(plan.event_date, 'long')}.` : 'The event has no date yet.'}`}>
+      <TabHeader title="Event day" text={`What happens when, and who takes care of it. ${plan.event_date ? `${withTime(planDate(plan.event_date, 'long'), plan.event_time)}.` : 'The event has no date yet.'}`}>
         {canEdit && <Button type="button" size="lg" onClick={() => setOpen('new')}><PlusIcon aria-hidden="true" /> Add entry</Button>}
       </TabHeader>
       {entries.length === 0 ? (

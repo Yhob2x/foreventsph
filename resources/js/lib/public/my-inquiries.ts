@@ -9,6 +9,7 @@ const myInquirySchema = z.object({
   supplier: z.object({ name: z.string().nullable(), slug: z.string().nullable(), logo_url: z.string().nullable() }),
   event_type: z.string().nullable(),
   event_date: z.string().nullable(),
+  event_time: z.string().nullish(),
   created_at: z.string().nullable(),
   /** What the customer wrote in the inquiry itself. */
   message: z.string().nullish(),

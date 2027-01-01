@@ -220,6 +220,8 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.42 | Promo Studio: 51 redesigned templates in three collections; color variations, arrangement, photo tone | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z54 | WP-2.15 |
 | WP-9.47 | Supplier cards show one thumbnail per album instead of the newest photos | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z59 | WP-2.10 |
 | WP-9.51 | Calendar on the public profile; bookings counted per date for suppliers with several events a day | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z63 | WP-9.50 |
+| WP-9.52 | Calendar tab on every public profile, also when no date is marked | Owner request 2027-01-02 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z64 | WP-9.51 |
+| WP-9.53 | Optional start time in every form with an event date | Owner request 2027-01-02 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z65 | WP-6.1 |
 | WP-9.50 | Supplier availability calendar and search by event date | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z62 | WP-9.20 |
 | WP-9.49 | Help page shows one topic at a time | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z61 | WP-9.43 |
 | WP-9.48 | Customer and supplier sign-in as one card on real work | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z60 | WP-9.46 |

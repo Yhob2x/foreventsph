@@ -32,6 +32,7 @@ class MyEventRequestResource extends JsonResource
             'can_cancel' => $this->status->isLive(),
             'event_type' => $this->eventType === null ? null : ['slug' => $this->eventType->slug, 'name' => $this->eventType->name],
             'event_date' => $this->event_date?->toDateString(),
+            'event_time' => $this->event_time,
             'location' => $this->location === null ? null : ['slug' => $this->location->slug, 'name' => $this->location->name],
             'guest_count' => $this->guest_count,
             'budget_total' => $this->budget_total,

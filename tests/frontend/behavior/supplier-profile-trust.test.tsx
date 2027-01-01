@@ -162,11 +162,13 @@ describe('public supplier profile trust signals and Share (WP-2.3a)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /Full day/ })).toHaveFocus())
   })
 
-  it('Work and About work with the arrow keys and name their panel', async () => {
+  it('Work, Calendar and About work with the arrow keys and name their panel', async () => {
     const { router } = renderRoute('/suppliers/bloom-studio')
     const work = await screen.findByRole('tab', { name: 'Work' })
     expect(screen.getByRole('tabpanel', { name: 'Work' })).toBeInTheDocument()
     act(() => work.focus())
+    await userEvent.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: 'Calendar' })).toHaveFocus()
     await userEvent.keyboard('{ArrowRight}')
     expect(screen.getByRole('tab', { name: 'About' })).toHaveFocus()
     expect(screen.getByRole('tabpanel', { name: 'About' })).toHaveTextContent('About Bloom Studio')

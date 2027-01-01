@@ -40,6 +40,7 @@ const planSummarySchema = z.object({
   theme: z.string().nullable(),
   colors: z.array(z.string()),
   event_date: z.string().nullable(),
+  event_time: z.string().nullish(),
   is_date_confirmed: z.boolean(),
   /** Negative once the event has passed. */
   days_left: z.number().nullable(),
@@ -311,6 +312,7 @@ export type PlanDetails = {
   colors: string[]
   description: string | null
   event_date: string | null
+  event_time: string | null
   is_date_confirmed: boolean
   location: string | null
   guest_count: number | null
@@ -331,7 +333,7 @@ export type PlanItemInput = {
 export type PlanDocument = z.output<typeof documentSchema>
 export type PlanDocumentInput = Partial<{ name: string; category: (typeof documentCategories)[number]; task: string | null; budget_item: string | null }>
 export type PublishChoices = { creator_name: string; include_budget: boolean; include_suppliers: boolean; include_inspiration: boolean; cover?: string | null }
-export type CopyPlanInput = { request_key: string; title: string } & Partial<Pick<PlanDetails, 'event_date' | 'location' | 'guest_count' | 'budget_total'>>
+export type CopyPlanInput = { request_key: string; title: string } & Partial<Pick<PlanDetails, 'event_date' | 'event_time' | 'location' | 'guest_count' | 'budget_total'>>
 export type PublishedPlanFilters = { q?: string; event_type?: string; location?: string; max_budget?: string; min_guests?: string; max_guests?: string; sort?: 'newest' | 'most_copied'; page?: number }
 
 export const eventPlanKeys = {

@@ -65,6 +65,7 @@ class OrganizerPlanService
             'title' => Str::limit("{$package->fullEventType->name} with {$supplier->name}", 147),
             'event_type' => $package->fullEventType->slug,
             'event_date' => $inquiry->event_date?->toDateString(),
+            'event_time' => $inquiry->event_time,
             'location' => $inquiry->location?->slug,
             'guest_count' => $inquiry->guest_count,
             'budget_total' => $price ?? $inquiry->budget,

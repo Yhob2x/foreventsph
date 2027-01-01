@@ -208,8 +208,7 @@ export function SupplierPage({ slug, more, preview }: { slug: string; more?: Mor
   const presentation = query.data?.presentation ?? 'gallery'
   const photoLink = hash.startsWith('#photo-')
   const wanted = params.get('tab')
-  // A supplier that never marked a date has no calendar to show.
-  const tab: Tab = wanted === 'about' || (wanted === 'calendar' && query.data?.has_calendar) ? wanted : 'work'
+  const tab: Tab = wanted === 'about' || wanted === 'calendar' ? wanted : 'work'
   const setTab = (next: Tab) => setParams(next === 'work' ? {} : { tab: next }, { replace: true })
   usePublicSeo(
     query.data?.name ?? 'Supplier profile',
@@ -485,7 +484,7 @@ export function SupplierPage({ slug, more, preview }: { slug: string; more?: Mor
     <ProfileLayout name={supplier.name} bannerUrl={supplier.cover_url} bannerSrcSet={supplier.cover_srcset} avatarUrl={supplier.logo_url} side={side}>
       <Tabs.Root value={tab} onValueChange={(next) => setTab(next as Tab)}>
       <Tabs.List aria-label="Supplier information" className={tabBarClass}>
-        {TABS.filter((item) => item.key !== 'calendar' || supplier.has_calendar).map((item) => <Tabs.Trigger key={item.key} value={item.key} className={tabClass(tab === item.key)}>{item.label}</Tabs.Trigger>)}
+        {TABS.map((item) => <Tabs.Trigger key={item.key} value={item.key} className={tabClass(tab === item.key)}>{item.label}</Tabs.Trigger>)}
       </Tabs.List>
 
       <Tabs.Content value="work">
@@ -592,11 +591,9 @@ export function SupplierPage({ slug, more, preview }: { slug: string; more?: Mor
         </section>
       </Tabs.Content>
 
-      {supplier.has_calendar && (
-        <Tabs.Content value="calendar">
-          <SupplierCalendar key={supplier.slug} slug={supplier.slug} name={supplier.name} preview={preview} onAsk={canMessage ? (day) => { setPickedDate(day); setInquiryOpen(true) } : undefined} />
-        </Tabs.Content>
-      )}
+      <Tabs.Content value="calendar">
+        <SupplierCalendar key={supplier.slug} slug={supplier.slug} name={supplier.name} preview={preview} onAsk={canMessage ? (day) => { setPickedDate(day); setInquiryOpen(true) } : undefined} />
+      </Tabs.Content>
 
       <Tabs.Content value="about">
         <section className="grid gap-8 pt-6 md:grid-cols-[1.4fr_1fr]">

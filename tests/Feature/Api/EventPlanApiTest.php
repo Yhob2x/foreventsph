@@ -75,6 +75,22 @@ class EventPlanApiTest extends TestCase
         $this->postJson($url, $body(['services' => ['nothing'], 'checklist' => 'some']))->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['services.0', 'checklist']]]);
     }
 
+    public function test_the_start_time_is_private_kept_when_unchanged_and_can_be_taken_out(): void
+    {
+        $plan = $this->plan(['event_time' => '15:00']);
+        $this->assertSame('15:00', $plan->event_time);
+        $logged = $plan->activities()->count();
+        $this->patchJson($this->on($plan), ['event_time' => '15:00'])->assertOk();
+        $this->assertSame($logged, $plan->activities()->count());
+        $this->patchJson($this->on($plan), ['event_time' => '3pm'])->assertJsonValidationErrors('event_time', 'error.details');
+
+        $this->assertArrayNotHasKey('event_time', ($template = $this->published($plan))->liveVersion->snapshot);
+        $copy = $this->copyPlan($template, $this->user('customer', 'copy@example.test'), ['event_time' => '10:00'])->assertCreated()->json('data.id');
+        $this->assertSame('10:00', EventPlan::where('ulid', $copy)->sole()->event_time);
+
+        $this->actingAs($this->customer)->patchJson($this->on($plan), ['event_time' => null])->assertOk()->assertJsonPath('data.event_time', null);
+    }
+
     public function test_venue_and_style_are_saved_and_checked(): void
     {
         $plan = $this->plan(['venue_name' => 'Lola Ana garden', 'is_budget_flexible' => true]);

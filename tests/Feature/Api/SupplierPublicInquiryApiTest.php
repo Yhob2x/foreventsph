@@ -71,6 +71,21 @@ class SupplierPublicInquiryApiTest extends TestCase
         ]);
     }
 
+    public function test_the_start_time_reaches_the_supplier_and_another_time_is_another_inquiry(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $owner = User::factory()->create();
+        $owner->assignRole('supplier');
+        $this->supplier->members()->attach($owner->id, ['role' => 'owner', 'accepted_at' => now()]);
+        $inquiry = $this->payload(['event_date' => now()->addMonth()->toDateString(), 'event_time' => '09:05']);
+        $this->postJson($this->url(), $inquiry)->assertCreated();
+        $this->postJson($this->url(), $inquiry)->assertOk();
+        $this->postJson($this->url(), ['event_time' => '18:00'] + $inquiry)->assertCreated();
+        $this->postJson($this->url(), ['event_time' => '9am'] + $inquiry)->assertJsonValidationErrors('event_time', 'error.details');
+        $times = $this->switchTo($owner)->getJson("/api/v1/supplier/businesses/{$this->supplier->ulid}/inquiries")->assertOk()->json('data.*.event.time');
+        $this->assertEqualsCanonicalizing(['09:05', '18:00'], $times);
+    }
+
     public function test_the_chosen_package_is_saved_unless_a_service_has_the_same_name(): void
     {
         $package = SupplierPackage::forceCreate(['supplier_id' => $this->supplier->id, 'name' => 'Wedding coverage']);
