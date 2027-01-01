@@ -220,6 +220,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.42 | Promo Studio: 51 redesigned templates in three collections; color variations, arrangement, photo tone | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z54 | WP-2.15 |
 | WP-9.46 | Sign-in page: real work with its maker beside the form, English Google button | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z58 | ADR-0005 |
 | WP-9.45 | Home: Load more button in place of endless scroll | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z57 | WP-2.2c |
+| WP-9.44 | Recent searches keep opened suppliers and the right spelling; misspelled searches find the nearest match; price range filter; one border on the header search | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z56 | WP-9.36 |
 | WP-9.43 | Help page: topics to jump to, linked answer stands out, larger text, Ask us at the top | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z55 | WP-9.34 |
 | WP-9.41 | Fixes from the UX audit; tab bar and app install on phones | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z53 | WP-9.40 |
 | WP-9.40 | Supplier slide of the home hero as a fading photo wall | Owner request 2026-12-31 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z52 | WP-9.38 |

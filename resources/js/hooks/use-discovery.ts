@@ -6,7 +6,7 @@ import { rememberSearch } from '@/lib/public/search-session'
 import { feedKey, getFeed, type FeedFilters, type FeedItem, type WorkSort } from '@/lib/public/feed'
 
 // Filter panel keys (WP-2.2b); `sort` and `page` belong to the Suppliers tab only.
-const PANEL_KEYS = ['location', 'event', 'date', 'max_price', 'verified', 'packages', 'guests', 'attr'] as const
+const PANEL_KEYS = ['location', 'event', 'date', 'min_price', 'max_price', 'verified', 'packages', 'guests', 'attr'] as const
 // `attr=key:option,…` (WP-2.12): at most 6 pairs, the API's limit.
 const ATTR_PATTERN = /^[a-z0-9-]+:[a-z0-9-]+(,[a-z0-9-]+:[a-z0-9-]+){0,5}$/
 
@@ -33,7 +33,7 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
   const q = rawQ.trim().length >= 2 && rawQ.trim().length <= 100 ? rawQ.trim() : ''
   // Values the API would reject (422) are ignored, so a bad link or a typo never breaks the page.
   const valid = (key: (typeof PANEL_KEYS)[number], value: string) =>
-    key === 'max_price' ? /^\d{1,10}(\.\d+)?$/.test(value)
+    key === 'min_price' || key === 'max_price' ? /^\d{1,10}(\.\d+)?$/.test(value)
       : key === 'date' ? isDate(value)
       : key === 'verified' ? value === '1' || value === '0'
       : key === 'packages' ? value === '1'
@@ -47,9 +47,11 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
     const value = params.get(key) ?? ''
     filters[key] = value && valid(key, value) ? value : undefined
   }
+  // A range written the wrong way round in the address keeps its highest price only.
+  if (Number(filters.min_price) > Number(filters.max_price)) filters.min_price = undefined
   if (locked.location) filters.location = locked.location
-  // The page's own fixed filter is not counted on the Filter button.
-  const activeFilters = PANEL_KEYS.filter((key) => filters[key] && !(key === 'location' && locked.location)).length
+  // The page's own fixed filter is not counted on the Filter button; a price range is one filter.
+  const activeFilters = PANEL_KEYS.filter((key) => filters[key] && !(key === 'location' && locked.location) && !(key === 'min_price' && filters.max_price)).length
   // Work tab sort (Behance's menu, owner 2026-12-21): only values the feed API accepts; anything else means newest.
   const rawSort = params.get('sort') ?? ''
   const workSort: WorkSort | undefined = view === 'work' && (rawSort === 'appreciated' || rawSort === 'viewed') ? rawSort : undefined
@@ -94,6 +96,7 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
     location: locked.location ?? params.get('location') ?? '',
     event: params.get('event') ?? '',
     date: params.get('date') ?? '',
+    min_price: params.get('min_price') ?? '',
     max_price: params.get('max_price') ?? '',
     verified: params.get('verified') ?? '',
     packages: params.get('packages') ?? '',
@@ -112,7 +115,7 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
     params, setParams, view, category, rawQ, q, filters, activeFilters, workSort, sortOptions, sortDefault, sortValue,
     sidebarValues, supplierFilters, withParams, href, categoryHref, locked,
     /** This page without search or filters. The chosen category goes last, once nothing else is left to clear, so an empty category is no dead end. */
-    clearHref: href({ ...(rawQ || activeFilters > 0 ? {} : { category: '' }), q: '', location: '', event: '', date: '', max_price: '', verified: '', packages: '', guests: '', attr: '', page: '' }),
+    clearHref: href({ ...(rawQ || activeFilters > 0 ? {} : { category: '' }), q: '', location: '', event: '', date: '', min_price: '', max_price: '', verified: '', packages: '', guests: '', attr: '', page: '' }),
     search: (text: string) => {
       rememberSearch(text)
       setParams(withParams({ q: text.trim() }))

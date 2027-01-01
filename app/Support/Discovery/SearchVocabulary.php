@@ -29,8 +29,13 @@ final class SearchVocabulary
         return isset(self::words()[SearchText::singular($word)]);
     }
 
-    /** The closest known word. `sure`: close enough to search for it without asking. @return array{word: string, sure: bool}|null */
-    public static function closest(string $word): ?array
+    /**
+     * The closest known word. `sure`: close enough to search for it without asking. `wide`, for a search that found
+     * nobody: the first letter may be wrong too, and a business name may have one more mistake.
+     *
+     * @return array{word: string, sure: bool}|null
+     */
+    public static function closest(string $word, bool $wide = false): ?array
     {
         $word = SearchText::singular($word);
         $allowed = SearchText::allowedMistakes($word);
@@ -43,12 +48,12 @@ final class SearchVocabulary
         foreach (self::words() as $known => [$shown, $isName]) {
             $known = (string) $known;
             // The first letter is seldom the wrong one, and "take" must not become "cake".
-            if (mb_strlen($known) < 4 || abs(mb_strlen($known) - $length) > 3 || mb_substr(SearchText::sound($known), 0, 1) !== $first) {
+            if (mb_strlen($known) < 4 || abs(mb_strlen($known) - $length) > 3 || (! $wide && mb_substr(SearchText::sound($known), 0, 1) !== $first)) {
                 continue;
             }
             $mistakes = SearchText::mistakes($word, $known);
-            // One more than allowed is only a question ("Did you mean …?"), and never about a business name.
-            if ($mistakes > $allowed && ($isName || $mistakes > $allowed + 1 || $length < 5)) {
+            // One more than allowed is only a question ("Did you mean …?"), and about a business name only when nobody was found.
+            if ($mistakes > $allowed && (($isName && ! $wide) || $mistakes > $allowed + 1 || $length < 5)) {
                 continue;
             }
             $score = [$mistakes, $isName, abs(mb_strlen($known) - $length), $known];

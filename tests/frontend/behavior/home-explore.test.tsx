@@ -224,14 +224,6 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     expect(panel()).toBeNull()
   })
 
-  it('a budget like 5k is not sent', async () => {
-    renderRoute('/')
-    await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
-    await userEvent.type(screen.getByLabelText('Price up to (₱)'), '5k{Enter}')
-    expect(await screen.findByRole('link', { name: /Garden wedding/ })).toBeInTheDocument()
-    expect(lastFeedFilters().max_price).toBeUndefined()
-  })
-
   it('Category in the panel sets the category', async () => {
     const { router } = renderRoute('/')
     await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
@@ -248,12 +240,54 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     await waitFor(() => expect(document.documentElement.style.scrollPaddingBottom).toBe(''))
   })
 
-  it('a budget written as 5,000 or ₱5000 is applied as 5000', async () => {
+  it('a price range is set with a slider, said in words, and is one filter', async () => {
     const { router } = renderRoute('/')
     await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
-    await userEvent.type(screen.getByLabelText('Price up to (₱)'), '₱5,000{Enter}')
-    await waitFor(() => expect(search(router.state.location.search).get('max_price')).toBe('5000'))
+    expect(screen.getByLabelText('Lowest price in pesos')).toHaveValue('')
+    screen.getByRole('slider', { name: 'Lowest price' }).focus()
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}')
+    await waitFor(() => expect(lastFeedFilters().min_price).toBe('1000'))
+    expect(screen.getByLabelText('Lowest price in pesos')).toHaveValue('₱1,000')
+    screen.getByRole('slider', { name: 'Highest price' }).focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    await waitFor(() => expect(lastFeedFilters()).toEqual(expect.objectContaining({ min_price: '1000', max_price: '150000' })))
+    expect(screen.getByRole('slider', { name: 'Highest price' })).toHaveAttribute('aria-valuetext', '₱1,000 – ₱150,000')
     expect(screen.getByRole('button', { name: 'Filter (1)' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter: ₱1,000 – ₱150,000' }))
+    expect(search(router.state.location.search).get('min_price')).toBeNull()
+    expect(search(router.state.location.search).get('max_price')).toBeNull()
+    await waitFor(() => expect(screen.getByLabelText('Highest price in pesos')).toHaveValue(''))
+  })
+
+  it('the prices below the slider can be typed, and move its handles', async () => {
+    renderRoute('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
+    await userEvent.type(screen.getByLabelText('Lowest price in pesos'), '5,000')
+    await userEvent.tab()
+    await userEvent.keyboard('₱20 000{Enter}')
+    await waitFor(() => expect(lastFeedFilters()).toEqual(expect.objectContaining({ min_price: '5000', max_price: '20000' })))
+    expect(screen.getByLabelText('Highest price in pesos')).toHaveValue('₱20,000')
+    expect(screen.getByRole('slider', { name: 'Highest price' })).toHaveAttribute('aria-valuenow', '9')
+  })
+
+  it('a typed price that is no number, or below the lowest, says so and is not applied', async () => {
+    const { router } = renderRoute('/?min_price=5000')
+    await userEvent.click(await screen.findByRole('button', { name: /^Filter/ }))
+    const highest = screen.getByLabelText('Highest price in pesos')
+    await userEvent.type(highest, '5k{Enter}')
+    expect(highest).toHaveAccessibleDescription('Enter a number, e.g. 5000')
+    await userEvent.clear(highest)
+    await userEvent.type(highest, '3000{Enter}')
+    expect(highest).toHaveAccessibleDescription('The highest price must not be below the lowest.')
+    expect(search(router.state.location.search).get('max_price')).toBeNull()
+  })
+
+  it('moving one handle keeps an exact amount from the address on the other', async () => {
+    renderRoute('/?min_price=4200')
+    await userEvent.click(await screen.findByRole('button', { name: /^Filter/ }))
+    screen.getByRole('slider', { name: 'Highest price' }).focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    await waitFor(() => expect(lastFeedFilters()).toEqual(expect.objectContaining({ min_price: '4200', max_price: '150000' })))
   })
 
   it('pages with their own search bar have no second one in the header', async () => {
@@ -262,15 +296,6 @@ describe('Home search, Work | Suppliers switch and Filter panel', () => {
     first.unmount()
     renderRoute('/about')
     expect(document.getElementById('header-search')).not.toBeNull()
-  })
-
-  it('a budget that is not a number says so and is not applied', async () => {
-    const { router } = renderRoute('/')
-    await userEvent.click(await screen.findByRole('button', { name: 'Filter' }))
-    const input = screen.getByLabelText('Price up to (₱)')
-    await userEvent.type(input, 'cheap{Enter}')
-    expect(input).toHaveAccessibleDescription('Enter a number, e.g. 5000')
-    expect(search(router.state.location.search).get('max_price')).toBeNull()
   })
 
   it('the chip row leaves room for the active ring and focus outlines', async () => {

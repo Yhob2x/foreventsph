@@ -50,7 +50,7 @@ class InputFuzzTest extends TestCase
     {
         $supplier = $this->publicSupplier();
         $this->publicPhoto($supplier);
-        $filters = ['q', 'exact', 'category', 'location', 'event', 'max_price', 'verified', 'packages', 'guests', 'attr'];
+        $filters = ['q', 'exact', 'category', 'location', 'event', 'min_price', 'max_price', 'verified', 'packages', 'guests', 'attr'];
         $this->fuzz([
             '/api/v1/suppliers' => [...$filters, 'sort', 'per_page', 'page'],
             '/api/v1/categories/photography/suppliers' => ['q', 'page'],

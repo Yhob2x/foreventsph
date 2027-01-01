@@ -59,7 +59,7 @@ class PortfolioFeedController extends Controller
             ? [$filters['category']]
             : array_slice(array_filter(explode(',', $filters['categories'] ?? '')), 0, 20);
         $supplierIds = Supplier::query()->publiclyEligible()
-            ->matchingDiscovery(Arr::only($filters, ['q', 'search', 'category', 'location', 'date', 'max_price', 'verified', 'packages', 'guests', 'attributes']))
+            ->matchingDiscovery(Arr::only($filters, ['q', 'search', 'category', 'location', 'date', 'min_price', 'max_price', 'verified', 'packages', 'guests', 'attributes']))
             ->when(! empty($filters['exclude_supplier']), fn (Builder $q) => $q->where('slug', '!=', $filters['exclude_supplier']))
             ->when($slugs !== [], fn (Builder $q) => $q->whereHas('categories', fn (Builder $c) => $c
                 ->whereIn('supplier_categories.slug', $slugs)->where('supplier_categories.is_active', true)))

@@ -16,6 +16,17 @@ Owner request. No migration; run `npm run build`.
 
 - The work on Home no longer loads by itself while scrolling. A **Load more** button shows the next 24. Order and filters stay the same.
 
+## 2027-01-01 - Smarter recent searches and misspelled searches (WP-9.44)
+
+Owner request. No migration; run `npm run build`.
+
+- **Recent searches** also keep suppliers opened from the suggestions, with picture, business type and place. The list still holds 5 entries, stays in the browser and is cleared at sign-out.
+- **The right spelling is remembered**, not the mistake: "photograpy" becomes "photography" in the list.
+- **A misspelled search finds someone more often.** When nobody matches the words as typed, the nearest known word that does find a supplier is searched, also when the first letter is wrong or a business name has one more mistake. The page says "Showing results for …" and offers the typed words. Text that resembles no known word still finds nothing, and no results are made up.
+- **Price range:** the Budget filter is a slider with two handles. The two amounts stand below it and can also be typed (`min_price`, `max_price`). Its ends mean no limit: below ₱500 and above ₱150,000. Together they count as one filter with one chip, "₱5,000 – ₱20,000". One package must fit both. Suppliers without prices stay in the list, and so do prices per head while the number of guests is unknown.
+- **Header search:** one teal border when it is in use. Before, a second ring stood outside it. The fields in the Filter panel have the same single border.
+- **Filter panel:** checkboxes are 20 px and no longer cut off at the panel's edge, and the panel ends above the footer bar, which covered its last option.
+
 ## 2027-01-01 - Help page easier to use (WP-9.43)
 
 Owner request. Every answer, its text and its address (`/help#...`) stay the same. Run `npm run build`.

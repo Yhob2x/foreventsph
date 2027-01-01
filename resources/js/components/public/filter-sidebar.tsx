@@ -3,16 +3,18 @@ import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { ChevronDownIcon } from 'dafyn'
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { PriceRange } from '@/components/public/price-range'
 import { toApiError } from '@/lib/api'
 import { discoveryKeys, getCategory } from '@/lib/public/discovery'
 import { listCategories, listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { cn } from '@/lib/utils'
 
-export type SidebarValues = { category: string; location: string; event: string; date: string; max_price: string; verified: string; packages: string; guests: string; attr: string }
+export type SidebarValues = { category: string; location: string; event: string; date: string; min_price: string; max_price: string; verified: string; packages: string; guests: string; attr: string }
 /** All discovery filters, Suppliers sort included. */
 export type FilterValues = SidebarValues & { q: string; sort: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed' }
 
-const field = 'h-11 w-full rounded-lg border border-input bg-white px-3 text-base disabled:bg-muted disabled:text-muted-foreground'
+const field = 'h-11 w-full rounded-lg border border-input bg-white px-3 text-base outline-none focus:border-ring focus:ring-1 focus:ring-ring disabled:bg-muted disabled:text-muted-foreground'
+const tick = 'size-5 shrink-0 cursor-pointer accent-brand disabled:cursor-not-allowed'
 
 function Section({ title, children, open = true }: { title: string; children: ReactNode; open?: boolean }) {
   return (
@@ -49,16 +51,6 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') onClose()
   }
-  // Budget applies on blur or Enter, so typing does not fire a request per key.
-  // "₱5,000" and "5 000" mean 5000; anything else is not applied and says so.
-  const [budgetError, setBudgetError] = useState(false)
-  const applyBudget = (value: string) => {
-    const amount = value.replace(/[₱,\s]/g, '')
-    const ok = amount === '' || /^\d+(\.\d+)?$/.test(amount)
-    setBudgetError(!ok)
-    if (ok && amount !== values.max_price) onChange({ max_price: amount })
-  }
-
   const [today] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))
   const [guestsError, setGuestsError] = useState(false)
   const applyGuests = (value: string) => {
@@ -86,7 +78,7 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
       {active && (
         <button
           type="button"
-          onClick={() => onChange({ category: '', location: '', event: '', date: '', max_price: '', verified: '', packages: '', guests: '', attr: '' })}
+          onClick={() => onChange({ category: '', location: '', event: '', date: '', min_price: '', max_price: '', verified: '', packages: '', guests: '', attr: '' })}
           className="mb-1 min-h-11 text-sm font-semibold text-brand-strong underline-offset-4 hover:underline"
         >
           Clear filters
@@ -120,23 +112,8 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
         <p id="filter-date-hint" className="mt-1 text-sm text-muted-foreground">Leaves out suppliers who said they cannot take this date. Ask the others whether they are free.</p>
       </Section>
       <Section title="Budget">
-        <label htmlFor="filter-budget" className="sr-only">Price up to (₱)</label>
-        <input
-          key={values.max_price}
-          id="filter-budget"
-          inputMode="decimal"
-          defaultValue={values.max_price}
-          placeholder="Any budget"
-          aria-invalid={budgetError || undefined}
-          aria-describedby={budgetError ? 'filter-budget-error' : undefined}
-          onBlur={(e) => applyBudget(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') applyBudget(e.currentTarget.value)
-          }}
-          className={field}
-        />
-        {budgetError && <p id="filter-budget-error" className="mt-1 text-sm text-destructive">Enter a number, e.g. 5000</p>}
-        <p className="mt-1 text-xs text-muted-foreground">Compared with each supplier’s lowest package price. For menus that can be the price per head.</p>
+        <PriceRange min={values.min_price} max={values.max_price} onChange={onChange} />
+        <p className="mt-1 text-xs text-muted-foreground">Compared with package prices. For menus that can be the price per head. Suppliers without prices stay in the list.</p>
       </Section>
       {category?.guest_filter && (
         <Section title="Guests">
@@ -167,8 +144,8 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
             <fieldset key={filter.key} className="pb-3">
               <legend className="pb-1 text-sm font-semibold">{filter.label}</legend>
               {(filter.value_type === 'boolean' ? [{ key: 'yes', label: filter.label }] : filter.options).map((option) => (
-                <label key={option.key} className="flex min-h-11 items-center gap-2 text-sm">
-                  <input type="checkbox" checked={has(filter.key, option.key)} disabled={!has(filter.key, option.key) && pairs.length >= 6} onChange={() => toggleAttr(filter.key, option.key)} className="size-4 accent-[var(--brand)]" />
+                <label key={option.key} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+                  <input type="checkbox" checked={has(filter.key, option.key)} disabled={!has(filter.key, option.key) && pairs.length >= 6} onChange={() => toggleAttr(filter.key, option.key)} className={tick} />
                   {option.label}
                 </label>
               ))}
@@ -177,14 +154,14 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
         </Section>
       )}
       <Section title="Packages">
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={values.packages === '1'} onChange={(e) => onChange({ packages: e.target.checked ? '1' : '' })} className="size-4 accent-[var(--brand)]" />
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+          <input type="checkbox" checked={values.packages === '1'} onChange={(e) => onChange({ packages: e.target.checked ? '1' : '' })} className={tick} />
           Suppliers with packages only
         </label>
       </Section>
       <Section title="Verified">
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={values.verified === '1'} onChange={(e) => onChange({ verified: e.target.checked ? '1' : '' })} className="size-4 accent-[var(--brand)]" />
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+          <input type="checkbox" checked={values.verified === '1'} onChange={(e) => onChange({ verified: e.target.checked ? '1' : '' })} className={tick} />
           Verified suppliers only
         </label>
       </Section>

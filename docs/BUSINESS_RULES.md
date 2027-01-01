@@ -89,7 +89,7 @@
 | BR-080 | Money is stored as `DECIMAL(12,2)` in Philippine pesos; API values are decimal strings and comparisons never use binary floating-point arithmetic. (§11.1) | [R] | DB, Validation, Service | 1 |
 | BR-081 | A package uses one explicit price type: `fixed` (required `price_from`, no `price_to`), `starting_at` (required `price_from`, no `price_to`), `range` (both prices required and `price_to ≥ price_from`), or `on_request` (both numeric prices are null). Display copy never presents a starting price as a quote or final price. | [R]† — honest-copy principle (§9.1) applied to prices | Validation, Service, UI | 1 |
 | BR-082 | A package with `price_type = on_request` displays "Price on request". Unpriced suppliers stay in results but sort after priced matches when a budget filter is set. (§7.3) | [R] | Service, UI | 1 |
-| BR-083 | A supplier passes the budget filter when at least one active package has `price_from` ≤ the customer's maximum. (§7.3) | [R] | Service | 1 |
+| BR-083 | A supplier passes the budget filter when at least one active package has `price_from` ≤ the customer's maximum and, when a minimum is given, ≥ that minimum. A price per head is not compared with the minimum while the number of guests is unknown. (§7.3; owner 2027-01-01, WP-9.44) | [R] | Service | 1 |
 | BR-084 | "Price low→high" and "high→low" sort by the supplier's lowest active `price_from`. A price per person is multiplied by the guest number; without one, suppliers who only have such prices come after the others. Suppliers without prices come last. (WP-9.20) | [R]† — needed to make the §7.4 sort testable | Service | 1 |
 | BR-085 | foreventsPh never collects payment for packages or events. (§2.2) | [R] | Process, UI | All |
 

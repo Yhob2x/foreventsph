@@ -40,7 +40,7 @@ export const feedItems = (pages: FeedPage[] = []): FeedItem[] =>
 export const cardAlbum = (item: FeedItem) => ((item.photos ?? 1) > 1 && item.album?.id ? { id: item.album.id, title: item.album.title } : null)
 
 /** Home search and Filter panel (WP-2.2b): a photo matches when its supplier matches. */
-export type FeedFilters = { q?: string; exact?: string; packages?: string; location?: string; event?: string; date?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: WorkSort }
+export type FeedFilters = { q?: string; exact?: string; packages?: string; location?: string; event?: string; date?: string; min_price?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: WorkSort }
 
 /** Work tab order a visitor may choose; newest first when unset (owner decision 2026-12-21). */
 export type WorkSort = 'appreciated' | 'viewed'
@@ -72,6 +72,7 @@ export async function getFeed(
       location: filters.location || undefined,
       event: filters.event || undefined,
       date: filters.date || undefined,
+      min_price: filters.min_price || undefined,
       max_price: filters.max_price || undefined,
       verified: filters.verified || undefined,
       // Category details (WP-2.12): the API accepts `attr` only with one category.

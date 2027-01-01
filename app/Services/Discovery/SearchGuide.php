@@ -134,7 +134,7 @@ class SearchGuide
         if (isset($filters['location']) || $anywhere !== null) {
             $steps['location'] = array_filter([...Arr::except($filters, ['location', 'exact']), 'q' => $q], fn ($v) => $v !== null);
         }
-        if (array_intersect_key($filters, array_flip(['event', 'date', 'max_price', 'verified', 'guests', 'packages', 'attr'])) !== []) {
+        if (array_intersect_key($filters, array_flip(['event', 'date', 'min_price', 'max_price', 'verified', 'guests', 'packages', 'attr'])) !== []) {
             $steps['filters'] = array_filter(['q' => $q, 'category' => $filters['category'] ?? null], fn ($v) => $v !== null);
         }
         $matched = $search === null ? [] : $this->matched($search);

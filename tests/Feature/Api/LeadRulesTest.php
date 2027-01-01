@@ -120,6 +120,10 @@ class LeadRulesTest extends TestCase
         $this->getJson('/api/v1/suppliers?category=catering&guests=200&max_price=10000')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/suppliers?category=catering&guests=200&max_price=90000')->assertOk()->assertJsonCount(1, 'data');
         $this->getJson('/api/v1/suppliers?category=catering&max_price=500')->assertOk()->assertJsonCount(1, 'data');
+        // The lowest price of a range works the same way; without guests the total of a per-head price is unknown, so it stays.
+        $this->getJson('/api/v1/suppliers?category=catering&guests=200&min_price=90000&max_price=90000')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/suppliers?category=catering&guests=200&min_price=90001')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/suppliers?category=catering&min_price=10000')->assertOk()->assertJsonCount(1, 'data');
     }
 
     public function test_a_price_in_one_category_does_not_block_another(): void

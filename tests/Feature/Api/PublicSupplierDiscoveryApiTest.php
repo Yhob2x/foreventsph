@@ -114,6 +114,10 @@ class PublicSupplierDiscoveryApiTest extends TestCase
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', $match->slug);
         $this->getJson('/api/v1/suppliers?max_price=5000')->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Budget Video Team');
+        $this->getJson('/api/v1/suppliers?min_price=3000&max_price=5000')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Budget Video Team');
+        $this->assertNotContains('Budget Video Team', $this->getJson('/api/v1/suppliers?min_price=3501')->assertOk()->json('data.*.name'));
+        $this->getJson('/api/v1/suppliers?min_price=abc')->assertUnprocessable();
         $this->getJson('/api/v1/suppliers?verified=1')->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', $match->slug);
         $this->getJson('/api/v1/suppliers?verified=0')->assertOk()

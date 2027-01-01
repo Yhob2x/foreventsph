@@ -70,7 +70,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
           ) : withWork.length > 0 && (
             <ScrollRow as="nav" label="Filter by category" className="-mr-4 flex gap-2 py-1 pr-4 pl-1 sm:mr-0 sm:pr-0">
               {interests.length > 0 && view === 'work' && (
-                <Link href={href({ category: '', feed: '', q: '', location: '', event: '', date: '', max_price: '', verified: '', packages: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
+                <Link href={href({ category: '', feed: '', q: '', location: '', event: '', date: '', min_price: '', max_price: '', verified: '', packages: '' })} aria-current={forYou ? 'true' : undefined} className={chipClass(forYou)}>For you</Link>
               )}
               <Link
                 href={href({ category: '', feed: interests.length > 0 && view === 'work' ? 'all' : '' })}

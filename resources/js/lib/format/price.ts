@@ -33,6 +33,10 @@ export function peso(value: Amount): string | null {
   return (Number.isInteger(amount) ? whole : withCentavos).format(amount)
 }
 
+/** "₱5,000 – ₱20,000", "₱5,000 and up", "Up to ₱20,000"; null without a limit. */
+export const priceRangeLabel = (min: Amount, max: Amount): string | null =>
+  min && max ? `${peso(min)} – ${peso(max)}` : min ? `${peso(min)} and up` : max ? `Up to ${peso(max)}` : null
+
 /** "per_event" → "per event". */
 export function priceUnitLabel(unit: string | null | undefined): string {
   return unit ? unit.replaceAll('_', ' ') : ''

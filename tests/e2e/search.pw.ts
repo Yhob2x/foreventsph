@@ -88,3 +88,39 @@ test('E2E-24 an admin teaches a word, and the next search understands it', async
   await page.goto(`/?view=suppliers&q=${word}`)
   await expect(page.locator('main').getByRole('link', { name: 'Rival Studio' }).first()).toBeVisible()
 })
+
+test('E2E-24 the last filter is not covered or cut off', async ({ page }) => {
+  await open(page, 'guest', '/?view=suppliers&category=photography')
+  await page.getByRole('button', { name: /^Filter/ }).click()
+  const box = page.locator('#discovery-filters').getByRole('checkbox', { name: 'Verified suppliers only' })
+  await box.scrollIntoViewIfNeeded()
+  await box.focus()
+  const shown = () => box.evaluate((el) => {
+    const { left, right, top, bottom } = el.getBoundingClientRect()
+    return [[left + 3, top + 3], [right - 3, bottom - 3]].every(([x, y]) => document.elementFromPoint(x, y) === el)
+  })
+  await expect.poll(shown).toBe(true)
+  await noSideScroll(page)
+})
+
+test('E2E-24 the price slider filters by dragging and says the range', async ({ page }) => {
+  await open(page, 'guest', '/?view=suppliers')
+  await page.getByRole('button', { name: /^Filter/ }).click()
+  const panel = page.locator('#discovery-filters')
+  const low = panel.getByRole('slider', { name: 'Lowest price' })
+  await low.scrollIntoViewIfNeeded()
+  const from = (await low.boundingBox())!
+  const to = (await panel.getByRole('slider', { name: 'Highest price' }).boundingBox())!
+  const y = from.y + from.height / 2
+  await page.mouse.move(from.x + from.width / 2, y)
+  await page.mouse.down()
+  // A third of the way is step 5 of 15.
+  await page.mouse.move(from.x + from.width / 2 + (to.x - from.x) / 3, y, { steps: 5 })
+  await expect(panel.getByLabel('Lowest price in pesos')).toHaveValue('₱5,000')
+  await expect(page).not.toHaveURL(/min_price/)
+  await page.mouse.up()
+  await expect(page).toHaveURL(/min_price=5000/)
+  await expect(page.getByRole('button', { name: 'Remove filter: ₱5,000 and up' })).toBeVisible()
+  await noSideScroll(page)
+  if (process.env.LOOK) await panel.screenshot({ path: `${process.env.LOOK}-${test.info().project.name}.png` })
+})

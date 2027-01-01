@@ -20,7 +20,7 @@ text ─▶ SearchDictionary ─▶ SearchIntent ─▶ SearchQuery ─▶ resul
 
 Everything runs in the Laravel app on MySQL. No AI service, search server or new package.
 
-**Spelling.** A word is corrected only when no list and no public supplier uses it. It is compared in memory with our own words, never with every database row. A close match is used and reported; a less certain one is only asked about. `exact=1` switches correction off. Filters never change.
+**Spelling.** A word is corrected only when no list and no public supplier uses it. It is compared in memory with our own words, never with every database row. A close match is used and reported; a less certain one is only asked about. When nobody matches the words as typed, the nearest known word that does find a supplier is used and reported (WP-9.44); there the first letter may be wrong and a business name may have one more mistake. `exact=1` switches correction off. Filters never change.
 
 **Order.** The strongest match decides (BR-091), then profile completeness, verification, response rate and recent activity. Equal suppliers take turns by day (BR-098). No plan is read (BR-092). Published suppliers that are not verified stay in the results (owner decision 2026-12-25, BR-025); verified ones come first among otherwise equal suppliers, and "Verified suppliers only" hides the rest.
 
@@ -28,7 +28,7 @@ Everything runs in the Laravel app on MySQL. No AI service, search server or new
 
 ## 2. Analytics and privacy
 
-`search_logs` keeps the words (contact details masked), how they were read, filters, number of results and time taken, for 90 days. It holds no user, address or visitor. Each search has a random token. The browser keeps the last one in the tab and sends it with a profile visit or an inquiry for a supplier that search showed; the server then adds one to that search, for 24 hours. Recent searches stay in the browser. Popular searches are public, so only searches made fully of our own words are shown.
+`search_logs` keeps the words (contact details masked), how they were read, filters, number of results and time taken, for 90 days. It holds no user, address or visitor. Each search has a random token. The browser keeps the last one in the tab and sends it with a profile visit or an inquiry for a supplier that search showed; the server then adds one to that search, for 24 hours. Recent searches, and suppliers opened from the suggestions, stay in the browser. Popular searches are public, so only searches made fully of our own words are shown.
 
 ## 3. Admin
 

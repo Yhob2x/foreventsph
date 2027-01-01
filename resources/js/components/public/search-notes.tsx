@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
 import { SupplierCard } from '@/components/public/supplier-card'
@@ -7,11 +8,16 @@ import { chipClass } from '@/components/ui/chip'
 import type { DiscoveryState } from '@/hooks/use-discovery'
 import type { SearchInfo } from '@/lib/public/discovery'
 import { getAlternatives } from '@/lib/public/search'
+import { correctRecentSearch } from '@/lib/public/search-session'
 
 const textLink = 'inline-flex min-h-11 items-center font-semibold text-brand-strong underline underline-offset-4 sm:min-h-0'
 
 /** How the search was read (WP-9.8): a corrected spelling with the way back, or a question. Filters stay as they are. */
 export function SearchNotice({ state, info }: { state: DiscoveryState; info?: SearchInfo }) {
+  // Recent searches keep the right spelling, not the mistake.
+  useEffect(() => {
+    if (info?.corrected) correctRecentSearch(info.query, info.used)
+  }, [info?.corrected, info?.query, info?.used])
   if (!info || (!info.corrected && !info.suggestion)) return null
   return (
     <div className="pb-4 text-base">
@@ -21,7 +27,7 @@ export function SearchNotice({ state, info }: { state: DiscoveryState; info?: Se
           <p className="text-sm">Search instead for <Link href={state.href({ q: info.query, exact: '1' })} className={textLink}>{info.query}</Link></p>
         </>
       )}
-      {info.suggestion && <p>Did you mean <Link href={state.href({ q: info.suggestion })} className={textLink}>{info.suggestion}</Link>?</p>}
+      {info.suggestion && <p>Did you mean <Link href={state.href({ q: info.suggestion })} onClick={() => correctRecentSearch(info.query, info.suggestion!)} className={textLink}>{info.suggestion}</Link>?</p>}
     </div>
   )
 }

@@ -51,18 +51,23 @@ class Supplier extends Model
     }
 
     /**
-     * No prices, or at least one active package within the amount. A per-head price counts for all guests when
-     * their number is known: ₱450 per head for 200 guests is ₱90,000, not ₱450.
+     * No prices, or at least one active package within the amounts. A per-head price counts for all guests when
+     * their number is known: ₱450 per head for 200 guests is ₱90,000, not ₱450. Without that number its total is
+     * unknown, so it is not left out for being below the minimum.
      */
-    public function scopeWithinBudget(Builder $query, float|string $max, ?int $guests = null, ?int $categoryId = null): void
+    public function scopeWithinBudget(Builder $query, float|string|null $max, ?int $guests = null, ?int $categoryId = null, float|string|null $min = null): void
     {
+        $perHead = "COALESCE(bp.price_unit, bs.price_unit) = 'per_head'";
+        $total = "bp.price_from * (CASE WHEN {$perHead} THEN CAST(? AS DECIMAL(10,0)) ELSE 1 END)";
         $priced = fn ($q) => $q->selectRaw('1')->from('supplier_packages as bp')
             ->leftJoin('supplier_services as bs', 'bs.id', '=', 'bp.supplier_service_id')
             ->whereColumn('bp.supplier_id', 'suppliers.id')->where('bp.is_active', true)->whereNull('bp.deleted_at')
             ->where('bp.price_type', '!=', 'on_request')->whereNotNull('bp.price_from')
             ->when($categoryId !== null, fn ($c) => $c->where(fn ($w) => $w->whereNull('bp.supplier_category_id')->orWhere('bp.supplier_category_id', $categoryId)));
         $query->where(fn (Builder $q) => $q->whereNotExists($priced)
-            ->orWhereExists(fn ($p) => $priced($p)->whereRaw("bp.price_from * (CASE WHEN COALESCE(bp.price_unit, bs.price_unit) = 'per_head' THEN CAST(? AS DECIMAL(10,0)) ELSE 1 END) <= CAST(? AS DECIMAL(14,2))", [$guests ?? 1, $max])));
+            ->orWhereExists(fn ($p) => $priced($p)
+                ->when($max !== null, fn ($m) => $m->whereRaw("{$total} <= CAST(? AS DECIMAL(14,2))", [$guests ?? 1, $max]))
+                ->when($min !== null, fn ($m) => $m->whereRaw(($guests === null ? "({$perHead} OR " : '(')."{$total} >= CAST(? AS DECIMAL(14,2)))", [$guests ?? 1, $min]))));
     }
 
     /**
@@ -159,7 +164,7 @@ class Supplier extends Model
     /** Relations and counts a public supplier card needs (discovery lists, saved suppliers). */
     /**
      * Discovery filters shared by the supplier list and the portfolio feed (WP-2.2b):
-     * category, location (a province includes its towns), event, verified, max_price, q, and since WP-2.12
+     * category, location (a province includes its towns), event, verified, min_price, max_price, q, and since WP-2.12
      * `attributes` (resolved by AttributeFilter) and `guests`; since WP-2.13 `album_attributes` (album tags); since
      * WP-9.8 `packages`, and `search` (`q` already resolved by SearchQuery) or `exact` for the words as typed.
      * WHERE conditions only; ranking stays with the caller.
@@ -206,8 +211,8 @@ class Supplier extends Model
             $query->notMarkedUnavailable($filters['date']);
         }
 
-        if (isset($filters['max_price'])) {
-            $query->withinBudget($filters['max_price'], isset($filters['guests']) ? (int) $filters['guests'] : null, $categoryId);
+        if (isset($filters['min_price']) || isset($filters['max_price'])) {
+            $query->withinBudget($filters['max_price'] ?? null, isset($filters['guests']) ? (int) $filters['guests'] : null, $categoryId, $filters['min_price'] ?? null);
         }
 
         // Category details (WP-2.12, §6): options within one attribute OR, across attributes AND. Narrow only.

@@ -132,10 +132,19 @@ class SearchEngineApiTest extends TestCase
         $this->assertFalse($exact['meta']['search']['corrected']);
     }
 
-    public function test_a_word_suppliers_use_is_no_mistake_and_a_distant_one_is_only_asked_about(): void
+    public function test_a_word_suppliers_use_is_no_mistake_and_a_distant_one_still_finds_someone(): void
     {
-        $this->assertSame([], $this->names('videoke'));
-        $this->assertSame('video', $this->search('videoke')['meta']['search']['suggestion']);
+        // Nobody offers it, so the nearest word that finds someone is searched, and the answer says so.
+        $this->assertSame(['Reel Stories'], $this->names('videoke'));
+        $read = $this->search('videoke')['meta']['search'];
+        $this->assertSame(['video', true, null], [$read['used'], $read['corrected'], $read['suggestion']]);
+        // Beside words that do find someone it is only asked about.
+        $this->assertSame('photography video', $this->search('photography videoke')['meta']['search']['suggestion']);
+        // A wrong first letter, and a business name with one mistake more than is usually allowed.
+        $this->assertSame(['Lens Studio'], $this->names('votography'));
+        $this->assertSame(['Hacienda'], $this->names('hasyendda'));
+        $this->assertSame(['Hacienda'], $this->getJson('/api/v1/search/suggestions?q=hasyendda')->json('data.suppliers.*.name'));
+        $this->assertSame([], $this->names('videoke', '&exact=1'));
 
         $this->supplier('Party Corner', 'rentals', ['description' => 'We bring a videoke machine.']);
         $found = $this->search('videoke')['meta']['search'];

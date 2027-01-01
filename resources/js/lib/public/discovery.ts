@@ -77,7 +77,7 @@ const pageSchema = z.object({
   meta: z.object({ current_page: z.number(), last_page: z.number(), per_page: z.number(), total: z.number(), search: searchInfoSchema.optional() }),
 })
 export type SupplierPage = z.infer<typeof pageSchema>
-export type DiscoveryFilters = { q?: string; exact?: string; packages?: string; category?: string; location?: string; event?: string; date?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed'; page?: number }
+export type DiscoveryFilters = { q?: string; exact?: string; packages?: string; category?: string; location?: string; event?: string; date?: string; min_price?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed'; page?: number }
 
 async function get<T>(path: string, schema: z.ZodType<T>, params?: Record<string, string | number | boolean | undefined>) {
   try { return schema.parse((await api.get(path, { params })).data) } catch (error) { throw toApiError(error) }
@@ -91,7 +91,7 @@ export const discoveryKeys = {
 }
 export const cleanFilters = (filters: DiscoveryFilters) => ({
   q: filters.q || undefined, exact: (filters.q && filters.exact) || undefined, packages: filters.packages || undefined, category: filters.category || undefined, location: filters.location || undefined, event: filters.event || undefined, date: filters.date || undefined,
-  max_price: filters.max_price || undefined, guests: filters.guests || undefined, attr: filters.attr || undefined,
+  min_price: filters.min_price || undefined, max_price: filters.max_price || undefined, guests: filters.guests || undefined, attr: filters.attr || undefined,
   verified: filters.verified === '' ? undefined : filters.verified, sort: filters.sort || undefined,
   page: filters.page ?? 1, per_page: 12,
 })

@@ -139,7 +139,7 @@ function HeaderSearch() {
           label="Search foreventsPh"
           onSearch={search}
           placeholder="Search photographers, caterers, venues…"
-          className="h-11 w-full rounded-full border border-transparent bg-muted pr-4 pl-11 text-sm placeholder:text-muted-foreground focus:border-ring focus:bg-white"
+          className="h-11 w-full rounded-full border border-transparent bg-muted pr-4 pl-11 text-sm placeholder:text-muted-foreground outline-none focus:border-ring focus:bg-white"
         />
       </div>
     </form>

@@ -23,7 +23,7 @@ import { getFeatured } from '@/lib/public/featured'
 import { rememberResults } from '@/lib/public/search-session'
 import { getSpotlight } from '@/lib/public/spotlight'
 import { cardAlbum, feedItems, type FeedItem, type FeedPage } from '@/lib/public/feed'
-import { peso } from '@/lib/format/price'
+import { priceRangeLabel } from '@/lib/format/price'
 import { listEventTypes, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 import { scrollBehavior } from '@/lib/motion/reduced-motion'
 import { cn } from '@/lib/utils'
@@ -40,7 +40,7 @@ function ActiveFilters({ state }: { state: DiscoveryState }) {
     ['q', q && `“${q}”`],
     ['location', filters.location && !locked.location && `Serves ${name(locations.data, filters.location)}`],
     ['event', filters.event && name(events.data, filters.event)],
-    ['max_price', filters.max_price && `Up to ${peso(filters.max_price)}`],
+    ['price', priceRangeLabel(filters.min_price, filters.max_price)],
     ['verified', filters.verified && (filters.verified === '1' ? 'Verified' : 'Not verified')],
     ['packages', filters.packages && 'With packages'],
     ['guests', filters.guests && `${Number(filters.guests).toLocaleString('en-PH')} guests`],
@@ -50,7 +50,7 @@ function ActiveFilters({ state }: { state: DiscoveryState }) {
     <ul aria-label="Filters in use" className="flex flex-wrap gap-2 pb-4">
       {chips.map(({ key, label }) => (
         <li key={key}>
-          <button type="button" aria-label={key === 'q' ? `Remove search: ${q}` : `Remove filter: ${label}`} onClick={() => setParams(withParams({ [key]: '' }))} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-subtle px-4 text-sm font-semibold text-brand-strong hover:bg-brand/15 sm:min-h-9">
+          <button type="button" aria-label={key === 'q' ? `Remove search: ${q}` : `Remove filter: ${label}`} onClick={() => setParams(withParams(key === 'price' ? { min_price: '', max_price: '' } : { [key]: '' }))} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-subtle px-4 text-sm font-semibold text-brand-strong hover:bg-brand/15 sm:min-h-9">
             <span className="max-w-60 truncate">{label}</span><CloseIcon aria-hidden="true" className="size-4 shrink-0" />
           </button>
         </li>
@@ -141,8 +141,9 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
         <SortMenu value={sortValue} options={sortOptions} onChange={(value) => { setParams(withParams({ sort: value === sortDefault ? '' : value })); showFromTop() }} />
       </div>
       <div className="lg:flex lg:gap-8">
+        {/* The panel ends above Home's fixed footer bar. Its side padding keeps boxes and focus rings from being cut where it scrolls. */}
         {filtersOpen && (
-          <aside id="discovery-filters" ref={panelRef} aria-label="Filters" className="pb-6 lg:sticky lg:top-[calc(var(--header-height)+4rem)] lg:max-h-[calc(100dvh-var(--header-height)-4rem)] lg:w-[280px] lg:shrink-0 lg:self-start lg:overflow-y-auto [&_:is(a,button,input,select)]:scroll-mt-24">
+          <aside id="discovery-filters" ref={panelRef} aria-label="Filters" className="pb-6 lg:sticky lg:top-[calc(var(--header-height)+4rem)] lg:max-h-[calc(100dvh-var(--header-height)-7.5rem)] lg:-ml-1.5 lg:w-[292px] lg:shrink-0 lg:self-start lg:overflow-y-auto lg:px-1.5 [&_:is(a,button,input,select)]:scroll-mt-24">
             <FilterSidebar
               values={state.sidebarValues}
               locked={Object.keys(state.locked) as (keyof SidebarValues)[]}

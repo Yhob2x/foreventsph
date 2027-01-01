@@ -40,6 +40,7 @@ final class SearchQuery
         $intent = SearchIntent::parse($used, self::singular($corrected));
 
         $guess = null;
+        $left = [];
         foreach (array_slice($intent->unknown, 0, self::MAX_CORRECTIONS) as $unknown) {
             $at = array_search($unknown, self::singular($words), true);
             if ($at === false || mb_strlen($unknown) < 4 || SearchVocabulary::has($unknown) || self::suppliersWrite($unknown)) {
@@ -58,12 +59,27 @@ final class SearchQuery
                     $corrected[] = $near['word'];
                 } else {
                     $guess = [...($guess ?? []), $unknown => $near['word']];
+                    $left[] = $unknown;
                 }
+            } else {
+                $left[] = $unknown;
             }
         }
         if ($corrected !== []) {
             $used = implode(' ', $words);
             $intent = SearchIntent::parse($used, self::singular($corrected));
+        }
+        // Nobody matches the words as they are: the nearest spelling that does find someone is searched instead of asked about.
+        if ($left !== [] && ! self::findsSomeone($intent, $used)) {
+            $nearest = [];
+            foreach ($left as $unknown) {
+                $nearest[$unknown] = SearchVocabulary::closest($unknown, wide: true)['word'] ?? $unknown;
+            }
+            $near = implode(' ', array_map(fn (string $w): string => $nearest[SearchText::singular($w)] ?? $w, $words));
+            $nearIntent = SearchIntent::parse($near, self::singular([...$corrected, ...array_values($nearest)]));
+            if ($near !== implode(' ', $words) && self::findsSomeone($nearIntent, $near)) {
+                return new self($typed, $near, $nearIntent);
+            }
         }
         $suggestion = $guess === null ? null : implode(' ', array_map(fn (string $w): string => $guess[SearchText::singular($w)] ?? $w, $words));
 
@@ -155,6 +171,11 @@ final class SearchQuery
             // The step changes with the day as well: a fixed step only turned the same circle, so its neighbours always had the same order.
             ->orderByRaw('(suppliers.id * ? + ?) % 1009', [1 + $day * 271 % 1008, $day * 271 % 1009])
             ->orderBy('suppliers.id');
+    }
+
+    private static function findsSomeone(SearchIntent $intent, string $words): bool
+    {
+        return Supplier::query()->publiclyEligible()->tap(fn (Builder $q) => $intent->apply($q, $words))->exists();
     }
 
     /** A word some public supplier uses is no mistake. */

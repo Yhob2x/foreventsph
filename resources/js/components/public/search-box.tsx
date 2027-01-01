@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react'
 import { ClockIcon, MapPinIcon, SearchIcon, TagsIcon, TrendUpIcon, type DafynIcon } from 'dafyn'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { getSuggestions, type SearchSuggestions } from '@/lib/public/search'
-import { clearRecentSearches, recentSearches } from '@/lib/public/search-session'
+import { clearRecentSearches, recentSearches, rememberSupplier, type RecentSearch } from '@/lib/public/search-session'
 import { cn } from '@/lib/utils'
 
 type Supplier = SearchSuggestions['suppliers'][number]
@@ -12,7 +12,7 @@ type Option = { key: string; label: string; pick: () => void } & ({ icon: DafynI
 type Group = { label: string; options: Option[] }
 
 /**
- * Search field with suggestions (WP-9.8): recent and popular searches while empty; words, categories and suppliers while
+ * Search field with suggestions (WP-9.8): recent searches and suppliers, and popular searches, while empty; words, categories and suppliers while
  * typing. Follows the ARIA combobox pattern: arrow keys choose, Enter opens, Escape closes. It stands inside a form, so
  * Enter without a choice submits that form as before, also when the suggestions never arrive.
  */
@@ -32,7 +32,7 @@ export function SearchBox({ id, label, placeholder, defaultValue = '', className
   const [asked, setAsked] = useState(defaultValue.trim())
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
-  const [recent, setRecent] = useState<string[]>([])
+  const [recent, setRecent] = useState<RecentSearch[]>([])
   const input = useRef<HTMLInputElement>(null)
   const listId = useId()
 
@@ -63,6 +63,7 @@ export function SearchBox({ id, label, placeholder, defaultValue = '', className
     setActive(-1)
   }
   const searchFor = (term: string, icon: DafynIcon, group: string): Option => ({ key: `${group}:${term}`, label: term, icon, pick: () => { setText(term); onSearch(term) } })
+  const openSupplier = (supplier: Supplier): Option => ({ key: `supplier:${supplier.slug}`, label: supplier.name, supplier, pick: () => { rememberSupplier(supplier); router.visit(`/suppliers/${supplier.slug}`) } })
   // Popular searches answer an empty box only; right after the first letters they are still the last answer.
   const data = suggestions.data
   const popular = (data?.popular ?? []).filter((term) => !recent.includes(term))
@@ -70,10 +71,10 @@ export function SearchBox({ id, label, placeholder, defaultValue = '', className
     ? [
         { label: 'Searches', options: (data?.terms ?? []).map((term) => searchFor(term, SearchIcon, 'term')) },
         { label: 'Categories', options: (data?.categories ?? []).map((c) => ({ key: `category:${c.slug}`, label: c.name, icon: TagsIcon, pick: () => router.visit(categoryHref(c.slug)) })) },
-        { label: 'Suppliers', options: (data?.suppliers ?? []).map((s) => ({ key: `supplier:${s.slug}`, label: s.name, supplier: s, pick: () => router.visit(`/suppliers/${s.slug}`) })) },
+        { label: 'Suppliers', options: (data?.suppliers ?? []).map(openSupplier) },
       ]
     : [
-        { label: 'Recent searches', options: recent.map((term) => searchFor(term, ClockIcon, 'recent')) },
+        { label: 'Recent searches', options: recent.map((item) => (typeof item === 'string' ? searchFor(item, ClockIcon, 'recent') : openSupplier(item))) },
         { label: 'Popular searches', options: popular.map((term) => searchFor(term, TrendUpIcon, 'popular')) },
       ]
   ).filter((group) => group.options.length > 0)

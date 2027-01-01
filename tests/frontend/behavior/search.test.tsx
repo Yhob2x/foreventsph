@@ -28,6 +28,7 @@ const address = (router: { state: { location: { search: string } } }) => Object.
 
 beforeEach(() => {
   vi.clearAllMocks()
+  localStorage.clear()
   suppliers([bloom], info)
   suggest({})
   vi.mocked(feed.getFeed).mockResolvedValue({ data: [], meta: { next_cursor: null, per_page: 24 } })
@@ -117,6 +118,40 @@ describe('Suggestions while typing (WP-9.8)', () => {
     const row = await screen.findByRole('option', { name: 'Photo House' })
     expect(row.querySelector('img')).toHaveAttribute('src', '/storage/logo.webp')
     expect(row).toHaveTextContent(/^Photo House$/)
+  })
+
+  it('keeps a supplier opened from the suggestions among the recent searches', async () => {
+    const photoHouse = { slug: 'photo-house', name: 'Photo House', category: 'Photography', location: null, logo_url: null }
+    suggest({ suppliers: [photoHouse] })
+    rememberSearch('lights')
+    const first = renderRoute('/')
+    await userEvent.type(await box(), 'photo')
+    await userEvent.click(await screen.findByRole('option', { name: /Photo House/ }))
+    expect(recentSearches()).toEqual([photoHouse, 'lights'])
+    first.unmount()
+
+    suggest({})
+    const { router } = renderRoute('/')
+    await userEvent.click(await box())
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Recent searches' })).getByRole('option', { name: /Photo House/ }))
+    expect(router.state.location.pathname).toBe('/suppliers/photo-house')
+    expect(recentSearches()).toEqual([photoHouse, 'lights'])
+  })
+
+  it('remembers the right spelling of a misspelled search, once', async () => {
+    rememberSearch('photography')
+    rememberSearch('lights')
+    renderRoute('/?view=suppliers')
+    await userEvent.type(await box(), 'photograpy{Enter}')
+    await waitFor(() => expect(recentSearches()).toEqual(['photography', 'lights']))
+  })
+
+  it('remembers the suggested spelling once it is chosen', async () => {
+    suppliers([bloom], { ...info, query: 'photgrafo', used: 'photgrafo', corrected: false, suggestion: 'photographer' })
+    renderRoute('/?view=suppliers')
+    await userEvent.type(await box(), 'photgrafo{Enter}')
+    await userEvent.click(await screen.findByRole('link', { name: 'photographer' }))
+    expect(recentSearches()).toEqual(['photographer'])
   })
 
   it('searches the typed words when suggestions never arrive', async () => {

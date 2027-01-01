@@ -1,3 +1,5 @@
+import type { SearchSuggestions } from '@/lib/public/search'
+
 /**
  * What this browser remembers about searching (WP-9.8). Recent searches stay on the device and are never sent anywhere.
  * The last search's token goes with a profile visit or an inquiry, so search quality can be measured; it names the
@@ -24,15 +26,37 @@ function write(storage: () => Storage, key: string, value: unknown) {
   }
 }
 
-export function recentSearches(): string[] {
+type Supplier = SearchSuggestions['suppliers'][number]
+/** Words that were searched, or a supplier opened from the suggestions. */
+export type RecentSearch = string | Supplier
+
+const isRecent = (item: unknown): item is RecentSearch =>
+  typeof item === 'string' || (typeof (item as Supplier | null)?.slug === 'string' && typeof (item as Supplier).name === 'string')
+const sameSearch = (a: RecentSearch, b: RecentSearch) =>
+  typeof a === 'string' ? typeof b === 'string' && a.toLowerCase() === b.toLowerCase() : typeof b !== 'string' && a.slug === b.slug
+
+export function recentSearches(): RecentSearch[] {
   const saved = read<unknown>(() => localStorage, RECENT, [])
-  return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === 'string').slice(0, MAX_RECENT) : []
+  return Array.isArray(saved) ? saved.filter(isRecent).slice(0, MAX_RECENT) : []
 }
+
+const remember = (item: RecentSearch) =>
+  write(() => localStorage, RECENT, [item, ...recentSearches().filter((other) => !sameSearch(other, item))].slice(0, MAX_RECENT))
 
 export function rememberSearch(text: string) {
   const term = text.trim()
   if (term.length < 2) return
-  write(() => localStorage, RECENT, [term, ...recentSearches().filter((item) => item.toLowerCase() !== term.toLowerCase())].slice(0, MAX_RECENT))
+  remember(term)
+}
+
+export const rememberSupplier = (supplier: Supplier) => remember(supplier)
+
+/** Puts the right spelling in the place of a misspelled recent search. A search that is not in the list is not added. */
+export function correctRecentSearch(typed: string, right: string) {
+  const recent = recentSearches()
+  if (!recent.some((item) => sameSearch(item, typed))) return
+  const fixed = recent.map((item) => (sameSearch(item, typed) ? right : item))
+  write(() => localStorage, RECENT, fixed.filter((item, at) => fixed.findIndex((other) => sameSearch(other, item)) === at))
 }
 
 export const clearRecentSearches = () => write(() => localStorage, RECENT, [])

@@ -33,6 +33,7 @@ class SupplierDiscoveryController extends Controller
             'event' => ['sometimes', 'string', 'max:160'],
             // Leaves out suppliers who marked this date as taken (BR-097).
             'date' => ['bail', 'sometimes', 'date_format:Y-m-d'],
+            'min_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
             'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
             'verified' => ['sometimes', 'boolean'],
             'packages' => ['sometimes', 'boolean'],
