@@ -45,7 +45,7 @@ export function BestOfMonthPage({ title, label, entries, categories }: Props) {
       <section className="pt-6 pb-8">
         <Link href="/" className="inline-flex min-h-11 items-center text-sm text-brand-strong underline">All work</Link>
         <p className="mt-2 text-sm font-semibold text-muted-foreground">Best of the month</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
         <p className="mt-3 max-w-2xl text-muted-foreground">Ranked by appreciations from foreventsPh members during {label}. Rankings are never paid for.</p>
       </section>
       {entries.length === 0 ? (

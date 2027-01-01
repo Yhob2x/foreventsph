@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as rankingApi from '@/lib/admin/monthly-ranking-api'
+import { router } from '../support/inertia'
 import { AdminBestOfMonthPage } from '@/pages/admin/best-of-month'
 import { BestOfMonthPage } from '@/pages/public/best-of-month'
 import { Toaster } from '@/components/ui/toaster'
@@ -43,6 +44,7 @@ describe('Admin Best of the month', () => {
     api.restoreWork.mockReset().mockResolvedValue(draft)
     api.unpublishRanking.mockReset().mockResolvedValue(draft)
     api.publishRanking.mockReset().mockResolvedValue(published)
+    router.visit('/admin/best-of?month=2026-11') // without it the page opens last month, which moves with the calendar
     api.getMonthlyRecap.mockReset().mockResolvedValue({ month: '2026-11', best_of: null, leaders: [], caption: '' })
   })
 

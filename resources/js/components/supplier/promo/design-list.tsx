@@ -63,7 +63,7 @@ export function DesignList({ businessId, slug, studio, go }: { businessId: strin
       {download.isError && <FormAlert error={toApiError(download.error)} />}
       <p role="status" className="text-sm empty:hidden">{download.isPending ? 'Preparing your picture…' : download.isSuccess ? 'Picture downloaded.' : ''}</p>
       {designs.data.length === 0 ? (
-        <div className="flex flex-col items-center rounded-lg border border-dashed border-border px-6 py-12 text-center">
+        <div className="flex flex-col items-center rounded-lg bg-muted px-6 py-12 text-center">
           <ImagesIcon aria-hidden="true" className="size-8 text-muted-foreground" />
           <h3 className="mt-3 text-lg font-semibold">No saved designs yet</h3>
           <p className="mt-1 text-sm text-muted-foreground">Pick a template, add your details and save it. It then waits here for you.</p>

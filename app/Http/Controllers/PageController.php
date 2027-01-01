@@ -164,7 +164,7 @@ class PageController extends Controller
             'description' => "Browse published event suppliers serving {$data['name']}.",
             'url' => url('/locations/'.rawurlencode($location->slug)),
             'noindex' => LandingPages::businesses($location) === 0,
-        ])->withViewData('preload', $request->query() !== [] ? [] : ['/api/v1/portfolio?location='.rawurlencode($location->slug).'&per_page=24']);
+        ])->withViewData('preload', $request->query() !== [] ? [] : ['/api/v1/suppliers?location='.rawurlencode($location->slug).'&page=1&per_page=12']);
     }
 
     /** One service in one town (WP-5.2). It opens for every open town and active category; search engines get it from LandingPages::minimum(). */

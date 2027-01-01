@@ -140,9 +140,9 @@ export function TemplateLibrary({ businessId, studio, go }: { businessId: string
       </p>
 
       {all.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border px-6 py-12 text-center text-muted-foreground">No templates are available yet.</p>
+        <p className="rounded-lg bg-muted px-6 py-12 text-center text-muted-foreground">No templates are available yet.</p>
       ) : found.length === 0 ? (
-        <div className="flex flex-col items-center rounded-lg border border-dashed border-border px-6 py-12 text-center">
+        <div className="flex flex-col items-center rounded-lg bg-muted px-6 py-12 text-center">
           <SearchIcon aria-hidden="true" className="size-8 text-muted-foreground" />
           <h3 className="mt-3 text-lg font-semibold">No templates match</h3>
           <p className="mt-1 text-sm text-muted-foreground">Try another word or category.</p>

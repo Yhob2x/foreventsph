@@ -128,13 +128,13 @@ describe('public homepage',()=>{
   const scrollTo=vi.spyOn(window,'scrollTo').mockImplementation(()=>{})
   const {router}=renderRoute('/?q=photographer')
   await waitFor(()=>expect(feedMock).toHaveBeenCalled())
-  await user.click(screen.getByRole('link',{name:'Explore'}))
+  await user.click(within(screen.getByRole('navigation',{name:'Main navigation'})).getByRole('link',{name:'Explore'}))
   await waitFor(()=>expect(router.state.location.search).toBe(''))
   const homeCalls=()=>feedMock.mock.calls.filter(c=>!c[2]?.filters?.q).length
   await waitFor(()=>expect(homeCalls()).toBeGreaterThan(0))
   const before=homeCalls()
   // A second click while already on / still reloads, as Behance's Explore does.
-  await user.click(screen.getByRole('link',{name:'Explore'}))
+  await user.click(within(screen.getByRole('navigation',{name:'Main navigation'})).getByRole('link',{name:'Explore'}))
   await waitFor(()=>expect(homeCalls()).toBeGreaterThan(before))
   expect(scrollTo).toHaveBeenCalledWith(0,0)
   scrollTo.mockRestore()

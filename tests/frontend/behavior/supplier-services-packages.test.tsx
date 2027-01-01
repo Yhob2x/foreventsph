@@ -114,7 +114,7 @@ describe('supplier services and packages', () => {
     // Opens as a tab of the supplier's own profile, under the same header.
     expect(router.state.location.pathname).toBe('/supplier/test-supplier/services')
     expect(screen.getByRole('heading', { level: 1, name: 'Test Supplier' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Services' })).toHaveAttribute('aria-current', 'page')
+    expect(within(screen.getByRole('navigation', { name: 'Your profile' })).getByRole('link', { name: 'Services' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText(/No services yet/)).toBeInTheDocument()
     expect(screen.getByText(/No packages added yet/)).toBeInTheDocument()
   })

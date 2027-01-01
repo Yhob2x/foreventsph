@@ -5,7 +5,7 @@ import type { PageMeta } from '@/lib/admin/review-api'
 
 export function EmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="grid justify-items-center gap-3 rounded-lg border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">
+    <div className="grid justify-items-center gap-3 rounded-lg bg-muted px-5 py-10 text-center text-sm text-muted-foreground">
       <InboxIcon aria-hidden="true" className="size-6" />
       <p className="max-w-prose">{children}</p>
       {action}

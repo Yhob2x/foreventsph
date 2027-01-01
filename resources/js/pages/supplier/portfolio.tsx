@@ -327,12 +327,12 @@ export function SupplierPortfolioPage() {
                       <Button type="button" variant="ghost" className={control} onClick={() => setSharing(item.id)}>Share</Button>
                     )}
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-1">
+                  <div className="flex items-center justify-between gap-1">
                     {/* aria-disabled, not disabled: that would drop the keyboard focus on every move. */}
                     <div className="flex gap-1">
                       <Button type="button" variant="outline" size="icon" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === 0 || reorder.isPending} onClick={() => move(item, index - 1)} aria-label={`Move ${itemName(item, index)} up`}><ArrowUpIcon aria-hidden="true" /></Button>
                       <Button type="button" variant="outline" size="icon" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === items.length - 1 || reorder.isPending} onClick={() => move(item, index + 1)} aria-label={`Move ${itemName(item, index)} down`}><ArrowDownIcon aria-hidden="true" /></Button>
-                      <Button type="button" variant="ghost" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === 0 || reorder.isPending} onClick={() => move(item, 0)}>Move to first<span className="sr-only">: {itemName(item, index)}</span></Button>
+                      <Button type="button" variant="ghost" className={`${control} aria-disabled:opacity-50`} aria-disabled={index === 0 || reorder.isPending} onClick={() => move(item, 0)} aria-label={`Move to first: ${itemName(item, index)}`}><span className="max-sm:hidden">Move to first</span><span className="sm:hidden">First</span></Button>
                     </div>
                     <Button type="button" variant="ghost" className={`${control} text-destructive hover:bg-destructive/10 hover:text-destructive`} onClick={() => { remove.reset(); setDeleting(item) }}>Delete</Button>
                   </div>

@@ -26,7 +26,7 @@ export function HomeHero({ photos, ...text }: SlideProps & { photos: string[] })
   return (
     <>
       {/* Phones look at the middle of a swag, where two photos hang; wider screens at the knot between two. */}
-      <div aria-hidden="true" className={cn('relative left-1/2 w-[1920px] shrink-0 -translate-x-[720px] @2xl:-translate-x-1/2', photos.length > 0 ? 'h-[260px]' : 'h-[150px]')}>
+      <div aria-hidden="true" className={cn('relative left-1/2 w-[1920px] shrink-0 -translate-x-[720px] @2xl:-translate-x-1/2', photos.length > 0 ? 'h-[236px]' : 'h-[136px]')}>
         {/* A second, paler line behind the first gives the garland depth. */}
         <svg width="1920" height="150" viewBox="0 0 1920 150" fill="none" className="absolute inset-0 opacity-35">
           {[-1, 0, 1, 2, 3].flatMap((s) => Array.from({ length: 7 }, (_, i) => {
@@ -44,14 +44,14 @@ export function HomeHero({ photos, ...text }: SlideProps & { photos: string[] })
           <path d={SWAGS.map((s) => `M${s * SWAG} 0Q${(s + 0.5) * SWAG} ${2 * SAG} ${(s + 1) * SWAG} 0`).join('')} stroke="#0b5750" strokeWidth="1.5" />
         </svg>
         {hung.map(([x, thread, tilt], i) => (
-          <div key={photos[i]} className="absolute origin-top" style={{ left: x - 64, top: drop(x) + thread, rotate: `${tilt}deg` }}>
-            <div className="hero-sway h-40 w-32 origin-top overflow-hidden rounded-md border-4 border-white bg-muted shadow-md" style={{ animationDelay: `${i * 70}ms` }}>
+          <div key={photos[i]} className="absolute origin-top" style={{ left: x - 56, top: drop(x) + thread, rotate: `${tilt}deg` }}>
+            <div className="hero-sway h-34 w-28 origin-top overflow-hidden rounded-md border-4 border-white bg-muted shadow-md" style={{ animationDelay: `${i * 70}ms` }}>
               <FadeImage src={photos[i]} alt="" decoding="async" className="size-full object-cover" />
             </div>
           </div>
         ))}
       </div>
-      <HeroSlideText {...text} className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-4 pt-5 pb-5 text-center @2xl:px-6">
+      <HeroSlideText {...text} className="mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-4 pt-3 pb-4 text-center @2xl:px-6">
         <Button asChild className="h-11 px-6"><a href="#feed-heading">Explore work</a></Button>
         <Button asChild variant="outline" className="h-11 px-6"><Link href="/supplier/register">List your business</Link></Button>
       </HeroSlideText>

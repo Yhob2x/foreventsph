@@ -2,6 +2,22 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-01 - Fixes from the UX audit, tab bar and app install on phones (WP-9.41)
+
+Owner request. No migration; run `npm run build`.
+
+- **Phones, tab bar:** the main places are at the bottom of the screen. Guests: Explore, Packages, Get offers, Planner, Sign in. Customers: Explore, Plans, Inquiries, Saved, Account. Suppliers: Explore, Profile, Inquiries, Photos, Dashboard (before the business is online: Profile, Services, Photos, Account). Admins have none. A supplier's profile shows its Message button there, from the first screen on, and Topics its own buttons.
+- **Phones, install:** from the second page on, a bar offers to install foreventsPh. "Not now" hides it for 30 days. The header menus have **Install the app**. On iPhone and iPad it shows the steps, because Safari has no install button. A long press on the app's icon opens Find suppliers, My plans or Inquiries. Installing needs HTTPS (or localhost).
+- **Phones, other:** the topics page has two topics per row, the Work and Suppliers switch, the dots of the hero and supplier names are 44 px targets, and Delete stays in its row in Manage photos.
+- **Forms:** every form shows what is wrong under the field, in English, and goes to the first wrong field. Before, about 30 forms showed the browser's own bubble.
+- **Supplier profile:** Message supplier is under the business name on wide screens. A full profile pushed it below the first screen of a laptop.
+- **Home:** the hero is lower, so work shows on the first screen of a laptop. On phones the third slide has no picture.
+- **Header:** between 640 and 1279 px a menu button has the links the bar has no room for (Full packages, About). A long menu scrolls.
+- **Town pages** open on suppliers, as their heading says. The Google button is always in English.
+- **Same look:** page titles have one size and weight on most pages, and empty states share the grey panel.
+- **Accessibility:** the admin logo's name matches its text, and report tables can be scrolled with the keyboard.
+- **Test fixes:** two Best of the month tests and one event request test failed from 1 January 2027 on, because of fixed dates.
+
 ## 2026-12-31 - Supplier slide of the home hero redesigned (WP-9.40)
 
 - **Slide 2 is a photo wall:** rounded photos in columns that step up and down on white, paler toward the sides, with the supplier's name under each. It replaces the arch-shaped cards.

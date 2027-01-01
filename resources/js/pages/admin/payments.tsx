@@ -54,7 +54,7 @@ function SameReference({ payments }: { payments: AdminPayment['same_reference'] 
   )
 }
 /** The review page exists for every business, also a suspended one. */
-const business = (id: string, name: string) => <a href={publicationReviewUrl(id)} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{name}</a>
+const business = (id: string, name: string) => <a href={publicationReviewUrl(id)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-brand-strong underline">{name}</a>
 
 type FieldsProps = {
   title: string; description: ReactNode; fieldLabel: string; min?: number; max?: number; step?: string; /** Choices instead of a number. */ options?: { value: string; label: string }[]; initial: string; confirmLabel: string

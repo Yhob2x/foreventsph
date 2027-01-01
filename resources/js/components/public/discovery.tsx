@@ -127,12 +127,12 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
               <SearchBox key={rawQ} id="home-search" label="Search work and suppliers" defaultValue={rawQ} placeholder="Search photographers, caterers, lights…" onSearch={search} categoryHref={state.categoryHref} className="h-full min-w-0 flex-1 bg-transparent text-base text-ellipsis outline-none" />
             </div>
           </form>
-          <RadioGroup.Root aria-label="Show" value={view} onValueChange={(next) => { state.showView(next as typeof view); showResults() }} className="flex min-w-0 flex-1 shrink-0 gap-1 rounded-full bg-muted p-1 sm:flex-none sm:bg-transparent sm:p-0">
+          <RadioGroup.Root aria-label="Show" value={view} onValueChange={(next) => { state.showView(next as typeof view); showResults() }} className="flex min-w-0 flex-1 shrink-0 gap-1 rounded-full bg-muted sm:flex-none sm:bg-transparent">
             {(['work', 'suppliers'] as const).map((option) => (
               <RadioGroup.Item
                 key={option}
                 value={option}
-                className={cn('min-h-10 flex-1 rounded-full px-3 text-sm font-semibold transition-colors duration-150 sm:px-4', view === option ? 'border border-border bg-white' : 'text-muted-foreground hover:text-foreground')}
+                className={cn('min-h-11 flex-1 rounded-full px-3 text-sm font-semibold transition-colors duration-150 sm:min-h-10 sm:px-4', view === option ? 'border border-border bg-white' : 'text-muted-foreground hover:text-foreground')}
               >
                 {option === 'work' ? 'Work' : 'Suppliers'}
               </RadioGroup.Item>

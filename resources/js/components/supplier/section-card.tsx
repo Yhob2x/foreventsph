@@ -16,7 +16,7 @@ export function SectionCard({ id, title, description, plain, children }: { id: s
 
 /** The save button of a section in the Edit profile info window: in view while a long form scrolls. */
 export function SaveBar({ children }: { children: ReactNode }) {
-  return <div className="sticky bottom-0 z-10 -mx-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-popover px-5 py-3 sm:-mx-6 sm:px-6">{children}</div>
+  return <div className="sticky bottom-(--tab-bar) z-10 -mx-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-popover px-5 py-3 sm:-mx-6 sm:px-6">{children}</div>
 }
 
 /** Inline "Saved" confirmation next to a section's save button. */

@@ -177,6 +177,24 @@ select:not([multiple], [size]) {
   html:has([data-bottom-bar]) {
     scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
+  body:has([data-bottom-bar].fixed) {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Room for the tab bar on phones (components/layout/tab-bar.tsx). None where a page has its own bar at the bottom, and none inside a dialog, which covers it. */
+:root,
+[role="dialog"] {
+  --tab-bar: 0px;
+}
+@media (width < 40rem) {
+  :root:has([data-tab-bar]):not(:has([data-bottom-bar])) {
+    --tab-bar: calc(3.5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(var(--tab-bar) + 0.5rem) !important; /* over the value Home sets for its footer */
+  }
+  :root:has([data-bottom-bar]) [data-tab-bar] {
+    display: none;
+  }
 }
 
 /* Loading shapes (components/skeletons.tsx): a soft light passes from left to right. */

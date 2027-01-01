@@ -109,7 +109,7 @@ Light theme only [R]. Dark mode is deferred: the portfolio-first white canvas is
   - Buttons and inputs: `rounded-lg`. Panels and cards: `rounded-xl`. Images inside cards: `rounded-lg`. Pills and badges: `rounded-full`.
 - Borders: 1px `border-border` is the default separation method. Prefer dividers and whitespace to boxes.
 - Shadows: **none** on resting cards. `shadow-sm` only for floating layers (dropdowns, popovers, sticky mobile CTA bar), `shadow-lg` only for dialogs.
-- Elevation (z-index): content 0 · sticky header 30 · mobile bottom bar 30 · dropdown/popover 40 · dialog/sheet 50 · toast 60.
+- Elevation (z-index): content 0 · sticky header 30 · mobile bottom bar 20 · dropdown/popover 40 · dialog/sheet 50 · toast 60.
 
 ## 7. Core components
 
@@ -135,7 +135,7 @@ All built on shadcn/ui (Radix primitives, `radix-nova` style) and restyled only 
 ## 8. Navigation patterns and responsive menus
 
 - **Public header (implemented shell):** wordmark left; primary links (Explore, Categories, Event request [Phase 2], For suppliers) center or right on ≥ `lg`; account entry right. Height 64px, bottom border, no shadow. On mobile: wordmark + search icon + menu button opening a Sheet.
-- **Mobile bottom bar [R]:** Home · Explore · Saved · Account (customer). Supplier and admin use their own navigation. Respect safe-area insets (`pb-[env(safe-area-inset-bottom)]`).
+- **Mobile bottom bar (WP-9.41, below 640 px):** guests Explore · Packages · Get offers · Planner · Sign in; customers Explore · Plans · Inquiries · Saved · Account; suppliers Explore · Profile · Inquiries · Photos · Dashboard. Admins use their own navigation. A page with its own bar at the bottom marks it `data-bottom-bar` and shows that one instead. Anything else that sticks to the bottom stands on `bottom-(--tab-bar)`. Respect safe-area insets (`pb-[env(safe-area-inset-bottom)]`).
 - **Supplier:** no sidebar; site top bar plus profile tabs (§11, owner decision 2026-12-20).
 - **Admin:** left sidebar (≥ `lg`, 256px, `bg-sidebar`), collapsible to icons; top bar with global search; on mobile the sidebar becomes a Sheet.
 - **Breadcrumbs** on deep pages (Category → Supplier; Dashboard → Portfolio → Album).

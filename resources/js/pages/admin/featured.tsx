@@ -127,7 +127,7 @@ export function AdminFeaturedPage() {
               <Row key={placement.id}>
                 <RowHeader>
                   <span className="grid gap-1">
-                    <a href={`/suppliers/${placement.supplier.slug}`} target="_blank" rel="noreferrer" className="font-medium text-brand-strong underline">{placement.supplier.name}</a>
+                    <a href={`/suppliers/${placement.supplier.slug}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-brand-strong underline">{placement.supplier.name}</a>
                     {placement.week && <span className="text-xs font-normal text-muted-foreground">Bought by the supplier</span>}
                     {placement.week === 'waiting' ? <StatusPill status="pending" label="Waiting for payment check" /> : placement.showing === false
                       ? <><StatusPill status="inactive" label="Not showing" /><span className="text-xs font-normal text-muted-foreground">Plan ended, business not public, or it left this category or place.</span></>

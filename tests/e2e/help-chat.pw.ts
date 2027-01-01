@@ -6,7 +6,9 @@ test('E2E-28 a visitor asks for help and gets the answer of an administrator', a
   const email = `visitor-${project.name}@example.test`
   await stubExternal(page)
   await page.goto('/')
-  await page.getByRole('contentinfo').getByRole('button', { name: 'Help' }).click()
+  // Home on a phone has the tab bar in place of the footer, so Help is in the menu.
+  if (project.name === 'phone') await page.getByRole('button', { name: 'Menu' }).click()
+  await (project.name === 'phone' ? page.getByRole('banner') : page.getByRole('contentinfo')).getByRole('button', { name: 'Help' }).click()
   const help = page.getByRole('dialog', { name: 'Help' })
   await help.getByText('Is it free for customers?').click()
   await expect(help.getByText(/You pay the supplier for their service/)).toBeVisible()

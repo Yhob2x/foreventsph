@@ -134,7 +134,7 @@ class PageRoutesTest extends TestCase
         $photo->forceFill(['curated_at' => now()])->save();
         $this->assertSame(['/api/v1/portfolio?curated=1&per_page=12', '/api/v1/portfolio?per_page=24', '/api/v1/categories'], $preloads('/'));
         $this->assertSame(['/api/v1/portfolio?category=photography&per_page=24'], $preloads('/categories/photography'));
-        $this->assertSame(['/api/v1/portfolio?location=kabankalan-city&per_page=24'], $preloads('/locations/kabankalan-city'));
+        $this->assertSame(['/api/v1/suppliers?location=kabankalan-city&page=1&per_page=12'], $preloads('/locations/kabankalan-city'));
         $this->assertSame(["/api/v1/suppliers/{$supplier->slug}"], $preloads("/suppliers/{$supplier->slug}"));
 
         // Another view, filter or a signed-in visitor's own topics ask for something else.

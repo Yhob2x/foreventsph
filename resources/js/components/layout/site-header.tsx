@@ -1,9 +1,10 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { BellIcon, LogOutIcon, MenuIcon, SearchIcon } from 'dafyn'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, router, usePage } from '@inertiajs/react'
 import { formatDateTime } from '@/lib/admin/format'
 import { HelpButton } from '@/components/help/help-dialog'
+import { InstallItem } from '@/components/layout/install-app'
 import { BrandWordmark } from '@/components/layout/brand-wordmark'
 import { SearchBox } from '@/components/public/search-box'
 import { Loading, SkeletonText } from '@/components/skeletons'
@@ -11,6 +12,7 @@ import { useActiveBusiness } from '@/hooks/use-active-business'
 import { useBusiness } from '@/hooks/use-business'
 import { usePageUrl } from '@/hooks/use-search-params'
 import { useMe } from '@/hooks/use-me'
+import { useStartOver } from '@/hooks/use-start-over'
 import { useMarkRead, useUnreadCount } from '@/hooks/use-notifications'
 import { OfflineBar } from '@/components/layout/offline-bar'
 import { SIGN_OUT_FAILED, useSignOut } from '@/hooks/use-sign-out'
@@ -87,7 +89,7 @@ function HeaderMenu({ label, trigger, className = '', buttonClass = avatarButton
           setOpen(false)
           // Help opens over the page: when it closes, focus comes back here, because its own item is gone by then.
           if ((event.target as Element).closest('[aria-haspopup=dialog]')) button.current?.focus()
-        }} className={`absolute right-0 z-40 mt-2 rounded-lg border border-border bg-white p-2 shadow-md animate-in fade-in-0 slide-in-from-top-0.5 duration-150 ${panelClass}`}>
+        }} className={`absolute right-0 z-40 mt-2 max-h-[calc(100dvh-var(--header-height)-var(--tab-bar)-1rem)] overflow-y-auto overscroll-contain rounded-lg border border-border bg-white p-2 shadow-md animate-in fade-in-0 slide-in-from-top-0.5 duration-150 ${panelClass}`}>
           {children}
         </div>
       )}
@@ -109,7 +111,7 @@ function AccountMenu({ trigger, signOutTo, children }: { trigger: ReactNode; sig
         </button>
       </HeaderMenu>
       {signOut.isError && (
-        <div className="fixed inset-x-4 bottom-20 z-50 mx-auto flex max-w-md items-center gap-3 rounded-lg border border-destructive/30 bg-white py-1 pr-1 pl-4 shadow-md">
+        <div className="fixed inset-x-4 bottom-[calc(var(--tab-bar)+1.5rem)] z-50 mx-auto flex max-w-md items-center gap-3 rounded-lg border border-destructive/30 bg-white py-1 pr-1 pl-4 shadow-md">
           <p role="alert" className="flex-1 py-2 text-sm text-destructive">{SIGN_OUT_FAILED}</p>
           <button type="button" onClick={signOut.reset} className="min-h-11 rounded-md px-3 text-sm font-semibold hover:bg-muted">Close</button>
         </div>
@@ -128,7 +130,7 @@ function HeaderSearch() {
     <form
       role="search"
       onSubmit={(event) => { event.preventDefault(); search(String(new FormData(event.currentTarget).get('q') ?? '')) }}
-      className="hidden flex-1 md:block md:max-w-xl"
+      className="hidden flex-1 lg:block lg:max-w-xl"
     >
       <div className="relative">
         <SearchIcon aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -257,8 +259,12 @@ function SupplierAccount() {
         <Link href="/account/notifications" className={menuItem}>Notifications</Link>
         <Link href="/account/support" className={menuItem}>Support tickets</Link>
         <Link href="/account#settings" className={menuItem}>Account settings</Link>
+        <hr className="my-2 border-border" />
+        <Link href="/event-planner" className={`${menuItem} lg:hidden`}>Event planner</Link>
+        <Link href="/full-packages" className={`${menuItem} xl:hidden`}>Full packages</Link>
         <HelpButton className={menuItem} />
         <Link href="/about" className={`${menuItem} sm:hidden`}>About foreventsPh</Link>
+        <InstallItem className={menuItem} />
       </AccountMenu>
     </>
   )
@@ -282,8 +288,12 @@ function CustomerAccount({ name }: { name: string }) {
       <Link href="/account/notifications" className={menuItem}>Notifications</Link>
       <Link href="/account/support" className={menuItem}>Support tickets</Link>
       <Link href="/account#settings" className={menuItem}>Account settings</Link>
+      <hr className="my-2 border-border" />
+      <Link href="/event-planner" className={`${menuItem} sm:hidden`}>Event planner</Link>
+      <Link href="/full-packages" className={`${menuItem} xl:hidden`}>Full packages</Link>
       <HelpButton className={menuItem} />
       <Link href="/about" className={`${menuItem} lg:hidden`}>About foreventsPh</Link>
+      <InstallItem className={menuItem} />
       <hr className="my-2 border-border" />
       <Link href="/supplier/register" className={menuItem}>List your business</Link>
     </AccountMenu>
@@ -317,13 +327,7 @@ export function SiteHeader() {
   const { component } = usePage()
   const isSupplier = !!me?.roles.includes('supplier')
   const isAdmin = !!me && (me.roles.includes('admin') || me.roles.includes('super_admin'))
-  const queryClient = useQueryClient()
-  // Links to Home start over, as Behance's Explore does: back to the top and a fresh first page
-  // of work, even when the visitor is already on / (where the link alone would do nothing).
-  const startOver = () => {
-    window.scrollTo(0, 0)
-    void queryClient.resetQueries({ queryKey: ['public-feed'] })
-  }
+  const startOver = useStartOver()
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-white">
@@ -340,7 +344,7 @@ export function SiteHeader() {
         {/* Discovery pages have their own search bar with filters; a second one beside it only raises the question which to use. */}
         {!['home', 'public/category', 'public/location'].includes(component) && <HeaderSearch />}
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
-          {/* Phones: the search pill is hidden, so offer a search icon (UI_UX_GUIDELINES §8). */}
+          {/* Below lg the bar has no room for the search pill, so offer a search icon (UI_UX_GUIDELINES §8). */}
           <Link
             href="/"
             onClick={(event) => {
@@ -349,7 +353,7 @@ export function SiteHeader() {
               event.preventDefault() // already on Home: go to its search box, keep the filters
               box.focus()
             }}
-            aria-label="Search" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted md:hidden">
+            aria-label="Search" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-muted lg:hidden">
             <SearchIcon aria-hidden="true" className="size-5" />
           </Link>
           {isSupplier ? (
@@ -360,17 +364,22 @@ export function SiteHeader() {
             <CustomerAccount name={me.name} />
           ) : (
             <>
-              <Link href="/sign-in" className="hidden min-h-11 items-center px-3 text-sm font-semibold hover:text-brand-strong sm:inline-flex">Sign in</Link>
+              <Link href="/sign-in" className="hidden min-h-11 items-center px-3 text-sm font-semibold hover:text-brand-strong md:inline-flex">Sign in</Link>
               {/* Below 360 px the bar has no room for it, so it moves into the menu. */}
               <Link href="/supplier/register" className={`hidden min-[360px]:inline-flex ${pill}`}>For suppliers</Link>
-              <HeaderMenu label="Menu" className="sm:hidden" buttonClass="flex size-11 items-center justify-center rounded-full hover:bg-muted" panelClass="w-56" trigger={<MenuIcon aria-hidden="true" className="size-5" />}>
-                <Link href="/sign-in" className={menuItem}>Sign in</Link>
+              {/* Below xl it holds the links the bar has no room for. */}
+              <HeaderMenu label="Menu" className="xl:hidden" buttonClass="flex size-11 items-center justify-center rounded-full hover:bg-muted" panelClass="w-56" trigger={<MenuIcon aria-hidden="true" className="size-5" />}>
+                <Link href="/sign-in" className={`${menuItem} md:hidden`}>Sign in</Link>
                 <Link href="/supplier/register" className={`${menuItem} min-[360px]:hidden`}>For suppliers</Link>
-                <Link href="/event-planner" className={menuItem}>Event planner</Link>
+                <Link href="/account/event-requests/new" className={menuItem}>Ask for offers</Link>
+                <Link href="/event-planner" className={`${menuItem} sm:hidden`}>Event planner</Link>
                 <Link href="/full-packages" className={menuItem}>Full packages</Link>
-                <Link href="/about" className={menuItem}>About foreventsPh</Link>
+                <Link href="/about" className={`${menuItem} lg:hidden`}>About foreventsPh</Link>
                 <HelpButton className={menuItem} />
                 <Link href="/contact" className={menuItem}>Contact</Link>
+                <InstallItem className={menuItem} />
+                <hr className="my-2 border-border sm:hidden" />
+                <div className="flex sm:hidden"><Link href="/terms" className={menuItem}>Terms</Link><Link href="/privacy" className={menuItem}>Privacy</Link></div>
               </HeaderMenu>
             </>
           )}

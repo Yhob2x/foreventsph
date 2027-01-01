@@ -197,12 +197,12 @@ class EventRequestsApiTest extends TestCase
 
     public function test_event_dates_follow_the_manila_calendar_day(): void
     {
-        // 2026-12-31 17:00 UTC is already 2027-01-01 in Manila.
-        $this->travelTo(Carbon::parse('2026-12-31 17:00:00', 'UTC'));
-        $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload(['event_date' => '2026-12-31']))
+        // 2035-12-31 17:00 UTC is already 2036-01-01 in Manila. Far ahead: the consent text starts when the test runs.
+        $this->travelTo(Carbon::parse('2035-12-31 17:00:00', 'UTC'));
+        $this->actingAs($this->customer)->postJson('/api/v1/me/event-requests', $this->payload(['event_date' => '2035-12-31']))
             ->assertStatus(422)->assertJsonValidationErrors('event_date', 'error.details');
-        $request = $this->submit(overrides: ['event_date' => '2027-01-01']);
-        EventRequest::whereKey($request->id)->update(['event_date' => '2026-12-31']);
+        $request = $this->submit(overrides: ['event_date' => '2036-01-01']);
+        EventRequest::whereKey($request->id)->update(['event_date' => '2035-12-31']);
 
         $this->artisan('event-requests:expire')->expectsOutput('Expired 1 event request(s).')->assertSuccessful();
         $this->assertSame(EventRequestStatus::Expired, $request->fresh()->status);

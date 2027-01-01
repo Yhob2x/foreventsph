@@ -355,7 +355,7 @@ function EditorForm({ businessId, slug, studio, go, template, design, start, onC
             name: profile.name, category: studio.categories[0]?.name ?? null, town: profile.town, url: profile.public ? supplierShareUrl(slug) : null,
           })} />
 
-          <div className="sticky bottom-0 z-10 -mx-1 grid gap-2 border-t border-border bg-background px-1 py-3">
+          <div className="sticky bottom-(--tab-bar) z-10 -mx-1 grid gap-2 border-t border-border bg-background px-1 py-3">
             {error && <FormAlert error={error} />}
             <p role="status" className="text-sm empty:hidden">{busy === 'save' ? 'Saving…' : busy ? 'Preparing your picture…' : note || (tooLong ? 'Shorten the marked texts before you save.' : dirty ? 'You have unsaved changes.' : '')}</p>
             <div className="flex flex-wrap gap-2">

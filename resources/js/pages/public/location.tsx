@@ -11,7 +11,7 @@ import { discoveryKeys, getLocation, type PublicLocation } from '@/lib/public/di
 /** Work and suppliers serving one place, with Home's toolbar and the location fixed (WP-2.3a). */
 export function LocationPage({ slug, location: initialData, services = [] }: { slug: string; /** Sent with the page, so the heading never waits. */ location?: PublicLocation; /** Services with a business here, most first (WP-5.2). */ services?: { slug: string; name: string; businesses: number }[] }) {
   const location = useQuery({ queryKey: discoveryKeys.location(slug), queryFn: () => getLocation(slug), enabled: !!slug, initialData })
-  const state = useDiscoveryState({ location: slug })
+  const state = useDiscoveryState({ location: slug }, 'suppliers') // as the heading says
   const feed = useWorkFeed(state)
   usePublicSeo(
     location.data?.name ? `Event suppliers in ${location.data.name}` : 'Suppliers by location',
@@ -34,7 +34,7 @@ export function LocationPage({ slug, location: initialData, services = [] }: { s
     <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
       <section className="pt-3 pb-4">
         <Link href="/" className="inline-flex min-h-11 items-center text-sm text-brand-strong underline">All work</Link>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">Suppliers serving {location.data?.name ?? '…'}</h1>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight">Suppliers serving {location.data?.name ?? '…'}</h1>
         {location.data?.parent && <p className="mt-2 text-muted-foreground">{location.data.parent.name}</p>}
         {services.length > 0 && (
           <nav aria-label={`Services in ${location.data?.name ?? 'this place'}`} className="mt-4">

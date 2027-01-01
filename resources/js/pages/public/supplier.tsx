@@ -365,8 +365,20 @@ export function SupplierPage({ slug, more, preview }: { slug: string; more?: Mor
           <p className="text-xs">Verified means we checked proof that the business really provides event services.</p>
         </div>
       )}
+      {/* Before the facts: a full profile pushed it below the first screen of a laptop (WP-9.41). */}
+      {canMessage && (
+        // Phones have the same button in the bar at the bottom.
+        <Button size="lg" className="mt-4 w-full max-lg:hidden" onClick={() => setInquiryOpen(true)}>
+          Message supplier
+        </Button>
+      )}
+      {own && (
+        <Button asChild size="lg" className="mt-4 w-full">
+          <Link href={`/supplier/${supplier.slug}`}>Edit your profile</Link>
+        </Button>
+      )}
       {(supplier.badges ?? []).some((badge) => badge.key !== 'verified') && (
-        <ul aria-label="Badges" className="mt-3 flex flex-wrap gap-x-1.5 gap-y-3">
+        <ul aria-label="Badges" className="mt-4 flex flex-wrap gap-x-1.5 gap-y-3">
           {(supplier.badges ?? []).filter((badge) => badge.key !== 'verified').map((badge) => <li key={badge.key}><BadgeChip badgeKey={badge.key} label={badge.label} description={badge.description} /></li>)}
         </ul>
       )}
@@ -386,17 +398,6 @@ export function SupplierPage({ slug, more, preview }: { slug: string; more?: Mor
         {supplier.base_location && <InfoRow icon={<MapPinIcon />}>{place(supplier.base_location)}</InfoRow>}
         {moreFacts('max-lg:hidden')}
       </ul>
-      {canMessage && (
-        // Phones have the same button in the bar at the bottom.
-        <Button size="lg" className="mt-6 w-full max-lg:hidden" onClick={() => setInquiryOpen(true)}>
-          Message supplier
-        </Button>
-      )}
-      {own && (
-        <Button asChild size="lg" className="mt-6 w-full">
-          <Link href={`/supplier/${supplier.slug}`}>Edit your profile</Link>
-        </Button>
-      )}
       {/* Stacked full-width actions, Behance profile pattern. */}
       {!preview && <div className="mt-4 flex gap-2 lg:mt-3 lg:flex-col lg:gap-3">
         <SaveButton slug={supplier.slug} variant="block" onNote={saveFailed} className={ACTION} />
@@ -646,9 +647,9 @@ export function SupplierPage({ slug, more, preview }: { slug: string; more?: Mor
         </p>
       )}
 
-      {/* Phones: stays at the bottom while the work is on screen, so the way to ask is never scrolled away. */}
+      {/* Phones: always at the bottom, from the first screen on. app.css keeps room for it below the footer. */}
       {canMessage && (
-        <div data-bottom-bar className="sticky bottom-0 z-20 -mx-4 mt-8 border-t border-border bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:hidden">
+        <div data-bottom-bar className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 lg:hidden">
           <Button size="lg" className="w-full" onClick={() => setInquiryOpen(true)}><span className="truncate">Message {supplier.name}</span></Button>
         </div>
       )}

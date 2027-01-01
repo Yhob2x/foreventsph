@@ -8,8 +8,8 @@ export function ContactPage() {
   usePageTitle('Contact')
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Contact</h1>
+    <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-16">
+      <h1 className="text-3xl font-semibold tracking-tight">Contact</h1>
       <h2 className="mt-8 text-lg font-semibold">Questions for a supplier</h2>
       <p className="mt-2 text-muted-foreground">Open the supplier’s profile and use the inquiry button to message them directly. Answers to inquiries you sent while signed in are in your account.</p>
       <div className="mt-4 flex flex-wrap gap-3">

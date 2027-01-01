@@ -71,7 +71,7 @@ function RepliesDialog({ businessId, name, onInsert, onClose }: Props & { onClos
               : (
                 <>
                   {!canUse && <ComesWithPro businessId={businessId} text={replies.length ? 'Your plan does not include saved replies now. You can still copy and delete the ones you have. They work again with Pro.' : 'Comes with Pro.'} />}
-                  {canUse && replies.length === 0 && <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">No saved replies yet. Start with the question customers ask most, such as your price or your free dates.</p>}
+                  {canUse && replies.length === 0 && <p className="rounded-lg bg-muted px-6 py-8 text-center text-sm text-muted-foreground">No saved replies yet. Start with the question customers ask most, such as your price or your free dates.</p>}
                   {replies.length > 0 && (
                     <ul className="divide-y divide-border border-y border-border">
                       {replies.map((reply) => (

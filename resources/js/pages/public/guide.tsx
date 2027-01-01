@@ -18,7 +18,7 @@ export function GuidePage({ guide, suppliers }: { guide: Guide & { body: string 
     <div className="mx-auto w-full max-w-5xl px-4 pt-6 pb-16 sm:px-6 lg:px-8">
       <article className="mx-auto max-w-[68ch]">
         <Link href="/guides" className="inline-flex min-h-11 items-center text-sm text-brand-strong underline">All guides</Link>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-balance wrap-anywhere sm:text-4xl">{guide.title}</h1>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-balance wrap-anywhere sm:text-4xl">{guide.title}</h1>
         <p className="mt-4 text-lg text-pretty text-muted-foreground wrap-anywhere">{guide.summary}</p>
         <GuideTopics guide={guide} className="mt-4" />
         <p className="mt-4 border-b border-border pb-6 text-sm text-muted-foreground">Updated {formatDate(guide.updated_at)}</p>

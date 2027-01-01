@@ -92,5 +92,5 @@ export function CompareHint({ count }: { count: number }) {
 /** The table is above a long list: on a phone a tick far below would seem to do nothing. */
 export function SeeSideBySide({ count, table }: { count: number; table: RefObject<HTMLElement | null> }) {
   if (count < 2) return null
-  return <Button type="button" size="lg" className="sticky bottom-4 z-10 justify-self-center shadow-md" onClick={() => { table.current?.focus({ preventScroll: true }); table.current?.scrollIntoView() }}>See {count} side by side</Button>
+  return <Button type="button" size="lg" className="sticky bottom-[calc(var(--tab-bar)+1rem)] z-10 justify-self-center shadow-md" onClick={() => { table.current?.focus({ preventScroll: true }); table.current?.scrollIntoView() }}>See {count} side by side</Button>
 }

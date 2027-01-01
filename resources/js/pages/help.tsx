@@ -15,8 +15,8 @@ export function HelpPage() {
   const count = topics.reduce((sum, topic) => sum + topic.items.length, 0)
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Help</h1>
+    <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-16">
+      <h1 className="text-3xl font-semibold tracking-tight">Help</h1>
       <label className="mt-6 block text-sm font-medium">
         Search the answers
         <Input type="search" value={text} onChange={(event) => setText(event.target.value)} placeholder="For example: refund, verified, photos" className="mt-1 h-11 font-normal" />

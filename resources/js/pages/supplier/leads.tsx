@@ -170,7 +170,7 @@ function LeadInbox() {
       ) : !list.data || (updating && leads.length === 0 && !lead) ? (
         <div className="mt-6"><SkeletonCards label="Loading leads…" className="lg:grid-cols-2" action={false} /></div>
       ) : leads.length === 0 && !lead && !selectedId ? (
-        <div className="mt-6 rounded-lg border border-border p-5 sm:p-6">
+        <div className="mt-6 rounded-lg bg-muted px-6 py-10 text-center">
           <h3 className="text-lg font-medium">{filter === 'all' ? 'No leads yet' : `No ${STATUS_LABEL[filter].toLowerCase()} leads`}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {filter === 'all' ? 'When a customer’s event request matches your services and area, it appears here.' : 'Leads with this status appear here.'}

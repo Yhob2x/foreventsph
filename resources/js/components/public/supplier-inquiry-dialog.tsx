@@ -316,7 +316,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className={labelClass}>Your name *
-                  <input name="contact_name" {...describe('contact_name')} required minLength={2} maxLength={150} autoComplete="name" defaultValue={draft.contact_name ?? me?.name ?? ''} className={fieldClass} />
+                  <input name="contact_name" {...describe('contact_name')} required data-missing="Enter your name." minLength={2} maxLength={150} autoComplete="name" defaultValue={draft.contact_name ?? me?.name ?? ''} className={fieldClass} />
                 </label>
                 {problem('contact_name')}
               </div>
@@ -404,7 +404,7 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
             </div>
             {supplier.inquiry_consent ? (
               <label className="flex items-start gap-3 text-sm text-muted-foreground">
-                <input name="consent" type="checkbox" required className="mt-0.5 size-5 shrink-0 accent-primary" />
+                <input name="consent" type="checkbox" required data-missing="Tick this box to send your inquiry." className="mt-0.5 size-5 shrink-0 accent-primary" />
                 <span>{supplier.inquiry_consent.replaceAll('{supplier_name}', supplier.name)}</span>
               </label>
             ) : <p role="alert" className="text-sm text-destructive">Inquiries are temporarily unavailable. Please try again later.</p>}

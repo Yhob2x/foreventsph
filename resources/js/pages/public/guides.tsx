@@ -16,10 +16,12 @@ export function GuidesPage({ guides = [] }: { guides?: Guide[] }) {
       <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Event guides</h1>
       <p className="mt-3 max-w-prose text-lg text-pretty text-muted-foreground">Help with planning an event in Negros, and suppliers for each part of it.</p>
       {guides.length === 0 ? (
-        <EmptyPanel title="No guides yet.">
-          <p className="mt-2 text-muted-foreground">You can already plan your event step by step.</p>
-          <Button asChild className="mt-5 h-11"><Link href="/event-planner">See the event planner</Link></Button>
-        </EmptyPanel>
+        <div className="mt-8">
+          <EmptyPanel title="No guides yet.">
+            <p className="mt-2 text-muted-foreground">You can already plan your event step by step.</p>
+            <Button asChild className="mt-5 h-11"><Link href="/event-planner">See the event planner</Link></Button>
+          </EmptyPanel>
+        </div>
       ) : (
         <ul className="mt-8 grid gap-5 md:grid-cols-2">
           {guides.map((guide) => (

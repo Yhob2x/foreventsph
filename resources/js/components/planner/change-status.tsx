@@ -12,9 +12,9 @@ export function ChangeStatus({ change: { note, error, clear } }: { change: PlanC
   return (
     <>
       {/* Always mounted so screen readers announce the text when it changes. */}
-      <p role="status" className={note ? 'pointer-events-none fixed inset-x-4 bottom-4 z-40 mx-auto w-fit max-w-md rounded-full bg-foreground px-5 py-2.5 text-center text-sm font-semibold text-white shadow-md' : 'sr-only'}>{note}</p>
+      <p role="status" className={note ? 'pointer-events-none fixed inset-x-4 bottom-[calc(var(--tab-bar)+1rem)] z-40 mx-auto w-fit max-w-md rounded-full bg-foreground px-5 py-2.5 text-center text-sm font-semibold text-white shadow-md' : 'sr-only'}>{note}</p>
       {error && (
-        <div className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-md items-center gap-3 rounded-lg border border-destructive/30 bg-white py-1 pr-1 pl-4 shadow-md">
+        <div className="fixed inset-x-4 bottom-[calc(var(--tab-bar)+1rem)] z-40 mx-auto flex max-w-md items-center gap-3 rounded-lg border border-destructive/30 bg-white py-1 pr-1 pl-4 shadow-md">
           <p role="alert" className="min-w-0 flex-1 py-2 text-sm text-destructive">Not saved. {error.message}</p>
           <button type="button" onClick={clear} className="min-h-11 rounded-md px-3 text-sm font-semibold hover:bg-muted">Close</button>
         </div>

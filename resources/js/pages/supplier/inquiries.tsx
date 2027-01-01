@@ -214,7 +214,7 @@ function InquiryInbox() {
         ) : inquiries.length === 0 && only ? (
           <p className="rounded-lg border border-border p-5 sm:p-6">This inquiry is no longer available.</p>
         ) : inquiries.length === 0 ? (
-          <div className="rounded-lg border border-border p-5 sm:p-6">
+          <div className="rounded-lg bg-muted px-6 py-10 text-center">
             <h3 className="text-lg font-medium">{filter === 'all' ? 'No inquiries yet' : filter === 'filtered' ? 'No filtered inquiries' : `No ${STATUS_LABEL[filter].toLowerCase()} inquiries`}</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               {filter === 'all' ? 'When a customer sends an inquiry, it appears here.' : held ? 'Inquiries that look like spam appear here.' : 'Inquiries with this status appear here.'}

@@ -188,8 +188,8 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
           Verified suppliers only
         </label>
       </Section>
-      {/* Below lg the panel sits above the results and fills the screen, so the way to them stays in view. Home (nothing locked) has a fixed bar of links below it. */}
-      <div className={cn('sticky z-10 bg-white py-3 lg:hidden', locked.length === 0 ? 'bottom-11' : 'bottom-0')}>
+      {/* Below lg the panel sits above the results and fills the screen, so the way to them stays in view. Home (nothing locked) has a fixed bar of links below it from sm; phones have the tab bar. */}
+      <div className={cn('sticky z-10 bg-white py-3 lg:hidden', 'bottom-(--tab-bar)', locked.length === 0 && 'sm:bottom-11')}>
         <Button type="button" className="h-11 w-full" onClick={onClose}>Show results</Button>
       </div>
     </div>

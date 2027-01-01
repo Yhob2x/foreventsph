@@ -65,19 +65,19 @@ function TopicPicker({ me }: { me: Me | null }) {
   const names = (categories.data ?? []).filter((c) => selected.includes(c.slug)).map((c) => c.name)
 
   return (
-    <div className="min-h-[calc(100dvh-4rem)] bg-muted px-4 py-8 sm:py-14">
-      <section className="mx-auto flex w-full max-w-4xl flex-col rounded-xl bg-white shadow-xl">
-        <header className="px-6 pt-8 sm:px-10 sm:pt-10">
+    <div className="min-h-[calc(100dvh-4rem)] bg-muted sm:px-4 sm:py-14">
+      <section className="mx-auto flex w-full max-w-4xl flex-col bg-white sm:rounded-xl sm:shadow-xl">
+        <header className="px-4 pt-6 sm:px-10 sm:pt-10">
           <h1 className="text-3xl font-semibold tracking-tight">What are you planning?</h1>
-          <p className="mt-2 text-lg text-muted-foreground">Pick one or more topics. We use them to show you work you will like first.</p>
+          <p className="mt-2 text-muted-foreground sm:text-lg">Pick one or more topics. We use them to show you work you will like first.</p>
         </header>
 
-        <div className="px-6 py-8 sm:px-10">
+        <div className="px-4 py-6 sm:px-10 sm:py-8">
           <FormAlert error={save.isError ? toApiError(save.error) : null} />
-          {loading && <SkeletonTiles label="Loading topics…" className="grid gap-4 sm:grid-cols-2" />}
+          {loading && <SkeletonTiles label="Loading topics…" className="grid grid-cols-2 gap-3 sm:gap-4" />}
           {me && categories.isError && !categories.data && <FormAlert error={toApiError(categories.error)} onRetry={() => void categories.refetch()} />}
           {me && categories.data && (
-            <ul className="grid gap-4 sm:grid-cols-2">
+            <ul className="grid grid-cols-2 gap-3 sm:gap-4">
               {categories.data.map((category) => (
                 <li key={category.slug}>
                   <TopicTile category={category} on={selected.includes(category.slug)} onToggle={() => toggle(category.slug)} />
@@ -87,11 +87,11 @@ function TopicPicker({ me }: { me: Me | null }) {
           )}
         </div>
 
-        <footer className="sticky bottom-0 flex flex-wrap items-center justify-end gap-4 rounded-b-xl border-t border-border bg-white px-6 py-4 sm:px-10">
+        <footer data-bottom-bar className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-border bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:rounded-b-xl sm:px-10 sm:py-4">
           <p aria-live="polite" className="mr-auto text-sm text-muted-foreground">
-            {selected.length === 0 ? 'Pick at least one topic to continue.' : `${selected.length} selected.`}
+            {selected.length === 0 ? <>Pick at least one<span className="max-sm:hidden"> topic to continue</span>.</> : `${selected.length} selected.`}
           </p>
-          <Link href={welcome ? done : '/account'} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4">
+          <Link href={welcome ? done : '/account'} className="inline-flex min-h-11 shrink-0 items-center text-sm text-muted-foreground underline underline-offset-4">
             {welcome ? 'Skip for now' : 'Cancel'}
           </Link>
           <Button size="lg" disabled={selected.length === 0 || save.isPending} onClick={() => save.mutate()}>
@@ -124,21 +124,21 @@ function TopicTile({ category, on, onToggle }: { category: PublicCategory; on: b
       aria-pressed={on}
       onClick={onToggle}
       className={cn(
-        'flex w-full flex-col overflow-hidden rounded-lg border-2 bg-white text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+        'relative flex w-full flex-col overflow-hidden rounded-lg border-2 bg-white text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
         on ? 'border-brand' : 'border-border hover:border-foreground/40',
       )}
     >
       {category.thumbnail_url ? (
-        <FadeImage src={category.thumbnail_url} alt="" loading="lazy" className="h-28 w-full bg-muted object-cover" failedClassName="aspect-auto" />
+        <FadeImage src={category.thumbnail_url} alt="" loading="lazy" className="h-20 w-full bg-muted object-cover sm:h-28" failedClassName="aspect-auto" />
       ) : (
-        <span className="flex h-28 items-center justify-center bg-brand-subtle">
-          <CategoryIcon iconKey={category.icon_key} className="size-12 text-brand-strong" />
+        <span className="flex h-20 items-center sm:h-28 justify-center bg-brand-subtle">
+          <CategoryIcon iconKey={category.icon_key} className="size-10 text-brand-strong sm:size-12" />
         </span>
       )}
-      <span className="flex min-h-14 items-center justify-between gap-2 px-4 py-3">
-        <span className="text-lg font-semibold">{category.name}</span>
+      <span className="flex min-h-14 items-center px-3 py-2 sm:px-4 sm:py-3">
+        <span className="min-w-0 leading-tight font-semibold break-words sm:text-lg">{category.name}</span>
         {on && (
-          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-white">
+          <span className="absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded-full bg-brand text-white ring-2 ring-white">
             <CheckIcon aria-hidden="true" className="size-4" />
             <span className="sr-only">Selected</span>
           </span>

@@ -9,8 +9,8 @@ const UPDATED = '31 December 2026'
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   usePageTitle(title)
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6">
-      <h1 className="text-2xl font-semibold tracking-tight">foreventsPh {title}</h1>
+    <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6 sm:py-16">
+      <h1 className="text-3xl font-semibold tracking-tight">foreventsPh {title}</h1>
       <p className="mt-2 text-sm text-muted-foreground">Draft, last updated {UPDATED}</p>
       <p role="note" className="mt-6 rounded-lg border border-border bg-muted p-4 text-sm">
         <strong>Draft, pending legal review.</strong> This text has not been reviewed by a lawyer yet and may change

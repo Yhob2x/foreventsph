@@ -13,6 +13,7 @@ import { chipClass } from '@/components/ui/chip'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { toApiError } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonomy/public'
 
 /** The open area's name: the one active city or municipality, else Negros (WP-2.3a; WP-5.5 opens more towns). */
@@ -53,7 +54,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
     {hero && <HeroCarousel slides={slides} area={area} photos={heroPhotos} works={works} />}
     <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
       {/* Phones: a shorter heading and subtitle, so work starts in the top half of the screen (UX_UI_AUDIT G-17). */}
-      {hero ? <div className="h-4 sm:h-6" /> : <section className="pt-4 pb-3 sm:pt-6 sm:pb-4">
+      {hero ? <div className="h-3" /> : <section className="pt-4 pb-3 sm:pt-6 sm:pb-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-4xl">Find the people behind your best celebrations.</h1>
           <p className="mt-1 text-sm text-muted-foreground sm:mt-2 sm:text-lg"><span className="sm:hidden">Event</span><span className="hidden sm:inline">Real work from event</span> suppliers around {area}. Look around, then message them for free.</p>
@@ -61,7 +62,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
       </section>}
 
       <DiscoveryLayout state={state}>
-        <div className="flex items-start gap-2 pb-4 sm:pb-6">
+        <div className="flex items-start gap-2 pb-4">
           {chipsLoading ? (
             <Loading label="Loading categories…" className="flex gap-2 overflow-hidden py-1 pl-1">
               {[0, 1, 2, 3, 4, 5].map((i) => <SkeletonButton key={i} className={i === 0 ? 'w-14' : 'w-32 rounded-md'} />)}
@@ -91,7 +92,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
         ) : (
           <>
             {/* Only on the plain Work tab: any search, filter, category or sort shows matches instead (WP-2.4). */}
-            {!category && !q && activeFilters === 0 && !workSort && (
+            {!category && !q && activeFilters === 0 && !workSort && (bestOfMonth || hasRankings) && (
               <p className="flex flex-wrap gap-2 pb-4">
                 {bestOfMonth && <Link href={`/best-of/${bestOfMonth.month}`} className={chipClass(false)}>{bestOfMonth.title}</Link>}
                 {hasRankings && <Link href="/rankings" className={chipClass(false)}>Supplier rankings</Link>}
@@ -100,7 +101,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
             {!category && !q && activeFilters === 0 && !workSort && hasPicks && <BestOfRow />}
             {plain && !workSort && hasNew && <NewSuppliersRow />}
             <section aria-labelledby="feed-heading" className="pb-16">
-              <div className="flex min-h-11 items-center justify-between gap-3 pb-4">
+              <div className={cn('flex items-center justify-between gap-3 pb-4', me && 'min-h-11')}>
                 <h2 id="feed-heading" className="scroll-mt-[calc(var(--header-height)+5rem)] font-bold">{forYou ? 'For you' : workSort === 'appreciated' ? 'Most appreciated' : workSort === 'viewed' ? 'Most viewed' : q || activeFilters > 0 ? 'Matching work' : 'Latest work'}</h2>
                 {me && (
                   <Button asChild variant="outline" className="h-11 rounded-full px-4">

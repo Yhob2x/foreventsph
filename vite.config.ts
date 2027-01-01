@@ -39,6 +39,12 @@ export default defineConfig({
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // A long press on the app's icon.
+        shortcuts: [
+          { name: 'Find suppliers', url: '/?view=suppliers' },
+          { name: 'My plans', url: '/account/plans' },
+          { name: 'Inquiries', url: '/account/inquiries' },
+        ],
       },
       workbox: {
         navigateFallback: null,

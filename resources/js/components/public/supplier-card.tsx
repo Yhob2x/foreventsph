@@ -61,8 +61,9 @@ export function SupplierCard({ supplier, level = 2, place }: { supplier: PublicS
           {supplier.logo_url ? <img src={supplier.logo_url} alt="" className="size-full object-cover" /> : supplier.name.charAt(0).toUpperCase()}
         </span>
       </div>
-      <Heading className="mt-3 truncate px-3 text-center text-lg font-semibold">
-        <Link href={profile} className="hover:underline">{supplier.name}</Link>
+      <Heading className="mt-3 px-3 text-center text-lg font-semibold">
+        {/* 44px high for a finger, in the room of one line. */}
+        <Link href={profile} className="-my-2 flex min-h-11 items-center justify-center hover:underline"><span className="truncate">{supplier.name}</span></Link>
       </Heading>
       {location && (
         <p className="mt-0.5 flex items-center justify-center gap-1 px-3 text-sm text-muted-foreground">

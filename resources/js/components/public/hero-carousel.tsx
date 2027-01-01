@@ -41,10 +41,10 @@ export function HeroCarousel({ slides, area, photos, works = [], preview = false
         ))}
       </div>
       {slides.length > 1 ? (
-        <div className="flex items-center justify-center gap-2 pb-5">
+        <div className="flex items-center justify-center gap-1 pb-2 pointer-fine:gap-2">
           <button type="button" aria-label="Previous slide" onClick={() => go(index - 1)} className={arrow}><ChevronLeftIcon aria-hidden="true" className="size-5" /></button>
           {slides.map((slide, i) => (
-            <button key={slide.key} type="button" aria-label={`Show slide ${i + 1}: ${NAMES[slide.key]}`} aria-current={i === index ? 'true' : undefined} onClick={() => go(i)} className="group inline-flex h-11 min-w-6 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <button key={slide.key} type="button" aria-label={`Show slide ${i + 1}: ${NAMES[slide.key]}`} aria-current={i === index ? 'true' : undefined} onClick={() => go(i)} className="group inline-flex h-11 w-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-fine:w-8">
               <span className={cn('h-2 rounded-full transition-all motion-reduce:transition-none', i === index ? 'w-7 bg-primary' : 'w-2 bg-foreground/50 group-hover:bg-foreground')} />
             </button>
           ))}

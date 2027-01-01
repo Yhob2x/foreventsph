@@ -212,7 +212,7 @@ export function SupplierServicesPackagesPage() {
           </div>
           {categories.length === 0 && <p className="mb-3 text-sm">Each service needs a category. <Link href={`/supplier/${active.slug}?edit=categories`} className="font-semibold text-brand-strong underline">Choose your categories first</Link>.</p>}
           {serviceItems.length === 0 ? (
-            <p className="rounded-md border border-dashed p-5 text-sm text-muted-foreground">No services yet. Add what customers can ask you about.</p>
+            <p className="rounded-lg bg-muted px-6 py-10 text-center text-sm text-muted-foreground">No services yet. Add what customers can ask you about.</p>
           ) : (
             <ul className="divide-y divide-border">
               {serviceItems.map((item) => (
@@ -252,7 +252,7 @@ export function SupplierServicesPackagesPage() {
             <Button type="button" className="h-11" onClick={() => setPackageForm('new')}>Add package</Button>
           </div>
           {packageItems.length === 0 ? (
-            <p className="rounded-md border border-dashed p-5 text-sm text-muted-foreground">No packages added yet. Start from an example, then change it to fit your business.</p>
+            <p className="rounded-lg bg-muted px-6 py-10 text-center text-sm text-muted-foreground">No packages added yet. Start from an example, then change it to fit your business.</p>
           ) : (
             <ul className="divide-y divide-border">
               {packageItems.map((item) => (

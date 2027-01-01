@@ -36,12 +36,12 @@ export function RankingsPage({ lists, minimum, categories, towns, pairs }: Props
     <div className="mx-auto w-full max-w-[1600px] px-4 pb-16 sm:px-6 lg:px-8">
       <section className="pt-6 pb-8">
         <Link href="/?view=suppliers" className="inline-flex min-h-11 items-center text-sm text-brand-strong underline">All suppliers</Link>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Supplier rankings</h1>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Supplier rankings</h1>
         <p className="mt-3 max-w-2xl text-lg text-muted-foreground">See who people appreciate, view and save the most. Rankings come from real activity on foreventsPh and are never paid for.</p>
       </section>
 
       {lists.length === 0 ? (
-        <p className="rounded-xl border border-border p-6 text-muted-foreground">
+        <p className="rounded-lg bg-muted px-6 py-10 text-center text-muted-foreground">
           Nothing to rank yet. A ranking shows once at least {minimum} public suppliers can be compared and people have appreciated, saved or viewed their work.
         </p>
       ) : (
