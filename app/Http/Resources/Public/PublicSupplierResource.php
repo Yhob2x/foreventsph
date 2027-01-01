@@ -4,6 +4,7 @@ namespace App\Http\Resources\Public;
 
 use App\Enums\CategoryAttributeScope;
 use App\Enums\PortfolioItemType;
+use App\Enums\PriceUnit;
 use App\Models\CategoryAttribute;
 use App\Models\ConsentText;
 use App\Services\Suppliers\SupplierRecognition;
@@ -49,6 +50,13 @@ class PublicSupplierResource extends JsonResource
             'badges' => app(SupplierRecognition::class)->badges($supplier),
             'published_at' => $supplier->published_at?->toISOString(),
             'min_package_price' => $supplier->min_package_price,
+            // Cards only: "per head" and the like, so a price per person never looks like the price of the event.
+            'min_package_price_basis' => $this->whenLoaded('cheapestPackage', fn () => $supplier->cheapestPackage?->priceBasis()
+                ?? ($supplier->cheapestPackage?->service?->price_unit === PriceUnit::PerHead ? 'per head' : null)),
+            // Only when a customer asked about a date (BR-097): `not_set` is never shown as available.
+            'availability' => $this->when(array_key_exists('availability_status', $supplier->getAttributes()), fn () => $supplier->getAttribute('availability_status') ?? 'not_set'),
+            // Profile only: whether its calendar says anything from today on (WP-9.51).
+            'has_calendar' => $this->when(array_key_exists('has_calendar', $supplier->getAttributes()), fn () => (bool) $supplier->getAttribute('has_calendar')),
             'public_portfolio_count' => (int) ($supplier->public_portfolio_count ?? 0),
             'base_location' => $this->whenLoaded('baseLocation', fn () => $supplier->baseLocation ? [
                 'slug' => $supplier->baseLocation->slug,

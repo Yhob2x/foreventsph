@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Plan } from '@/lib/event-plans'
 import type { PublicSupplier } from '@/lib/public/discovery'
-import { isUnavailable, submitPublicInquiry } from '@/lib/public/discovery'
+import { getAvailabilityOn, submitPublicInquiry } from '@/lib/public/discovery'
 import { toApiError } from '@/lib/api'
 import { packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
 import { buildInquiryMessage } from '@/lib/public/inquiry-message'
@@ -20,6 +20,10 @@ import { useMe } from '@/hooks/use-me'
 type Props = {
   supplier: PublicSupplier
   interest?: string
+  /** The event date the customer searched for; a saved draft wins. */
+  date?: string
+  /** The date the customer pressed in the supplier's calendar; it wins over a saved draft. */
+  pickedDate?: string
   /** Gets focus on close when the button that opened the form is gone by then (it sat in another dialog). */
   returnTo?: HTMLElement | null
   /** Sent from an event plan: its details are filled in and the plan remembers the inquiry. */
@@ -74,7 +78,7 @@ function budgetChoices({ from, to, type }: Priced) {
 /** What was typed, per account and supplier, so closing the form by accident loses nothing. In memory only: a reload clears it. */
 const drafts = new Map<string, Record<string, string>>()
 
-export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onClose }: Props) {
+export function SupplierInquiryDialog({ supplier, interest, date: searched, pickedDate, returnTo, plan, onClose }: Props) {
   const queryClient = useQueryClient()
   // Signed-in customers start with their account name, email and mobile (WP-2.6); they can edit them.
   const { data: account } = useMe()
@@ -129,8 +133,8 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
     : ''
   const saved = messengerUrl !== '' && !spamBlocked
   // A date the supplier cannot take is said before the message is sent, never refused: the customer may have another date in mind.
-  const [date, setDate] = useState(draft.event_date ?? (plan?.event_date && plan.event_date >= today ? plan.event_date : ''))
-  const taken = useQuery({ queryKey: ['public-supplier', supplier.slug, 'unavailable', date], queryFn: () => isUnavailable(supplier.slug, date), enabled: /^2\d{3}-\d{2}-\d{2}$/.test(date) && date >= today, staleTime: 60_000 })
+  const [date, setDate] = useState(pickedDate ?? draft.event_date ?? (plan?.event_date && plan.event_date >= today ? plan.event_date : searched && searched >= today ? searched : ''))
+  const said = useQuery({ queryKey: ['public-supplier', supplier.slug, 'availability', date], queryFn: () => getAvailabilityOn(supplier.slug, date), enabled: /^2\d{3}-\d{2}-\d{2}$/.test(date) && date >= today, staleTime: 60_000 })
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -351,7 +355,14 @@ export function SupplierInquiryDialog({ supplier, interest, returnTo, plan, onCl
               <div>
                 <label className={labelClass}>Event date
                   <input name="event_date" type="date" {...describe('event_date')} value={date} onChange={(event) => setDate(event.target.value)} min={today} className={fieldClass} />
-                  <span aria-live="polite" className="text-sm font-normal text-warning empty:hidden">{taken.data ? `${supplier.name} marked this date as not available. You can still ask, or choose another date.` : ''}</span>
+                  <span aria-live="polite" className={`text-sm font-normal empty:hidden ${said.data === 'available' ? 'text-success' : said.data === 'not_set' ? 'text-muted-foreground' : 'text-warning'}`}>
+                    {said.data && {
+                      available: `${supplier.name} marked this date as available. Ask to be sure: it is not reserved yet.`,
+                      limited: `${supplier.name} has limited availability on this date. Ask what is still possible.`,
+                      unavailable: `${supplier.name} marked this date as not available. You can still ask, or choose another date.`,
+                      not_set: `${supplier.name} has not said whether this date is free. Ask in your message.`,
+                    }[said.data]}
+                  </span>
                 </label>
                 {problem('event_date')}
               </div>

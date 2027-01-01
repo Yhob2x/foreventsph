@@ -807,7 +807,7 @@ test('E2E-13 a new supplier goes from an empty account to a customer inquiry', a
 
   await signIn(page, 'guest')
   await page.goto(`/?view=suppliers&q=${caterer ? 'food' : 'venue'}`)
-  await page.getByRole('link', { name }).click()
+  await page.getByRole('link', { name, exact: true }).click()
   await expect(page.getByText(caterer ? 'Serves up to 150 guests' : 'Up to 150 guests', { exact: true })).toBeVisible()
   await messageButton(page).click()
   await page.getByLabel('Your name *').fill('Sample Guest')

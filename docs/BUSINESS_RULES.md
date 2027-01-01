@@ -104,7 +104,7 @@
 | BR-094 | Response rate affects ranking only after a minimum sample (value [TBD, new]). | [R] (§7.4) | Service | 3 |
 | BR-095 | The profile-completeness contribution is capped so that volume of content cannot dominate relevance. (§7.4) | [R] | Service | 1 |
 | BR-096 | "Most viewed" sorts by profile views (BR-270) in the trailing 30 days. | [R] (§7.4) | Service | 1 |
-| BR-097 | Availability: an explicit `supplier_unavailable_dates` entry excludes the supplier for that date; no data means "unknown", never "available". Suppliers mark dates under Services, up to 730 days ahead. The dates count in search, matching and open jobs. Customers never see the list; they get an answer for their own date and may still ask. (§7.3; WP-9.20) | [R] | Service, UI | 9 |
+| BR-097 | Availability: a supplier may mark each date, up to 730 days ahead, as available, limited or unavailable in their Calendar. No mark means "not confirmed", never "available". An unavailable date excludes the supplier from search, matching and open jobs for that date, unless the customer asks for all suppliers; available suppliers come first, then limited, then not confirmed. Customers see the status of each date in search and in the Calendar tab of the profile (owner 2027-01-01), never the private note, and may still ask. A supplier may say how many events fit in a day and add the bookings of a date: one place left is limited, full is unavailable. A date blocked by hand stays blocked, and a full date cannot be marked as free. The numbers are private. No admin approves dates. (§7.3; WP-9.20, WP-9.50, WP-9.51) | [R] | Service, UI | 9 |
 | BR-098 | Suppliers equal on every ranking factor take turns: their order moves on each Manila day and stays the same within the day, ending in a fixed key, so pagination is stable. (WP-9.8) | [R]† — prevents suppliers appearing on two pages or none | Service | 1 |
 | BR-099 | Search uses MySQL only (`LIKE`, the taxonomy tables and the admin's search words, no FULLTEXT since 2026-12-23); spelling is compared in the app against our own words. No external search or AI service. | [C] (§7.3) | Service | 1 |
 | BR-100 | Suppliers take turns in the photo feed, in every order a visitor can choose: one photo per supplier per turn. Newest: each supplier's newest photo first. Most appreciated and Most viewed: each supplier's photo with the highest count first, highest count at the top; photos with a count of 0 come last. Admin picks (Best of foreventsPh) keep their own order. (Owner decision 2026-12-23; O-10, 2026-12-25) | [C] | Service, tests | 2 |
@@ -354,6 +354,8 @@
 ## Change log
 | Version | Date | Change |
 |---|---|---|
+| 0.15.0 | 2027-01-01 | BR-097 calendar on the public profile, bookings per date (WP-9.51) |
+| 0.14.0 | 2027-01-01 | BR-097 available and limited dates, order by availability (WP-9.50) |
 | 0.13.0 | 2026-12-31 | BR-382 reminders and inquiry answers are emailed, BR-384 reminder for unopened inquiries (WP-9.35) |
 | 0.12.0 | 2026-12-30 | BR-232 payment limit and reference check, BR-381 renewal reminders, BR-382 emailed notices, BR-383 removal of one item (WP-9.33) |
 | 0.11.0 | 2026-12-30 | BR-112 inquiry limits per account and per guest address, BR-120 repeats (ADR-0011, WP-9.32) |

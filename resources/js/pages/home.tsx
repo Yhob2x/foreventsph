@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
+import { CalendarSearchIcon } from 'dafyn'
 import { HeroCarousel } from '@/components/public/hero-carousel'
 import type { HeroSlide } from '@/components/public/hero-slide-text'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -92,8 +93,9 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
         ) : (
           <>
             {/* Only on the plain Work tab: any search, filter, category or sort shows matches instead (WP-2.4). */}
-            {!category && !q && activeFilters === 0 && !workSort && (bestOfMonth || hasRankings) && (
+            {!category && !q && activeFilters === 0 && !workSort && (
               <p className="flex flex-wrap gap-2 pb-4">
+                <Link href={href({ view: 'suppliers' })} className={chipClass(false)}><CalendarSearchIcon aria-hidden="true" className="size-4" />Find who is free on your date</Link>
                 {bestOfMonth && <Link href={`/best-of/${bestOfMonth.month}`} className={chipClass(false)}>{bestOfMonth.title}</Link>}
                 {hasRankings && <Link href="/rankings" className={chipClass(false)}>Supplier rankings</Link>}
               </p>

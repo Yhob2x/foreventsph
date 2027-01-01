@@ -67,7 +67,7 @@ The owner's master prompt lists table names. This schema keeps them except in th
 | `review_reports` | **Folded into `content_reports`** (`target_type = supplier_review`) [R]. A short section documents the standalone shape in case the owner prefers a separate table. | One moderation queue for every reportable object. See §6.10. |
 | `payment_transactions` vs `subscription_payments` | Both are kept. `subscription_payments` is the business record (what was owed or paid, for which period). `payment_transactions` is the money-movement ledger (charge, refund, adjustment; manual or gateway). | Refunds and gateway retries need a ledger separate from the invoice-like record. |
 
-**Supporting tables added [R]** (each is justified in its section): `locations`, `supplier_service_areas`, `supplier_event_types`, `supplier_slug_redirects`, `supplier_verification_evidence`, `supplier_unavailable_dates`, `consent_texts`, `supplier_stats_daily`, `featured_placements`, plus the Spatie pivot tables.
+**Supporting tables added [R]** (each is justified in its section): `locations`, `supplier_service_areas`, `supplier_event_types`, `supplier_slug_redirects`, `supplier_verification_evidence`, `supplier_availability_dates`, `consent_texts`, `supplier_stats_daily`, `featured_placements`, plus the Spatie pivot tables.
 
 ---
 
@@ -255,7 +255,7 @@ erDiagram
         varchar evidence_type
         bigint media_asset_id FK
     }
-    supplier_unavailable_dates {
+    supplier_availability_dates {
         bigint id PK
         bigint supplier_id FK
         date unavailable_on
@@ -301,7 +301,7 @@ erDiagram
     supplier_categories ||--o{ supplier_packages : "classifies"
     suppliers ||--o{ supplier_verifications : "history"
     supplier_verifications ||--o{ supplier_verification_evidence : "evidence"
-    suppliers ||--o{ supplier_unavailable_dates : "blocks"
+    suppliers ||--o{ supplier_availability_dates : "blocks"
     suppliers ||--o{ media_assets : "stores"
     suppliers ||--o{ portfolio_albums : "groups"
     suppliers ||--o{ portfolio_items : "shows"
@@ -733,7 +733,7 @@ erDiagram
 | 40 | `event_requests` | Events | 2 | yes | Proposed |
 | 41 | `event_request_services` | Events | 2 | no | Proposed |
 | 42 | `inquiry_messages` | Leads & inquiries | 2 | yes | Proposed |
-| 43 | `supplier_unavailable_dates` | Suppliers | 3 | no | Proposed [R] |
+| 43 | `supplier_availability_dates` | Suppliers | 3 | no | Proposed [R] |
 | 44 | `lead_matches` | Leads | 3 | no | Proposed |
 | 45 | `lead_distributions` | Leads | 3 | no | Proposed |
 | 46 | `supplier_proposals` | Leads | 3 | yes | Proposed |
@@ -1071,10 +1071,10 @@ Columns: std, `supplier_id` FK→suppliers **CASCADE**, `location_id` FK→locat
 Columns: std, `ulid CHAR(26)` UK (public evidence reference), `supplier_verification_id` FK→supplier_verifications **CASCADE**, `evidence_type VARCHAR(32)` (application classification: `business_document`, `business_page`, `portfolio`, `other`), `url VARCHAR(500) N`, `media_asset_id` FK→media_assets **SET NULL** N (private disk, `collection = verification_evidence`), `note VARCHAR(500) N`.
 **Constraints (app).** Exactly one of `url` or `media_asset_id` is set. `evidence_type` is one of the four classification values above; the content itself is flexible business-activity proof. The UI warns against uploading personal identity documents, and an admin can remove inappropriate evidence with a reason. **Soft delete: no.** Evidence rows and private files are hard-deleted by the purge job on `evidence_purge_after`.
 
-#### `supplier_unavailable_dates`: Phase 3 [R]
-**Purpose.** Explicit unavailability, used by matching (§8.3 #3) and the availability filter (§7.3). "No row" means available-unknown, never "available".
-Columns: std, `supplier_id` FK **CASCADE**, `unavailable_on DATE`, `note VARCHAR(255) N` (private).
-**UK** `(supplier_id, unavailable_on)`. **Index** `(unavailable_on, supplier_id)`. **Soft delete: no.** Past dates are pruned after 90 days [R].
+#### `supplier_availability_dates`: implemented (WP-9.20, WP-9.50)
+**Purpose.** What a supplier said about a date, used by matching (§8.3 #3) and the availability filter (§7.3). "No row" means available-unknown, never "available".
+Columns: std, `supplier_id` FK **CASCADE**, `availability_date DATE`, `status` (`available`, `limited`, `unavailable`), `private_notes VARCHAR(255) N`, `bookings SMALLINT UNSIGNED` (default 0, WP-9.51). How many fit in a day is `suppliers.events_per_day SMALLINT UNSIGNED N`.
+**UK** `(supplier_id, availability_date)`. **Index** `(availability_date, status, supplier_id)`. **Soft delete: no.** Past dates are pruned after 90 days [R].
 [TBD] If the owner wants the §7.1 "service availability" filter in the Phase 1 MVP, this table moves to Phase 1.
 
 ### 6.5 Portfolio and media
@@ -1647,7 +1647,7 @@ All seed values are **hypotheses** until the owner approves them. Production see
 3. **Location filter.** Resolve the slug to `locations.id` and `province_id`, then use `EXISTS (SELECT 1 FROM supplier_service_areas ssa WHERE ssa.supplier_id = s.id AND ssa.location_id IN (:city_id, :province_id))`, supported by the `(location_id, supplier_id)` index.
 4. **Category and event type.** `EXISTS` on `supplier_category_assignments (supplier_category_id, supplier_id)` and `supplier_event_types (event_type_id, supplier_id)`.
 5. **Budget.** `EXISTS` on active packages with `price_from <= :max` (`(supplier_category_id, price_from)` index). Suppliers with no priced package are kept and ordered after priced matches with `ORDER BY (min_package_price IS NULL)`.
-6. **Availability.** `NOT EXISTS` on `supplier_unavailable_dates (unavailable_on, supplier_id)`. "No data" means unknown, which is displayed honestly.
+6. **Availability.** `NOT EXISTS` on `supplier_availability_dates (availability_date, status, supplier_id)`. "No data" means unknown, which is displayed honestly.
 7. **Ranking (§7.4).** BR-091 and BR-098, in `App\Support\Discovery\SearchQuery` (WP-9.8). It ends with `suppliers.id`, so pagination is stable. "Most viewed" uses `views_30d`, "Newest" uses `published_at`, and "Price" uses `min_package_price`. **No plan, subscription or featured column appears in the organic ORDER BY** (I-20).
 8. **Pagination.** Offset pagination with `per_page` ≤ 50 (NFR-08). The `meta.total` count reuses the same filtered query without ORDER BY. Cursor pagination is reserved for future large feeds.
 9. **N+1.** Eager-load the cover image, primary category and base location for result cards (`Model::shouldBeStrict()` in dev and tests, NFR-09).
@@ -1666,7 +1666,7 @@ FK dependencies dictate order. Circular references (supplier ↔ media asset, al
 | **0** (done) | `create_users_table`, `create_cache_table`, `create_jobs_table`, `create_personal_access_tokens_table` |
 | **1** | 1 `alter_users_add_ulid_status_2fa_softdeletes` · 2 `create_permission_tables` (Spatie, if approved) · 3 `create_locations_table` · 4 `create_supplier_categories_table` · 5 `create_event_types_table` · 6 `create_consent_texts_table` · 7 `create_platform_settings_table` · 8 `create_subscription_catalogue_tables` (plans, features, limits; Free plan seeded) · 9 `create_suppliers_table` (without media FKs) · 10 `create_supplier_slug_redirects_table` · 11 `create_supplier_users_table` · 12 `create_supplier_category_assignments_table` · 13 `create_supplier_event_types_table` · 14 `create_supplier_service_areas_table` · 15 `create_supplier_services_table` · 16 `create_supplier_packages_table` · 17 `create_media_assets_table` · 18 `create_user_profiles_table` · 19 `add_media_fks_to_suppliers_table` · 20 `create_supplier_verifications_table` · 21 `create_supplier_verification_evidence_table` · 22 `create_portfolio_albums_table` · 23 `create_portfolio_items_table` · 24 `add_cover_item_fk_to_portfolio_albums_table` · 25 `create_supplier_inquiries_table` · 26 `create_notifications_table` · 27 `create_audit_logs_table` · 28 `create_content_reports_table` · 29 `add_fulltext_indexes` (MySQL only); 30 `add_ulid_to_supplier_verification_evidence` (WP-1.7 additive migration) |
 | **2** | `create_customer_profiles_table` · `create_favorites_table` · `create_event_requests_table` · `create_event_request_services_table` · `add_customer_user_id_to_supplier_inquiries_table` · `create_inquiry_messages_table` · `add_inquiry_message_id_to_content_reports_table` |
-| **3** | `create_supplier_unavailable_dates_table` · `create_lead_distributions_table` · `create_lead_matches_table` · `create_supplier_proposals_table` · `create_proposal_items_table` · `create_supplier_impressions_table` · `create_supplier_contact_clicks_table` · `create_supplier_stats_daily_table` |
+| **3** | `create_supplier_availability_dates_table` · `create_lead_distributions_table` · `create_lead_matches_table` · `create_supplier_proposals_table` · `create_proposal_items_table` · `create_supplier_impressions_table` · `create_supplier_contact_clicks_table` · `create_supplier_stats_daily_table` |
 | **4** | seed paid plans (data, not schema) · `create_supplier_subscriptions_table` · `create_subscription_payments_table` · `create_payment_transactions_table` · `create_featured_placements_table` · *only if validated:* `create_lead_credit_wallets_table`, `create_lead_credit_transactions_table` |
 | **5** | `create_supplier_reviews_table` · `create_review_responses_table` · `add_supplier_review_id_to_content_reports_table` |
 
@@ -1702,7 +1702,7 @@ FR-04 (Phase 1) requires the portfolio limit to be enforced, and §10.1 forbids 
 | DB-03 | **Approved with Phase 0 (2026-12-19):** hidden items count toward the photo limit (I-03). Implemented in WP-1.6 | — |
 | DB-04 [new] | Capture raw analytics (impressions, contact clicks) from Phase 1 so "Most viewed" (§7.4) has data, vs Phase 3 per M25 | Analytics migrations |
 | DB-05 [new] | PSGC dataset release and data steward for Negros locations. The importer exists (`php artisan locations:import-psgc`); the owner must supply the official file (KNOWN_ISSUES KI-008) | `LocationSeeder` |
-| DB-06 [new] | `supplier_unavailable_dates` in Phase 1 (if the availability filter is in the MVP) or Phase 3 | Migration order |
+| DB-06 [new] | `supplier_availability_dates` in Phase 1 (if the availability filter is in the MVP) or Phase 3 | Migration order |
 
 ---
 

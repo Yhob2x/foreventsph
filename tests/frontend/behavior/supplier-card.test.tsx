@@ -14,7 +14,7 @@ vi.mock('@/lib/public/discovery', async (importOriginal) => {
 })
 
 const supplier = (over: Record<string, unknown> = {}) => discovery.supplierSchema.parse({
-  slug: 'bloom-studio', name: 'Bloom Studio', verification_status: 'verified', min_package_price: '15000.00',
+  slug: 'bloom-studio', name: 'Bloom Studio', verification_status: 'verified', min_package_price: '15000.00', min_package_price_basis: 'per event',
   base_location: { slug: 'kabankalan-city', name: 'City of Kabankalan' },
   categories: [{ slug: 'photography', name: 'Photography' }],
   logo_url: 'https://cdn.example.test/logo.webp',
@@ -47,7 +47,8 @@ describe('SupplierCard (WP-2.3)', () => {
     expect(card).toHaveTextContent('Appreciations')
     expect(card).toHaveTextContent('Saves')
     expect(card).not.toHaveTextContent('Photo views')
-    expect(card).not.toHaveTextContent('₱')
+    expect(card).toHaveTextContent('Packages from ₱15,000 per event')
+    expect(card).not.toHaveTextContent(/availab/i) // nobody asked about a date
   })
 
   it('shows at most two badges, Verified first, each with its rule', () => {
@@ -86,8 +87,15 @@ describe('SupplierCard (WP-2.3)', () => {
   it('on your own business the button opens the profile, as the API refuses that inquiry', async () => {
     vi.mocked(authApi.fetchMe).mockResolvedValueOnce(createMe({ suppliers: [{ ...createMe().suppliers[0], slug: 'bloom-studio' }] }))
     show()
-    expect(await screen.findByRole('link', { name: /^View/ })).toHaveAttribute('href', '/suppliers/bloom-studio')
+    expect(await screen.findByRole('link', { name: 'View Bloom Studio' })).toHaveAttribute('href', '/suppliers/bloom-studio')
     expect(screen.queryByRole('button', { name: /^Message/ })).not.toBeInTheDocument()
+  })
+
+  it.each([['available', 'Available'], ['limited', 'Limited availability'], ['unavailable', 'Unavailable'], ['not_set', 'Availability not confirmed']])('says %s for the searched date as "%s", and keeps the date on the way to the profile', (availability, label) => {
+    render(<QueryClientProvider client={new QueryClient()}><SupplierCard supplier={supplier({ availability, min_package_price: null })} date="2099-03-15" /></QueryClientProvider>)
+    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View profile of Bloom Studio' })).toHaveAttribute('href', '/suppliers/bloom-studio?date=2099-03-15')
+    expect(screen.getByRole('article')).not.toHaveTextContent('₱')
   })
 
   it('the name takes the heading level of its place on the page', () => {

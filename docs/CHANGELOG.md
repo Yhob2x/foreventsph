@@ -2,6 +2,25 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-01 - Calendar on the public profile, and several events a day (WP-9.51)
+
+Owner request. **Has a migration** (back up first), then `npm run build`.
+
+- **Customers** see a Calendar tab on a supplier's profile: the status of each date, month by month. Pressing a date starts a message with that date. This changes BR-097, which said customers never see the list of dates. Suppliers who never marked a date have no such tab.
+- **Suppliers who take several events a day** say how many, then add each booking to its date. With one place left the date becomes Limited, when full Unavailable, and it opens again when a booking is taken out. A date the supplier blocked by hand stays blocked, and a full date cannot be marked as free. Without this number the calendar works as before.
+- **Privacy:** customers never see notes, the number of bookings or the number of events a day.
+
+## 2027-01-01 - Supplier calendar and search by event date (WP-9.50)
+
+Owner request. **Has a migration** (back up first), then `npm run build`. The migration renames `supplier_unavailable_dates` to `supplier_availability_dates`; dates already marked stay unavailable.
+
+- **Suppliers:** a Calendar page per business. Each date is Available, Limited, Unavailable or not set, with an optional private note. Several dates, a range, weekends or chosen weekdays can be set or cleared at once, after a confirmation. Dates marked unavailable stay that way in such a change unless the supplier ticks otherwise. It replaces "Dates you are not available" under Services.
+- **Customers:** "Find who is free on your date" on Home and a date search above the supplier results: date, supplier type, town, event, then Available, Limited or All. By default only unavailable suppliers are hidden, and available ones come first. A date nobody set shows as "Not confirmed", never as available.
+- **Supplier cards:** the answer for the chosen date, the lowest package price when one is published, and the two buttons View profile and Message. This changes the owner decision of 2026-12-20 (no price on the card). The message starts with the chosen date.
+- **Privacy:** private notes are never in a public answer, the audit log or the search log.
+- **API:** `/unavailable-dates` is replaced by `/availability`; see API_DOCUMENTATION §5.32.
+- **Not included:** sorting by rating (there are no ratings), a weekly rule that repeats by itself, and availability in the planner's suggestions.
+
 ## 2027-01-01 - Help page shows one topic at a time (WP-9.49)
 
 Owner request. No migration; run `npm run build`.

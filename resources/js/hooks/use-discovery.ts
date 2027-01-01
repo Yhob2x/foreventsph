@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import type { FilterValues, SidebarValues } from '@/components/public/filter-sidebar'
 import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
+import { isDate, manilaToday } from '@/lib/availability'
 import { getBestOf } from '@/lib/public/best-of'
 import { rememberSearch } from '@/lib/public/search-session'
 import { feedKey, getFeed, type FeedFilters, type FeedItem, type WorkSort } from '@/lib/public/feed'
@@ -9,9 +10,6 @@ import { feedKey, getFeed, type FeedFilters, type FeedItem, type WorkSort } from
 const PANEL_KEYS = ['location', 'event', 'date', 'min_price', 'max_price', 'verified', 'packages', 'guests', 'attr'] as const
 // `attr=key:option,…` (WP-2.12): at most 6 pairs, the API's limit.
 const ATTR_PATTERN = /^[a-z0-9-]+:[a-z0-9-]+(,[a-z0-9-]+:[a-z0-9-]+){0,5}$/
-
-/** A real day as YYYY-MM-DD; the round trip refuses 31 February. */
-const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value)
 
 /** A filter the page fixes, e.g. the category on /categories/{slug} (WP-2.3a). */
 export type Locked = { category?: string; location?: string }
@@ -34,7 +32,7 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
   // Values the API would reject (422) are ignored, so a bad link or a typo never breaks the page.
   const valid = (key: (typeof PANEL_KEYS)[number], value: string) =>
     key === 'min_price' || key === 'max_price' ? /^\d{1,10}(\.\d+)?$/.test(value)
-      : key === 'date' ? isDate(value)
+      : key === 'date' ? isDate(value) && value >= manilaToday() // an old link: that day is over
       : key === 'verified' ? value === '1' || value === '0'
       : key === 'packages' ? value === '1'
       : key === 'guests' ? /^[1-9]\d{0,4}$/.test(value) && Number(value) <= 65535
@@ -47,6 +45,9 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
     const value = params.get(key) ?? ''
     filters[key] = value && valid(key, value) ? value : undefined
   }
+  // Part of the date, so it is not counted or kept without one (WP-9.50).
+  const availability = params.get('availability') ?? ''
+  if (filters.date && ['available', 'limited', 'all'].includes(availability)) filters.availability = availability
   // A range written the wrong way round in the address keeps its highest price only.
   if (Number(filters.min_price) > Number(filters.max_price)) filters.min_price = undefined
   if (locked.location) filters.location = locked.location
@@ -71,6 +72,7 @@ export function useDiscoveryState(locked: Locked = {}, defaultView: 'work' | 'su
       next.delete('attr')
       next.delete('guests')
     }
+    if (changes.date === '') next.delete('availability')
     // "As typed" was said about the words before.
     if ('q' in changes) next.delete('exact')
     for (const [key, value] of Object.entries(changes)) {

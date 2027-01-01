@@ -28,8 +28,6 @@ vi.mock('@/lib/supplier/api', async (importOriginal) => {
     createPackage: vi.fn(),
     updatePackage: vi.fn(),
     deletePackage: vi.fn(),
-    getUnavailableDates: vi.fn(async () => []),
-    setUnavailableDates: vi.fn(),
   }
 })
 
@@ -145,20 +143,6 @@ describe('supplier services and packages', () => {
     await user.click(screen.getByRole('button', { name: 'Save package' }))
     await waitFor(() => expect(supplier.createPackage).toHaveBeenCalledWith(businessId, expect.objectContaining({ name: 'Gold (copy)', price_from: '50000', inclusions: ['Coverage'] })))
     expect(supplier.updatePackage).not.toHaveBeenCalled()
-  })
-
-  it('marks dates it cannot take, shows days in a row as one line and opens them again', async () => {
-    const user = userEvent.setup()
-    const year = new Date().getFullYear() + 1
-    supplier.getUnavailableDates.mockResolvedValue([`${year}-06-10`, `${year}-06-11`, `${year}-06-30`])
-    supplier.setUnavailableDates.mockResolvedValue([`${year}-06-30`])
-    renderRoute('/supplier/test-supplier/services')
-    await user.click(await screen.findByRole('button', { name: `Open June 10, ${year} to June 11, ${year} again` }))
-    expect(supplier.setUnavailableDates).toHaveBeenCalledWith(businessId, { from: `${year}-06-10`, to: `${year}-06-11`, unavailable: false })
-    await waitFor(() => expect(screen.queryByRole('button', { name: /^Open June 10/ })).not.toBeInTheDocument())
-    await user.type(screen.getByLabelText('From'), `${year}-07-01`)
-    await user.click(screen.getByRole('button', { name: 'Mark as not available' }))
-    expect(supplier.setUnavailableDates).toHaveBeenLastCalledWith(businessId, { from: `${year}-07-01`, to: `${year}-07-01`, unavailable: true })
   })
 
   it('creates a service with the assigned category and optional price', async () => {

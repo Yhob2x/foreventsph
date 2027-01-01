@@ -11,6 +11,7 @@ import { CollaboratorsPopover } from '@/components/public/collaborators-popover'
 import { BadgeChip } from '@/components/public/badge-chip'
 import { Count } from '@/components/public/feed-card'
 import { FadeImage } from '@/components/public/fade-image'
+import { SupplierCalendar } from '@/components/public/supplier-calendar'
 import { SkeletonProfile } from '@/components/skeletons'
 import { tabBarClass, tabClass } from '@/components/profile/tab-class'
 import { OfferRow, PackageRow, SpecList, type PublicPackage } from '@/components/public/package-row'
@@ -24,6 +25,7 @@ import { useFavorites } from '@/hooks/use-favorites'
 import { useMe } from '@/hooks/use-me'
 import { usePublicSeo } from '@/hooks/use-public-seo'
 import { formatDate } from '@/lib/admin/format'
+import { isDate } from '@/lib/availability'
 import { compactCount } from '@/lib/format/count'
 import { IMAGE_SIZES } from '@/lib/format/image-sizes'
 import { PRICE_ON_REQUEST, packagePrice, perHead, peso, servicePrice } from '@/lib/format/price'
@@ -38,9 +40,10 @@ import { isShareRef, recordShareVisit } from '@/lib/public/share-visits'
 import { MoreFromRankingStrip, type MoreFromRanking } from '@/components/public/more-from-ranking'
 import { mailto } from '@/lib/utils'
 
-type Tab = 'work' | 'about'
+type Tab = 'work' | 'calendar' | 'about'
 const TABS: { key: Tab; label: string }[] = [
   { key: 'work', label: 'Work' },
+  { key: 'calendar', label: 'Calendar' },
   { key: 'about', label: 'About' },
 ]
 /** Menu and catalog suppliers name their offer for what it is (WP-2.12, §7). */
@@ -183,6 +186,10 @@ export function SupplierPage({ slug, more, preview }: { slug: string; more?: Mor
   const [offer, setOffer] = useState<{ interest: string; opener: HTMLElement | null }>()
   // Packages and services open in a dialog (owner 2026-12-24); old ?tab=services links still land on them.
   const [offers, setOffers] = useState<{ focus: number | null; only?: string | null } | null>(() => params.get('tab') === 'services' ? { focus: null, only: params.get('package') } : null)
+  // The date the customer searched for (WP-9.50), for the inquiry form.
+  const [date] = useState(() => params.get('date') ?? undefined)
+  // A date pressed in the calendar (WP-9.51).
+  const [pickedDate, setPickedDate] = useState<string>()
   const [reportOpen, setReportOpen] = useState(false)
   const [cardOpen, setCardOpen] = useState(false)
   // A More Like This link opens another profile on this same page component: close the viewer.
@@ -200,7 +207,9 @@ export function SupplierPage({ slug, more, preview }: { slug: string; more?: Mor
   // Tabs live in the URL so a shared link opens the same tab (UI_UX_GUIDELINES §7).
   const presentation = query.data?.presentation ?? 'gallery'
   const photoLink = hash.startsWith('#photo-')
-  const tab: Tab = params.get('tab') === 'about' ? 'about' : 'work'
+  const wanted = params.get('tab')
+  // A supplier that never marked a date has no calendar to show.
+  const tab: Tab = wanted === 'about' || (wanted === 'calendar' && query.data?.has_calendar) ? wanted : 'work'
   const setTab = (next: Tab) => setParams(next === 'work' ? {} : { tab: next }, { replace: true })
   usePublicSeo(
     query.data?.name ?? 'Supplier profile',
@@ -476,7 +485,7 @@ export function SupplierPage({ slug, more, preview }: { slug: string; more?: Mor
     <ProfileLayout name={supplier.name} bannerUrl={supplier.cover_url} bannerSrcSet={supplier.cover_srcset} avatarUrl={supplier.logo_url} side={side}>
       <Tabs.Root value={tab} onValueChange={(next) => setTab(next as Tab)}>
       <Tabs.List aria-label="Supplier information" className={tabBarClass}>
-        {TABS.map((item) => <Tabs.Trigger key={item.key} value={item.key} className={tabClass(tab === item.key)}>{item.label}</Tabs.Trigger>)}
+        {TABS.filter((item) => item.key !== 'calendar' || supplier.has_calendar).map((item) => <Tabs.Trigger key={item.key} value={item.key} className={tabClass(tab === item.key)}>{item.label}</Tabs.Trigger>)}
       </Tabs.List>
 
       <Tabs.Content value="work">
@@ -583,6 +592,12 @@ export function SupplierPage({ slug, more, preview }: { slug: string; more?: Mor
         </section>
       </Tabs.Content>
 
+      {supplier.has_calendar && (
+        <Tabs.Content value="calendar">
+          <SupplierCalendar key={supplier.slug} slug={supplier.slug} name={supplier.name} preview={preview} onAsk={canMessage ? (day) => { setPickedDate(day); setInquiryOpen(true) } : undefined} />
+        </Tabs.Content>
+      )}
+
       <Tabs.Content value="about">
         <section className="grid gap-8 pt-6 md:grid-cols-[1.4fr_1fr]">
           <div>
@@ -682,7 +697,7 @@ export function SupplierPage({ slug, more, preview }: { slug: string; more?: Mor
           } : undefined}
         />
       )}
-      {inquiryOpen && canMessage && <SupplierInquiryDialog supplier={supplier} interest={offer?.interest} returnTo={offer?.opener} onClose={() => { setInquiryOpen(false); setOffer(undefined) }} />}
+      {inquiryOpen && canMessage && <SupplierInquiryDialog supplier={supplier} interest={offer?.interest} date={date && isDate(date) ? date : undefined} pickedDate={pickedDate} returnTo={offer?.opener} onClose={() => { setInquiryOpen(false); setOffer(undefined); setPickedDate(undefined) }} />}
       {reportOpen && <ReportDialog target={{ type: 'supplier', slug: supplier.slug }} subject="this profile" onClose={() => setReportOpen(false)} />}
     </ProfileLayout>
     </>

@@ -22,6 +22,7 @@ import { listNotifications, notificationsKey } from '@/lib/public/notifications'
 
 const MENU = [
   { to: '/services', label: 'Services and packages', start: true },
+  { to: '/calendar', label: 'Calendar' },
   { to: '/inquiries', label: 'Inquiries' },
   { to: '/dashboard', label: 'Dashboard' },
 ]

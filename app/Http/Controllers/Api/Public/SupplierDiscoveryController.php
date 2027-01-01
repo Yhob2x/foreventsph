@@ -8,12 +8,15 @@ use App\Http\Resources\Public\PublicSupplierResource;
 use App\Models\Location;
 use App\Models\SearchLog;
 use App\Models\Supplier;
+use App\Models\SupplierAvailabilityDate;
 use App\Models\SupplierCategory;
 use App\Services\Discovery\SearchGuide;
 use App\Support\Discovery\AttributeFilter;
 use App\Support\Discovery\SearchQuery;
+use App\Support\LocalDate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 class SupplierDiscoveryController extends Controller
@@ -31,8 +34,9 @@ class SupplierDiscoveryController extends Controller
             'category' => ['sometimes', 'string', 'max:160'],
             'location' => ['sometimes', 'string', 'max:160'],
             'event' => ['sometimes', 'string', 'max:160'],
-            // Leaves out suppliers who marked this date as taken (BR-097).
-            'date' => ['bail', 'sometimes', 'date_format:Y-m-d'],
+            // Leaves out suppliers who marked this date as unavailable (BR-097), unless `availability` asks otherwise.
+            'date' => ['bail', 'sometimes', 'string', 'date_format:Y-m-d', 'after_or_equal:'.LocalDate::today()],
+            'availability' => ['sometimes', Rule::in(['available', 'limited', 'all'])],
             'min_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
             'max_price' => ['sometimes', 'numeric', 'min:0', 'max:9999999999.99'],
             'verified' => ['sometimes', 'boolean'],
@@ -106,18 +110,33 @@ class SupplierDiscoveryController extends Controller
             'logo', 'cover',
             'previewPhotos' => fn ($q) => $q->limit(4),
             'attributeValues' => Supplier::publicAttributeValues(...),
-        ])->loadPublicCounts()->loadMax(['packages as guest_capacity' => Supplier::mainCategoryPackages(...)], 'max_guests');
+        ])->loadPublicCounts()->loadExists(['availabilityDates as has_calendar' => fn ($q) => $q->where('availability_date', '>=', LocalDate::today())])->loadMax(['packages as guest_capacity' => Supplier::mainCategoryPackages(...)], 'max_guests');
 
         return new PublicSupplierResource($supplier);
     }
 
-    /** Whether the business marked this date as taken (BR-097). "No" means it said nothing, not that it is free. */
+    /** What the business said about one date (BR-097); `not_set` when it said nothing. Never its notes. */
     public function availability(Request $request, Supplier $supplier): JsonResponse
     {
         abort_unless(Supplier::query()->whereKey($supplier->getKey())->publiclyEligible()->exists(), 404);
-        $date = $request->validate(['date' => ['required', 'date_format:Y-m-d']])['date'];
+        $date = $request->validate(['date' => ['bail', 'required', 'string', 'date_format:Y-m-d']])['date'];
 
-        return response()->json(['data' => ['unavailable' => $supplier->unavailableDates()->whereDate('date', $date)->exists()]]);
+        return response()->json(['data' => ['date' => $date, 'status' => $supplier->availabilityDates()->where('availability_date', $date)->first()->status->value ?? 'not_set']]);
+    }
+
+    /**
+     * The dates of one month a business said something about, from today on (WP-9.51): the status only, never notes, and
+     * never how many bookings it has.
+     */
+    public function calendar(Request $request, Supplier $supplier): JsonResponse
+    {
+        abort_unless(Supplier::query()->whereKey($supplier->getKey())->publiclyEligible()->exists(), 404);
+        $month = $request->validate(['month' => ['bail', 'required', 'string', 'date_format:Y-m']])['month'];
+
+        return response()->json(['data' => $supplier->availabilityDates()
+            ->whereBetween('availability_date', [max("{$month}-01", LocalDate::today()), Carbon::parse("{$month}-01")->endOfMonth()->toDateString()])
+            ->orderBy('availability_date')->get(['availability_date', 'status'])
+            ->map(fn (SupplierAvailabilityDate $day) => ['date' => $day->availability_date, 'status' => $day->status->value])]);
     }
 
     private function results(array $filters, bool $logged = false)
@@ -144,6 +163,9 @@ class SupplierDiscoveryController extends Controller
         } elseif ($sort === 'price_high') {
             $query->orderByPackagePrice(isset($filters['guests']) ? (int) $filters['guests'] : null, cheapestFirst: false);
         } else {
+            if (isset($filters['date'])) {
+                $query->orderByAvailability($filters['date']);
+            }
             // Guests (§6): suppliers whose packages fit come before those without guest data.
             if (isset($filters['guests'])) {
                 $categoryId = empty($filters['category']) ? null : SupplierCategory::query()->where('slug', $filters['category'])->value('id');
@@ -156,7 +178,7 @@ class SupplierDiscoveryController extends Controller
         // The page is chosen first and the card counts are read for its suppliers only: in one query, MySQL counted
         // the photos, saves and views of every match before it kept the first 12.
         $page = $query->paginate((int) ($filters['per_page'] ?? 12), ['suppliers.id'])->withQueryString();
-        $cards = Supplier::query()->whereKey($page->modelKeys())->withPublicCard()->get()->keyBy('id');
+        $cards = Supplier::query()->whereKey($page->modelKeys())->withPublicCard()->withAvailabilityOn($filters['date'] ?? null)->get()->keyBy('id');
 
         // Search insights (WP-3.5, WP-9.8): first page only, never the next pages of the same search.
         $log = $logged && $page->currentPage() === 1 ? SearchLog::record('suppliers', $filters, fn () => $page->total(), $search, $started) : null;

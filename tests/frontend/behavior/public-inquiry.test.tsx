@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach,describe,expect,it,vi } from 'vitest'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import type { PublicSupplier } from '@/lib/public/discovery'
-import { isUnavailable,submitPublicInquiry } from '@/lib/public/discovery'
+import { getAvailabilityOn,submitPublicInquiry } from '@/lib/public/discovery'
 import { ApiError } from '@/lib/api'
 import { fetchMe } from '@/lib/auth/api'
 import { myInquiriesKey } from '@/lib/public/my-inquiries'
@@ -18,7 +18,7 @@ vi.mock('@/lib/auth/api',async importOriginal=>{
 
 vi.mock('@/lib/public/discovery',async importOriginal=>{
  const actual=await importOriginal<typeof import('@/lib/public/discovery')>()
- return {...actual,submitPublicInquiry:vi.fn(),isUnavailable:vi.fn(async()=>false)}
+ return {...actual,submitPublicInquiry:vi.fn(),getAvailabilityOn:vi.fn(async()=>'not_set')}
 })
 
 vi.mock('@/lib/taxonomy/public',async importOriginal=>{
@@ -114,13 +114,22 @@ describe('public supplier inquiry handoff',()=>{
  })
 
  it('says before sending that the supplier cannot take the date, and still lets the customer send',async()=>{
-  vi.mocked(isUnavailable).mockResolvedValue(true)
+  vi.mocked(getAvailabilityOn).mockResolvedValue('unavailable')
   render(<SupplierInquiryDialog supplier={supplier} onClose={vi.fn()}/>)
   const date=`${new Date().getFullYear()+1}-06-12`
   fireEvent.change(screen.getByLabelText(/^Event date/),{target:{value:date}})
   expect(await screen.findByText(/marked this date as not available/)).toBeInTheDocument()
-  expect(isUnavailable).toHaveBeenCalledWith('sample-supplier',date)
+  expect(getAvailabilityOn).toHaveBeenCalledWith('sample-supplier',date)
   expect(screen.getByRole('button',{name:'Send and open Messenger'})).toBeEnabled()
+ })
+
+ it('starts with the date of the search and never calls a date without an answer free',async()=>{
+  vi.mocked(getAvailabilityOn).mockResolvedValue('not_set')
+  const date=`${new Date().getFullYear()+1}-06-12`
+  render(<SupplierInquiryDialog supplier={supplier} date={date} onClose={vi.fn()}/>)
+  expect(screen.getByLabelText(/^Event date/)).toHaveValue(date)
+  expect(await screen.findByText(/has not said whether this date is free/)).toBeInTheDocument()
+  expect(screen.queryByText(/as available/)).not.toBeInTheDocument()
  })
 
  it('saves an inquiry without a message, records the service and pre-fills Messenger',async()=>{

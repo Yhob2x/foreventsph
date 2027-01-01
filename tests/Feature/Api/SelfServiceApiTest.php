@@ -11,7 +11,6 @@ use App\Models\Supplier;
 use App\Models\SupplierCategory;
 use App\Models\SupplierPackage;
 use App\Models\SupplierSubscription;
-use App\Models\SupplierUnavailableDate;
 use App\Models\User;
 use App\Services\Billing\FeaturedPlacementService;
 use App\Services\Billing\SubscriptionService;
@@ -163,43 +162,6 @@ class SelfServiceApiTest extends TestCase
         $this->putJson($this->base($other).'/paused', ['paused' => true])->assertConflict();
     }
 
-    // Unavailable dates
-
-    public function test_a_supplier_marks_dates_and_customers_do_not_get_it_for_them(): void
-    {
-        $date = now()->addMonths(2)->toDateString();
-        $url = $this->base().'/unavailable-dates';
-        $this->as($this->owner)->putJson($url, ['from' => $date, 'unavailable' => true])->assertOk()->assertJsonPath('data', [$date]);
-        $this->putJson($url, ['from' => $date, 'unavailable' => true])->assertOk()->assertJsonPath('data', [$date]);
-        $this->putJson($url, ['from' => '2027-01-19', 'unavailable' => true])->assertUnprocessable();
-        $this->putJson($url, ['from' => '2027-02-10', 'to' => '2027-02-12', 'unavailable' => true])->assertOk()->assertJsonCount(4, 'data');
-        $this->putJson($url, ['from' => '2027-02-11', 'to' => '2027-02-12', 'unavailable' => false])->assertOk()->assertJsonPath('data', ['2027-02-10', $date]);
-        $this->assertSame(3, AuditLog::query()->whereIn('action', ['supplier.dates_blocked', 'supplier.dates_freed'])->count());
-
-        $free = $this->supplier('Free Studio');
-        $this->assertSame(['Free Studio'], $this->getJson("/api/v1/suppliers?date={$date}")->assertOk()->json('data.*.name'));
-        $this->getJson('/api/v1/suppliers')->assertJsonCount(2, 'data');
-        $this->publicPhoto($this->studio);
-        $this->publicPhoto($free);
-        $this->getJson("/api/v1/portfolio?date={$date}")->assertOk()->assertJsonCount(1, 'data');
-        $answer = $this->getJson("/api/v1/suppliers/{$this->studio->slug}/availability?date={$date}")->assertOk();
-        $answer->assertExactJson(['data' => ['unavailable' => true]]); // never the other dates
-        $this->getJson("/api/v1/suppliers/{$free->slug}/availability?date={$date}")->assertExactJson(['data' => ['unavailable' => false]]);
-
-        $request = $this->submit(['event_date' => $date]);
-        $this->assertSame(['Free Studio'], $this->recipients($request));
-        $this->assertDatabaseHas('lead_matches', ['event_request_id' => $request->id, 'supplier_id' => $this->studio->id, 'exclusion_reason' => 'unavailable']);
-    }
-
-    public function test_past_dates_are_removed(): void
-    {
-        foreach (['2026-11-01', '2027-01-15'] as $day) {
-            $this->studio->unavailableDates()->create(['date' => $day]);
-        }
-        $this->artisan('model:prune', ['--model' => [SupplierUnavailableDate::class]])->assertSuccessful();
-        $this->assertSame(['2027-01-15'], $this->studio->unavailableDates()->get()->map(fn ($day) => $day->date->toDateString())->all());
-    }
-
     // Portfolio and profile
 
     public function test_the_same_photo_is_added_once(): void
@@ -338,7 +300,7 @@ class SelfServiceApiTest extends TestCase
         $this->getJson('/api/v1/featured?verified=0')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/featured?verified=1')->assertOk()->assertJsonCount(1, 'data');
         $date = now()->addDays(3)->toDateString();
-        $this->studio->unavailableDates()->create(['date' => $date]);
+        $this->studio->availabilityDates()->create(['availability_date' => $date, 'status' => 'unavailable']);
         $this->getJson("/api/v1/featured?date={$date}")->assertOk()->assertJsonCount(0, 'data');
     }
 

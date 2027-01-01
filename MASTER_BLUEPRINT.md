@@ -279,7 +279,7 @@ Only suppliers with `status = published` (so not `suspended`, `unpublished`, `re
 - [R] A `FULLTEXT` index (InnoDB) on `suppliers(name, tagline, description)` and on service names, using natural-language mode for keywords plus `LIKE 'prefix%'` on name for short queries.
 - [R] Location filter: suppliers whose **service area** includes the chosen location, or its parent province when the supplier covers the whole province.
 - [R] Budget filter: matches packages whose `price_from` ≤ the customer's maximum. Suppliers without prices are kept but sorted after priced matches when a budget is set.
-- [R] Availability filter: excludes suppliers with an explicit `supplier_unavailable_dates` entry for the date. "No data" counts as available-unknown, never as available.
+- [R] Availability filter: excludes suppliers who marked the date unavailable in `supplier_availability_dates`; suppliers may also mark dates available or limited (owner 2027-01-01). "No data" counts as available-unknown, never as available.
 
 ### 7.4 Ranking (default "Relevance") [R]
 1. Text relevance (FULLTEXT score) when there is a keyword.
@@ -309,7 +309,7 @@ Example: Birthday · 20 Dec · Kabankalan City · 100 guests · ₱30,000 · Cat
 For **each requested service category**, candidate suppliers must:
 1. Offer the category.
 2. Serve the event location (§7.3).
-3. Not be marked unavailable on the event date (`supplier_unavailable_dates`). With no availability data, the supplier is treated as "availability unknown", never as confirmed available.
+3. Not be marked unavailable on the event date (`supplier_availability_dates`). With no availability data, the supplier is treated as "availability unknown", never as confirmed available.
 4. Be budget-compatible if both sides have price data. [R] Tolerance: package `price_from` ≤ allocated budget × 1.2, configurable.
 5. Have account status `published`, not suspended, and verified [R]. Unverified suppliers are excluded from matching by default (configurable).
 6. Be eligible for lead distribution: within the daily and monthly lead caps, and not already holding this request.
@@ -540,7 +540,7 @@ Browser ──HTTPS──► Nginx ├─ app.<domain>  → static React build (
 
 Do not build phases at the same time. Each phase is completed, tested and documented before the next one starts [C].
 
-**Explicitly not in MVP [C]/[R]:** video uploads, Elasticsearch, microservices, native mobile apps, event payment collection or escrow, booking calendars, AI recommendations, lead credits before validation.
+**Explicitly not in MVP [C]/[R]:** video uploads, Elasticsearch, microservices, native mobile apps, event payment collection or escrow, booking calendars (suppliers' own availability calendar is included, WP-9.50), AI recommendations, lead credits before validation.
 
 ---
 

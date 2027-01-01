@@ -4,6 +4,7 @@ import { Link } from '@inertiajs/react'
 import { RadioGroup } from 'radix-ui'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
+import { DateSearch } from '@/components/public/date-search'
 import { FeedAlbum } from '@/components/public/feed-album'
 import { FeedCard } from '@/components/public/feed-card'
 import { FilterSidebar, type SidebarValues } from '@/components/public/filter-sidebar'
@@ -18,6 +19,7 @@ import { Loading, SkeletonPortfolio, SkeletonSuppliers, SkeletonWork, Updating }
 import { Button } from '@/components/ui/button'
 import { useBestOf, type DiscoveryState } from '@/hooks/use-discovery'
 import { toApiError } from '@/lib/api'
+import { dayLabel } from '@/lib/availability'
 import { discoveryKeys, listSuppliers } from '@/lib/public/discovery'
 import { getFeatured } from '@/lib/public/featured'
 import { rememberResults } from '@/lib/public/search-session'
@@ -40,6 +42,7 @@ function ActiveFilters({ state }: { state: DiscoveryState }) {
     ['q', q && `“${q}”`],
     ['location', filters.location && !locked.location && `Serves ${name(locations.data, filters.location)}`],
     ['event', filters.event && name(events.data, filters.event)],
+    ['date', filters.date && `${filters.availability === 'available' ? 'Available' : filters.availability === 'limited' ? 'Limited' : 'Event'} on ${dayLabel(filters.date, { day: 'numeric', month: 'short', year: 'numeric' })}`],
     ['price', priceRangeLabel(filters.min_price, filters.max_price)],
     ['verified', filters.verified && (filters.verified === '1' ? 'Verified' : 'Not verified')],
     ['packages', filters.packages && 'With packages'],
@@ -168,7 +171,7 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
  * changes, filters or reorders the organic list; a featured business still appears in its normal place.
  * Hidden on error and when there are none.
  */
-function FeaturedStrip({ items }: { items: Awaited<ReturnType<typeof getFeatured>> }) {
+function FeaturedStrip({ items, date }: { items: Awaited<ReturnType<typeof getFeatured>>; date?: string }) {
   if (items.length === 0) return null
   return (
     <section aria-labelledby="featured-heading" className="mb-8 rounded-xl border border-border p-4 sm:p-5">
@@ -178,7 +181,7 @@ function FeaturedStrip({ items }: { items: Awaited<ReturnType<typeof getFeatured
         {items.map(({ label, place, supplier }) => (
           <li key={supplier.slug} className="grid gap-2">
             <span className="w-fit rounded-full border border-foreground px-2 py-0.5 text-xs font-semibold">{label}</span>
-            <SupplierCard supplier={supplier} level={4} place={place} />
+            <SupplierCard supplier={supplier} level={4} place={place} date={date} />
           </li>
         ))}
       </ul>
@@ -237,6 +240,7 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
   return (
     <section aria-labelledby="suppliers-heading" className="pb-16">
       <h2 id="suppliers-heading" className="sr-only">Suppliers</h2>
+      <DateSearch state={state} />
       {suppliers.isError && !suppliers.data ? (
         <div className="py-8"><FormAlert error={toApiError(suppliers.error)} onRetry={() => void suppliers.refetch()} /></div>
       ) : !suppliers.data || (!waited && (featured.isPending || spotlight.isLoading)) || (updating && suppliers.data.meta.total === 0) ? (
@@ -247,10 +251,11 @@ export function SupplierSection({ state, empty }: { state: DiscoveryState; empty
         <Updating busy={updating}>
           <SearchNotice state={state} info={info} />
           {unfiltered && <SpotlightStrip items={spotlight.data ?? []} />}
-          <FeaturedStrip items={featured.data ?? []} />
+          <FeaturedStrip items={featured.data ?? []} date={state.filters.date} />
           <p role="status" className="pb-5 text-sm text-muted-foreground">{suppliers.data.meta.total === 1 ? '1 supplier' : `${suppliers.data.meta.total} suppliers`} found</p>
           <SupplierResults
             result={suppliers.data}
+            date={state.filters.date}
             empty={<NoResults state={state} title="No suppliers found" />}
             onPage={(page) => {
               state.setParams(state.withParams({ page: String(page) }))

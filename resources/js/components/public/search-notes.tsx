@@ -78,13 +78,13 @@ export function NoResults({ state, title }: { state: DiscoveryState; title: stri
       {found && found.suppliers.length > 0 && (
         <section aria-labelledby="alternatives-heading">
           <div className="flex flex-wrap items-center justify-between gap-x-4 pb-4">
-            <h2 id="alternatives-heading" className="font-bold">{found.relaxed === 'location' ? 'The same search in other places' : 'Without your other filters'}</h2>
+            <h2 id="alternatives-heading" className="font-bold">{found.relaxed === 'availability' ? 'Others to ask about your date' : found.relaxed === 'location' ? 'The same search in other places' : 'Without your other filters'}</h2>
             <Link href={`/?${new URLSearchParams({ view: 'suppliers', ...found.query })}`} className={textLink}>
               {found.total === 1 ? 'See this supplier' : `See all ${found.total} suppliers`}
             </Link>
           </div>
           <div className="grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {found.suppliers.map((supplier) => <SupplierCard key={supplier.slug} supplier={supplier} level={3} />)}
+            {found.suppliers.map((supplier) => <SupplierCard key={supplier.slug} supplier={supplier} level={3} date={'date' in found.query ? filters.date : undefined} />)}
           </div>
         </section>
       )}

@@ -31,7 +31,7 @@ class FeaturedController extends Controller
         // A paid place never shows a business the customer's own filters leave out.
         $placements = $featured->live($category, $location, Arr::except($data, ['category', 'location', 'attr']) + ['attributes' => $details['supplier'], 'album_attributes' => $details['album']]);
         $suppliers = Supplier::query()->whereKey($placements->pluck('supplier_id'))->publiclyEligible()
-            ->withPublicCard()->get()->keyBy('id');
+            ->withPublicCard()->withAvailabilityOn($data['date'] ?? null)->get()->keyBy('id');
 
         return response()->json(['data' => $placements->filter(fn (FeaturedPlacement $p) => $suppliers->has($p->supplier_id))->map(fn (FeaturedPlacement $p) => [
             'label' => $p->label->value,

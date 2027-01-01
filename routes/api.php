@@ -74,6 +74,7 @@ use App\Http\Controllers\Api\Public\SupplierDiscoveryController;
 use App\Http\Controllers\Api\Public\SupplierInquiryController;
 use App\Http\Controllers\Api\Supplier\AlbumCollaboratorController;
 use App\Http\Controllers\Api\Supplier\AttributeController;
+use App\Http\Controllers\Api\Supplier\AvailabilityController;
 use App\Http\Controllers\Api\Supplier\BillingController;
 use App\Http\Controllers\Api\Supplier\BusinessController;
 use App\Http\Controllers\Api\Supplier\BusinessImageController;
@@ -100,7 +101,6 @@ use App\Http\Controllers\Api\Supplier\StatsController;
 use App\Http\Controllers\Api\Supplier\SupplierRankingController;
 use App\Http\Controllers\Api\Supplier\SupplierVerificationController;
 use App\Http\Controllers\Api\Supplier\TeamController;
-use App\Http\Controllers\Api\Supplier\UnavailableDateController;
 use App\Http\Controllers\Api\SupplierInviteController;
 use App\Http\Controllers\Api\Taxonomy\CategoryController;
 use App\Http\Controllers\Api\Taxonomy\EventTypeController;
@@ -149,6 +149,7 @@ Route::prefix('v1')
         Route::get('/locations/{location:slug}/suppliers', [SupplierDiscoveryController::class, 'byLocation'])->name('locations.suppliers');
         Route::get('/suppliers/{supplier:slug}', [SupplierDiscoveryController::class, 'show'])->name('suppliers.show');
         Route::get('/suppliers/{supplier:slug}/availability', [SupplierDiscoveryController::class, 'availability'])->name('suppliers.availability');
+        Route::get('/suppliers/{supplier:slug}/calendar', [SupplierDiscoveryController::class, 'calendar'])->name('suppliers.calendar');
         Route::post('/suppliers/{supplier:slug}/views', [SupplierActivityController::class, 'view'])->middleware('throttle:views')->name('suppliers.views.store');
         Route::post('/suppliers/{supplier:slug}/contact-clicks', [SupplierActivityController::class, 'contact'])->middleware('throttle:contact-clicks')->name('suppliers.contact-clicks.store');
         // Visits through a shared link (?ref=share-…); private count, same de-duplication as profile views.
@@ -423,10 +424,12 @@ Route::prefix('v1')
                 Route::get('/{supplier:ulid}/verification', [SupplierVerificationController::class, 'show'])->name('verification.show');
                 Route::post('/{supplier:ulid}/verification', [SupplierVerificationController::class, 'store'])->middleware('throttle:uploads')->name('verification.store');
                 Route::post('/{supplier:ulid}/submit-for-review', [SupplierVerificationController::class, 'submitForReview'])->name('publication.submit');
-                // The owner's own controls (WP-9.20): offline for a while, and dates the business cannot take.
+                // The owner's own controls (WP-9.20): offline for a while, and its calendar (WP-9.50).
                 Route::put('/{supplier:ulid}/paused', [SupplierVerificationController::class, 'pause'])->middleware('throttle:10,1')->name('publication.pause');
-                Route::get('/{supplier:ulid}/unavailable-dates', [UnavailableDateController::class, 'index'])->name('unavailable-dates.index');
-                Route::put('/{supplier:ulid}/unavailable-dates', [UnavailableDateController::class, 'update'])->name('unavailable-dates.update');
+                Route::get('/{supplier:ulid}/availability', [AvailabilityController::class, 'index'])->name('availability.index');
+                Route::put('/{supplier:ulid}/availability', [AvailabilityController::class, 'update'])->middleware('throttle:60,1')->name('availability.update');
+                Route::post('/{supplier:ulid}/availability/bookings', [AvailabilityController::class, 'book'])->middleware('throttle:60,1')->name('availability.book');
+                Route::put('/{supplier:ulid}/availability/events-per-day', [AvailabilityController::class, 'eventsPerDay'])->middleware('throttle:60,1')->name('availability.events-per-day');
             });
 
         // The second sign-in step of super admins (BR-313).

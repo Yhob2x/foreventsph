@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { api, toApiError, UPLOAD_TIMEOUT } from '@/lib/api'
+import { AVAILABILITY_STATUSES, type AvailabilityStatus } from '@/lib/availability'
 import { decisionSchema } from '@/lib/moderation'
 import { threadSummarySchema } from '@/lib/inquiry-thread-summary'
 
@@ -335,10 +336,26 @@ export async function deleteBusiness(id: string, confirmName: string) {
 /** Offline for a while and back, by the owner (WP-9.20). */
 export const setBusinessPaused = (id: string, paused: boolean) => call(() => api.put(`${base(id)}/paused`, { paused }), z.object({ status: z.string(), paused: z.boolean() }))
 
-/** Dates the business cannot take (BR-097), from today on. */
-export const unavailableDatesKey = (id: string) => ['supplier', 'business', id, 'unavailable-dates'] as const
-export const getUnavailableDates = (id: string) => call(() => api.get(`${base(id)}/unavailable-dates`), z.array(z.string()))
-export const setUnavailableDates = (id: string, input: { from: string; to: string; unavailable: boolean }) => call(() => api.put(`${base(id)}/unavailable-dates`, input), z.array(z.string()))
+/** The business's own calendar (BR-097, WP-9.50), from today on. A date that is not in it is "not set". */
+const calendarSchema = z.object({
+  /** How many events the business takes in one day; null: it does not count bookings (WP-9.51). */
+  events_per_day: z.number().int().nullable(),
+  dates: z.array(z.object({
+    date: z.string(), status: z.enum(AVAILABILITY_STATUSES), private_notes: z.string().nullable(), bookings: z.number().int(),
+    /** The freest status its bookings allow. */
+    from_bookings: z.enum(AVAILABILITY_STATUSES),
+  })),
+})
+export type SupplierCalendarData = z.infer<typeof calendarSchema>
+export type CalendarDay = SupplierCalendarData['dates'][number]
+/** `status: null` clears the dates; without `private_notes` their notes stay. */
+export type AvailabilityChange = { dates: string[]; status: AvailabilityStatus | null; private_notes?: string | null; keep_unavailable?: boolean }
+export const availabilityKey = (id: string) => ['supplier', 'business', id, 'availability'] as const
+export const getAvailability = (id: string) => call(() => api.get(`${base(id)}/availability`), calendarSchema)
+export const setAvailability = (id: string, input: AvailabilityChange) => call(() => api.put(`${base(id)}/availability`, input), calendarSchema)
+/** One booking more or less; the status follows. */
+export const bookDate = (id: string, input: { date: string; change: 1 | -1; private_notes?: string | null }) => call(() => api.post(`${base(id)}/availability/bookings`, input), calendarSchema)
+export const setEventsPerDay = (id: string, events_per_day: number | null) => call(() => api.put(`${base(id)}/availability/events-per-day`, { events_per_day }), calendarSchema)
 
 /** Replaces a whole selection; for categories the first slug becomes the primary category. */
 export function replaceSelection(id: string, kind: SelectionKind, slugs: string[]) {

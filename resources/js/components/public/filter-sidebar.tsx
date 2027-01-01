@@ -109,7 +109,7 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
       <Section title="Event date">
         <label htmlFor="filter-date" className="sr-only">Event date</label>
         <input id="filter-date" type="date" key={values.date} defaultValue={values.date} min={today} aria-describedby="filter-date-hint" onBlur={(e) => { if (e.target.value !== values.date && e.target.validity.valid) onChange({ date: e.target.value }) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} className={field} />
-        <p id="filter-date-hint" className="mt-1 text-sm text-muted-foreground">Leaves out suppliers who said they cannot take this date. Ask the others whether they are free.</p>
+        <p id="filter-date-hint" className="mt-1 text-sm text-muted-foreground">Leaves out suppliers who said they are unavailable. The Suppliers tab shows who is available.</p>
       </Section>
       <Section title="Budget">
         <PriceRange min={values.min_price} max={values.max_price} onChange={onChange} />

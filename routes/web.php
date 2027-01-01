@@ -136,6 +136,7 @@ Route::prefix('supplier')->middleware(['active', 'role.page:supplier,/supplier/l
     // Lead notices link here (WP-3.1).
     Route::get('/leads', [PageController::class, 'supplierTab'])->defaults('tab', 'leads');
     Route::get('/services-packages', [PageController::class, 'supplierTab'])->defaults('tab', 'services');
+    Route::get('/calendar', [PageController::class, 'supplierTab'])->defaults('tab', 'calendar');
     Route::get('/portfolio', [PageController::class, 'supplierTab'])->defaults('tab', 'photos');
     Route::get('/verification', [PageController::class, 'supplierTab'])->defaults('tab', 'verification');
     // Premium-ready notices link here with ?template= (WP-2.15).
@@ -143,7 +144,7 @@ Route::prefix('supplier')->middleware(['active', 'role.page:supplier,/supplier/l
     // Plan notices link here (WP-4.2).
     Route::get('/plan', [PageController::class, 'supplierTab'])->defaults('tab', 'plan');
     Route::get('/{slug}/{tab?}', [PageController::class, 'business'])
-        ->whereIn('tab', ['photos', 'services', 'inquiries', 'leads', 'promo', 'verification', 'dashboard', 'recognition', 'plan', 'preview'])
+        ->whereIn('tab', ['photos', 'services', 'calendar', 'inquiries', 'leads', 'promo', 'verification', 'dashboard', 'recognition', 'plan', 'preview'])
         ->name('supplier.business');
 });
 

@@ -60,7 +60,7 @@ The React pages are served by the same Laravel app (ADR-0007) and call `/api/v1`
 ### 1.4 Dates, times and money
 
 - Timestamps are stored in UTC (`config/app.php` `timezone = UTC`, implemented) and returned as ISO-8601 with offset, e.g. `2026-12-19T08:30:00+00:00` (as `now()->toIso8601String()` produces in the health endpoint).
-- Date-only fields (event date, unavailable dates) are `YYYY-MM-DD` [R]. They are calendar dates in Philippine time (Asia/Manila) and carry no time zone [R].
+- Date-only fields (event date, availability dates) are `YYYY-MM-DD` [R]. They are calendar dates in Philippine time (Asia/Manila) and carry no time zone [R].
 - Money is stored as `DECIMAL(12,2)` in PHP (Philippine peso, implicit currency) and returned as a **decimal string**, e.g. `"price_from": "15000.00"`, never as a float [R]. Clients format it for display (`₱15,000`).
 
 ### 1.5 Pagination [R] (planned; NFR-08)
@@ -1175,9 +1175,6 @@ Social media posts from recorded data. Permission `content-studio.manage`, else 
 | Method | Path | Input | Answer |
 |---|---|---|---|
 | PUT | `/supplier/businesses/{supplier}/paused` | `paused` (boolean) | Owner only. `200 { data: { status, paused } }`; `422` when it is not published, not paused by the owner, or something required is missing; `409` when suspended |
-| GET | `/supplier/businesses/{supplier}/unavailable-dates` | — | `200 { data: ["YYYY-MM-DD"] }`, from today on |
-| PUT | `/supplier/businesses/{supplier}/unavailable-dates` | `from`, `to?` (today to 730 days ahead), `unavailable` (boolean) | `200` with the new list |
-| GET | `/suppliers/{slug}/availability?date=` | `date` | Public. `200 { data: { unavailable } }`; `false` means the supplier said nothing. `404` when not public |
 | GET | `/admin/system-status` | — | `admin.access`. `queue`, `scheduler` (`ok`, `late`, `never`), `failed_jobs`, `failed_tasks[]`, `refunds_asked` (null without `payments.manage`), `ranking_spikes`, `publication { automatic, published_by_system_7_days }` |
 | POST | `/admin/system-status/retry-jobs` | — | `settings.manage`. The same answer |
 | PUT | `/admin/publication-settings` | `automatic` (boolean) | `settings.manage`. The same answer |
@@ -1193,6 +1190,19 @@ Changed: `GET /suppliers` and `GET /portfolio` accept `date` (`YYYY-MM-DD`, BR-0
 | GET | `/admin/inquiries` | `show` (`spam`\|`all`), `q`, `page` | Inquiries without the sender, contact details or messages |
 
 Changed: `GET /admin/suppliers` accepts `category`, `location` (home town), `plan` and `verification`, and returns `plans`. The admin supplier detail gives `id`, `removed` and `is_active` for each service and package. The supplier's own services and packages have `removed`; showing a removed one is refused. `POST /admin/users/{user}/suspend` accepts `unpublish_businesses` (needs `suppliers.moderate`). `GET /admin/kpis` adds `growth`: new accounts, the funnel of businesses created in the period, paid plans, trials, trial conversion and churn. The public profile has `cover_srcset`. More than 10 payments of one business in 24 hours answer `429 RATE_LIMITED`.
+
+### 5.32 Supplier availability — implemented (WP-9.50, WP-9.51, replaces the dates of WP-9.20)
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | `/supplier/businesses/{supplier}/availability` | — | Members only. `200 { data: { events_per_day, dates: [{ date, status, private_notes, bookings, from_bookings }] } }`, from today on. `from_bookings` is the freest status the bookings allow |
+| PUT | `/supplier/businesses/{supplier}/availability` | `dates[]` (1 to 731, today to 730 days ahead), `status` (`available`, `limited`, `unavailable`, or `null` to clear), `private_notes?` (≤ 255), `keep_unavailable?` (boolean: dates marked unavailable are left alone) | `200` as above. A date never gets freer than `from_bookings`; suspended business `409`. Without `private_notes` existing notes stay. Throttle 60/min. Audited as `supplier.availability_changed`, without the notes |
+| POST | `/supplier/businesses/{supplier}/availability/bookings` | `date`, `change` (`1` or `-1`), `private_notes?` | One booking more or less; the status follows, except that a stricter one set by hand stays. `200` as above; `409` `DATE_FULL`, `NO_BOOKINGS`, `EVENTS_PER_DAY_NOT_SET` or suspended. Throttle 60/min. Audited as `supplier.bookings_changed` |
+| PUT | `/supplier/businesses/{supplier}/availability/events-per-day` | `events_per_day` (1 to 100, or `null` to stop counting) | `200` as above; dates with bookings get a new status, and with `null` every date keeps its status. Audited as `supplier.events_per_day_changed` |
+| GET | `/suppliers/{slug}/calendar?month=` | `month` (`YYYY-MM`) | Public. `200 { data: [{ date, status }] }`: only dates the supplier marked, from today on. `404` when not public |
+| GET | `/suppliers/{slug}/availability?date=` | `date` | Public. `200 { data: { date, status } }`; `not_set` means the supplier said nothing. `404` when not public |
+
+`GET /suppliers`, `/portfolio`, `/featured` and `/search/alternatives` accept `date` (today or later in Philippine time, else `422`) and, with it, `availability`: none hides only unavailable suppliers; `available` and `limited` keep that status only; `all` hides nobody. With a `date`, each supplier has `availability` (`available`, `limited`, `not_set`, `unavailable`), and the order "relevance" puts them in that order first. Private notes, `bookings` and `events_per_day` are never public. `GET /suppliers/{slug}` has `has_calendar` (something is marked from today on). Suppliers also have `min_package_price_basis`: what the lowest package price is for.
 
 ## 6. Planned endpoint catalogue — **PLANNED, NOT IMPLEMENTED, SUBJECT TO CHANGE**
 
@@ -1303,7 +1313,7 @@ Phase 1 supplier "new inquiry" notifications are email + in-app writes only; the
 | PATCH / DELETE | `/supplier/businesses/{supplier}/albums/{album}` | Edit (incl. cover) / soft-delete album — **implemented, §5.9 (WP-2.10)** | supplier-member | M11 | 2 |
 | PATCH | `/supplier/businesses/{supplier}/albums/reorder` | Complete ordered array of album ULIDs — **implemented, §5.9 (WP-2.10)** | supplier-member | M11 | 2 |
 | PUT | `/supplier/businesses/{supplier}/event-types` | Replace events served — **implemented, §5.7** [R] | supplier-member | M09 | 1 |
-| GET / PUT | `/supplier/businesses/{supplier}/unavailable-dates` | Explicit unavailable dates (search & matching) [R] | supplier-member | M09 / M21 | 1 |
+| GET / PUT | `/supplier/businesses/{supplier}/availability` | Availability per date: **implemented, section 5.32** | supplier-member | M09 / M21 | 1 |
 | GET | `/supplier/businesses/{supplier}/verification` | Latest verification status, evidence metadata and admin feedback — **implemented** | supplier-member | M12 | 1 |
 | POST | `/supplier/businesses/{supplier}/verification` | Submit up to 10 business-evidence items (PDF/JPEG/PNG/WebP upload or HTTPS link; no government ID; private storage; upload throttle) — **implemented** | supplier-owner | M12 | 1 |
 | POST | `/supplier/businesses/{supplier}/submit-for-review` | Submit a complete draft/rejected business for publication review (`draft` / `rejected` → `pending_review`); independent of verification. `422` on `facebook_url` when the business has no Facebook link that converts to Messenger. `422` on `photos` without a processed logo and cover (WP-9.31; before: 3 photos of work). `PATCH` profile returns `422` when a `pending_review`/`published` business clears `facebook_url` — **implemented** | supplier-owner | M12 | 1 |

@@ -2,6 +2,7 @@
 
 namespace App\Services\EventRequests;
 
+use App\Enums\AvailabilityStatus;
 use App\Enums\EventRequestStatus;
 use App\Enums\LeadDistributionStatus;
 use App\Enums\LeadSource;
@@ -144,7 +145,7 @@ class OpenJobService
         return EventRequest::query()->join('event_request_services as s', 's.event_request_id', '=', 'event_requests.id')
             ->whereIn('event_requests.status', EventRequestStatus::LIVE)->whereNotNull('matched_at')->whereNotNull('applications_consent_given_at')
             ->whereDate('event_date', '>=', LocalDate::today())
-            ->whereNotIn(DB::raw('DATE(event_date)'), $supplier->unavailableDates()->toBase()->selectRaw('DATE(date)'))
+            ->whereNotIn(DB::raw('DATE(event_date)'), $supplier->availabilityDates()->where('status', AvailabilityStatus::Unavailable)->toBase()->select('availability_date'))
             ->whereIn('s.supplier_category_id', $supplier->categories()->where('supplier_categories.is_active', true)->pluck('supplier_categories.id'))
             ->whereNotIn('customer_user_id', DB::table('supplier_users')->select('user_id')->where('supplier_id', $supplier->id))
             ->whereHas('customer', fn (Builder $q) => $q->where('status', UserStatus::Active))

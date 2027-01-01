@@ -115,7 +115,7 @@ describe('Save placement', () => {
 
   it('supplier cards have no Save button (saving happens in the profile and the viewer)', async () => {
     renderRoute('/?view=suppliers')
-    await screen.findByRole('link', { name: /Bloom Studio/ })
+    await screen.findByRole('link', { name: 'Bloom Studio' })
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   })
 

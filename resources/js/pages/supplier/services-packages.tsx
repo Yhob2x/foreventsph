@@ -40,7 +40,6 @@ import {
   type SupplierService,
 } from '@/lib/supplier/api'
 import { useLeaveWarning } from '@/hooks/use-leave-warning'
-import { UnavailableDates } from '@/components/supplier/unavailable-dates'
 import { confirmDiscard } from '@/lib/unsaved'
 
 type ServiceForm = {
@@ -292,8 +291,6 @@ export function SupplierServicesPackagesPage() {
           {packageDelete.isError && <div className="mt-4"><FormAlert error={withFieldMessage(packageDelete.error)} /></div>}
           {packageToggle.isError && <div className="mt-4"><FormAlert error={withFieldMessage(packageToggle.error)} /></div>}
         </SectionCard>
-
-        <UnavailableDates business={business.data} />
       </div>
 
       <ConfirmDialog

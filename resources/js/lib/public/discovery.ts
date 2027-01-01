@@ -1,7 +1,10 @@
 import { z } from 'zod'
 import { api, toApiError } from '@/lib/api'
+import { AVAILABILITY_STATUSES } from '@/lib/availability'
 import { searchTokenFor } from '@/lib/public/search-session'
 
+/** What a supplier said about the customer's own date (BR-097). */
+const availabilitySchema = z.enum([...AVAILABILITY_STATUSES, 'not_set'])
 const placeSchema = z.object({ slug: z.string(), name: z.string(), parent: z.object({ slug: z.string(), name: z.string() }).nullable().optional() })
 const categorySchema = z.object({ slug: z.string(), name: z.string(), icon_key: z.string().nullable().optional() })
 const contactSchema = z.object({
@@ -22,9 +25,13 @@ const packageDetailsSchema = z.object({
 export const supplierSchema = z.object({
   slug: z.string(), name: z.string(), tagline: z.string().nullable().optional(), description: z.string().nullable().optional(),
   years_in_business: z.number().nullable().optional(), verification_status: z.string().nullable().optional(),
+  /** Only on a list for one date. */
+  availability: availabilitySchema.optional(),
+  /** Profile only: its calendar says something from today on. */
+  has_calendar: z.boolean().default(false),
   // Factual badges, Verified first (recognition audit R-2); each description is its rule.
   badges: z.array(z.object({ key: z.string(), label: z.string(), description: z.string() })).default([]),
-  published_at: z.string().nullable().optional(), min_package_price: z.union([z.string(), z.number()]).nullable().optional(),
+  published_at: z.string().nullable().optional(), min_package_price: z.union([z.string(), z.number()]).nullable().optional(), min_package_price_basis: z.string().nullable().optional(),
   public_portfolio_count: z.number().int().default(0),
   // Real totals and four photos for the card (WP-2.3); display only, never ranking.
   appreciations: z.number().int().nonnegative().default(0), saves: z.number().int().nonnegative().default(0),
@@ -77,7 +84,7 @@ const pageSchema = z.object({
   meta: z.object({ current_page: z.number(), last_page: z.number(), per_page: z.number(), total: z.number(), search: searchInfoSchema.optional() }),
 })
 export type SupplierPage = z.infer<typeof pageSchema>
-export type DiscoveryFilters = { q?: string; exact?: string; packages?: string; category?: string; location?: string; event?: string; date?: string; min_price?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed'; page?: number }
+export type DiscoveryFilters = { q?: string; exact?: string; packages?: string; category?: string; location?: string; event?: string; date?: string; availability?: string; min_price?: string; max_price?: string; verified?: string; guests?: string; attr?: string; sort?: 'relevance' | 'newest' | 'price_low' | 'price_high' | 'most_viewed'; page?: number }
 
 async function get<T>(path: string, schema: z.ZodType<T>, params?: Record<string, string | number | boolean | undefined>) {
   try { return schema.parse((await api.get(path, { params })).data) } catch (error) { throw toApiError(error) }
@@ -86,19 +93,25 @@ export const discoveryKeys = {
   list: (filters: DiscoveryFilters) => ['public-suppliers', filters] as const,
   detail: (slug: string) => ['public-supplier', slug] as const,
   preview: (id: string) => ['supplier-preview', id] as const,
+  calendar: (slug: string, month: string) => ['public-supplier', slug, 'calendar', month] as const,
   category: (slug: string) => ['public-category', slug] as const,
   location: (slug: string) => ['public-location', slug] as const,
 }
 export const cleanFilters = (filters: DiscoveryFilters) => ({
-  q: filters.q || undefined, exact: (filters.q && filters.exact) || undefined, packages: filters.packages || undefined, category: filters.category || undefined, location: filters.location || undefined, event: filters.event || undefined, date: filters.date || undefined,
+  q: filters.q || undefined, exact: (filters.q && filters.exact) || undefined, packages: filters.packages || undefined, category: filters.category || undefined, location: filters.location || undefined, event: filters.event || undefined, date: filters.date || undefined, availability: (filters.date && filters.availability) || undefined,
   min_price: filters.min_price || undefined, max_price: filters.max_price || undefined, guests: filters.guests || undefined, attr: filters.attr || undefined,
   verified: filters.verified === '' ? undefined : filters.verified, sort: filters.sort || undefined,
   page: filters.page ?? 1, per_page: 12,
 })
 export const listSuppliers = (filters: DiscoveryFilters = {}) => get('/suppliers', pageSchema, cleanFilters(filters))
-/** Whether the supplier marked this date as taken (BR-097). `false` means it said nothing, not that it is free. */
-export const isUnavailable = (slug: string, date: string) => get(`/suppliers/${encodeURIComponent(slug)}/availability`, z.object({ data: z.object({ unavailable: z.boolean() }) }).transform(v => v.data.unavailable), { date })
+/** What the supplier said about one date; `not_set` means nothing, not that it is free. */
+export const getAvailabilityOn = (slug: string, date: string) => get(`/suppliers/${encodeURIComponent(slug)}/availability`, z.object({ data: z.object({ status: availabilitySchema }) }).transform(v => v.data.status), { date })
 export const getSupplier = (slug: string) => get(`/suppliers/${encodeURIComponent(slug)}`, z.object({ data: supplierSchema }).transform(v => v.data))
+const calendarDaysSchema = z.array(z.object({ date: z.string(), status: z.enum(AVAILABILITY_STATUSES) }))
+/** The dates of one month the supplier said something about. A preview reads the team's own calendar: the page may not be online. */
+export const getSupplierCalendar = (slug: string, month: string, preview?: string) => preview
+  ? get(`/supplier/businesses/${preview}/availability`, z.object({ data: z.object({ dates: calendarDaysSchema }) }).transform(v => v.data.dates))
+  : get(`/suppliers/${encodeURIComponent(slug)}/calendar`, z.object({ data: calendarDaysSchema }).transform(v => v.data), { month })
 /** The same profile for its own team, also while it is not online (WP-9.35). */
 export const getSupplierPreview = (id: string) => get(`/supplier/businesses/${id}/preview`, z.object({ data: supplierSchema }).transform(v => v.data))
 

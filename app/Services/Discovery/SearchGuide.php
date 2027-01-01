@@ -118,7 +118,7 @@ class SearchGuide
     }
 
     /**
-     * When nothing matches: the same search without its place, then without the other filters. The first that finds
+     * When nothing matches: the same search and date with any availability, then without its place, then without the other filters. The first that finds
      * someone is offered as such, apart from the results; the customer's own filters stay as they are.
      *
      * @param  array<string, mixed>  $filters  validated discovery filters
@@ -131,6 +131,10 @@ class SearchGuide
         $anywhere = $search?->withoutPlaces();
         $q = $anywhere ?? $search?->used;
         $steps = [];
+        // The same date, whatever the business said about it: closer than another place or no date at all.
+        if (isset($filters['date']) && in_array($filters['availability'] ?? null, ['available', 'limited'], true)) {
+            $steps['availability'] = Arr::except($filters, ['availability']);
+        }
         if (isset($filters['location']) || $anywhere !== null) {
             $steps['location'] = array_filter([...Arr::except($filters, ['location', 'exact']), 'q' => $q], fn ($v) => $v !== null);
         }
@@ -148,7 +152,7 @@ class SearchGuide
             }
             $found = Supplier::query()->publiclyEligible()->matchingDiscovery($wider + (isset($wider['attr']) ? ['attributes' => $details['supplier'], 'album_attributes' => $details['album']] : []));
             if ($total = (clone $found)->count()) {
-                $suppliers = $found->tap(SearchQuery::orderByFairness(...))->limit(4)->withPublicCard()->get();
+                $suppliers = $found->tap(SearchQuery::orderByFairness(...))->limit(4)->withPublicCard()->withAvailabilityOn($wider['date'] ?? null)->get();
 
                 return [...$result, 'relaxed' => $relaxed, 'query' => array_map(strval(...), $wider), 'total' => $total, 'suppliers' => $suppliers];
             }

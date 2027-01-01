@@ -52,7 +52,6 @@ Everything runs in the Laravel app on MySQL. No AI service, search server or new
 
 | Severity | Point | Effect | What is left |
 |---|---|---|---|
-| Medium | No filter by free date: no table holds suppliers' unavailable dates | Customers cannot search for a free date | A work package of its own: suppliers enter dates first (BR-097) |
 | Medium | Not tried with real suppliers and customers | Words people here really use may be missing | Watch "Searches without results" after launch and add words |
 | Low | No subcategories of their own; category details take that role | "Prenup" is a detail of Photography, not a subcategory | None unless the owner wants them |
 | Low | A visit in a new tab is not counted for the search | The share "led to a visit" is a little low | None; counting it would need a longer-lived identifier |

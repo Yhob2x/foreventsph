@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\AvailabilityStatus;
 use App\Enums\CollaboratorStatus;
+use App\Enums\PackagePriceType;
 use App\Enums\PortfolioItemType;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
@@ -16,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -112,6 +115,7 @@ class Supplier extends Model
             'suspended_at' => 'datetime',
             'paused_at' => 'datetime',
             'purged_at' => 'datetime',
+            'events_per_day' => 'integer',
             'verified_at' => 'datetime',
             'min_package_price' => 'decimal:2',
             'last_activity_at' => 'datetime',
@@ -209,7 +213,13 @@ class Supplier extends Model
         }
 
         if (isset($filters['date'])) {
-            $query->notMarkedUnavailable($filters['date']);
+            // `availability` (WP-9.50): one status, or `all` to see unavailable businesses too. Without it, those are left out.
+            match ($filters['availability'] ?? null) {
+                'all' => null,
+                'available', 'limited' => $query->whereHas('availabilityDates', fn (Builder $q) => $q
+                    ->where('availability_date', $filters['date'])->where('status', $filters['availability'])),
+                default => $query->notMarkedUnavailable($filters['date']),
+            };
         }
 
         if (isset($filters['min_price']) || isset($filters['max_price'])) {
@@ -260,6 +270,7 @@ class Supplier extends Model
             'serviceAreas' => fn ($q) => $q->where('locations.is_active', true)->orderBy('locations.name')->with('parent'),
             'logo', 'cover',
             'previewPhotos' => fn ($q) => $q->limit(4),
+            'cheapestPackage' => fn ($q) => $q->limit(1)->with('service'),
             'attributeValues' => self::publicAttributeValues(...),
         ])->withMax(['packages as guest_capacity' => self::mainCategoryPackages(...)], 'max_guests')
             ->withCount(['portfolioItems as public_portfolio_count' => fn ($q) => $q->publicWork(), 'favoritedBy as saves_count'])
@@ -361,16 +372,38 @@ class Supplier extends Model
         return $this->hasMany(SupplierPackage::class);
     }
 
-    /** Dates the business said it cannot take (BR-097). No row says nothing about a date. @return HasMany<SupplierUnavailableDate, $this> */
-    public function unavailableDates(): HasMany
+    /** The package `min_package_price` comes from, so a card can say what the price is for. @return HasOne<SupplierPackage, $this> */
+    public function cheapestPackage(): HasOne
     {
-        return $this->hasMany(SupplierUnavailableDate::class);
+        return $this->hasOne(SupplierPackage::class)->where('is_active', true)->where('price_type', '!=', PackagePriceType::OnRequest)
+            ->whereNotNull('price_from')->orderBy('price_from')->orderBy('id');
+    }
+
+    /** The business's own calendar (BR-097). No row says nothing about a date. @return HasMany<SupplierAvailabilityDate, $this> */
+    public function availabilityDates(): HasMany
+    {
+        return $this->hasMany(SupplierAvailabilityDate::class);
     }
 
     /** Leaves out businesses that marked this date as taken. */
     public function scopeNotMarkedUnavailable(Builder $query, string $date): void
     {
-        $query->whereDoesntHave('unavailableDates', fn (Builder $q) => $q->whereDate('date', $date));
+        $query->whereDoesntHave('availabilityDates', fn (Builder $q) => $q->where('availability_date', $date)->where('status', AvailabilityStatus::Unavailable));
+    }
+
+    /** Available first, then limited, not set and unavailable (BR-097): only when a customer asks about a date. */
+    public function scopeOrderByAvailability(Builder $query, string $date): void
+    {
+        $query->orderByRaw("CASE (SELECT status FROM supplier_availability_dates ad WHERE ad.supplier_id = suppliers.id AND ad.availability_date = ?)
+            WHEN 'available' THEN 0 WHEN 'limited' THEN 1 WHEN 'unavailable' THEN 3 ELSE 2 END", [$date]);
+    }
+
+    /** What the business said about one date, for its card; null is "not set". In the same query, and never the notes. */
+    public function scopeWithAvailabilityOn(Builder $query, ?string $date): void
+    {
+        if ($date !== null) {
+            $query->withAggregate(['availabilityDates as availability_status' => fn (Builder $q) => $q->where('availability_date', $date)], 'status');
+        }
     }
 
     /** @return HasMany<PortfolioAlbum, $this> */

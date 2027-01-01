@@ -37,6 +37,7 @@ type Tab = { label: string; path: string; start?: boolean; divider?: boolean; /*
 const TABS: Tab[] = [
   { label: 'Work', path: '', start: true, holds: ['photos'] },
   { label: 'Services', path: '/services', start: true },
+  { label: 'Calendar', path: '/calendar' },
   { label: 'Inquiries', path: '/inquiries', holds: ['leads'] },
   { label: 'Promo Studio', path: '/promo' },
   { label: '|', path: '', divider: true },
@@ -49,6 +50,7 @@ const TABS: Tab[] = [
 const TAB_PAGES: Record<string, ComponentType> = {
   photos: lazy(() => import('@/pages/supplier/portfolio')),
   services: lazy(() => import('@/pages/supplier/services-packages')),
+  calendar: lazy(() => import('@/pages/supplier/calendar')),
   inquiries: lazy(() => import('@/pages/supplier/inquiries')),
   leads: lazy(() => import('@/pages/supplier/leads')),
   promo: lazy(() => import('@/pages/supplier/promo')),
