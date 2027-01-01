@@ -13,6 +13,8 @@ Owner request. It has a migration: back up the database, then run `php artisan m
 - **Stories** continue the color of the design above and below it.
 - **Saved designs stay** and are drawn in the new layouts. Templates an admin has changed keep their name, texts, colors and collection.
 - Drawing stays on the server. Canva was used for concepts only; nothing of it runs in the app.
+- **Layout fix:** the landscape versions of Gift box and Little thanks leave more room for text, because text can measure slightly wider on Linux than on Windows.
+- **Security update:** `spomky-labs/cbor-php` 3.5.0 to 3.5.2, for a published vulnerability. Run `composer install`.
 
 ## 2027-01-01 - Fixes from the UX audit, tab bar and app install on phones (WP-9.41)
 

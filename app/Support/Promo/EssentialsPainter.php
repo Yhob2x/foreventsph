@@ -377,7 +377,7 @@ final class EssentialsPainter extends PromoPainter
         }
         $top = $y + $h + $this->by(140, 150, 100);
         $this->panel([
-            $this->head($this->content->headline ?? $this->content->name, $this->by(84, 104, 46), 32, 2, $wide ? CardFont::SerifItalic : null),
+            $this->head($this->content->headline ?? $this->content->name, $this->by(84, 104, 46), $this->by(32, 32, 26), 2, $wide ? CardFont::SerifItalic : null),
             $this->body($this->content->subline, $this->by(27, 30, 20), 2, gap: 12),
         ], $this->m, $top, $this->w - 2 * $this->m, $this->h - $this->by(48, 64, 24), 'center', 'center', 'middle', who: true);
     }

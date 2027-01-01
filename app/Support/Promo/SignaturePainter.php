@@ -290,7 +290,7 @@ final class SignaturePainter extends PromoPainter
     protected function giftBox(): void
     {
         $wide = $this->wide();
-        [$rx, $ry, $band] = [$this->by(400, 380, 470), $this->by(310, 480, 150), $this->by(56, 62, 44)];
+        [$rx, $ry, $band] = [$this->by(400, 380, 470), $this->by(310, 480, 120), $this->by(56, 62, 44)];
         $this->pic(0, $rx + $band, 0, $this->w - $rx - $band, $ry);
         $this->pic(1, 0, 0, $rx, $ry);
         $this->pic(2, 0, $ry + $band, $rx, $this->h - $ry - $band);
