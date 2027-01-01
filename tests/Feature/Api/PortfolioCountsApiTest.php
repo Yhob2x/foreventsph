@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Api;
 
+use App\Models\PortfolioAlbum;
 use App\Models\PortfolioItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Concerns\PublicPortfolioFixtures;
 use Tests\TestCase;
 
@@ -49,6 +51,32 @@ class PortfolioCountsApiTest extends TestCase
 
         $detail = $this->getJson("/api/v1/suppliers/{$supplier->slug}")->assertOk()->json('data');
         $this->assertSame([10, 120, 2], [$detail['appreciations'], $detail['views'], $detail['saves']]);
+    }
+
+    public function test_card_strip_shows_one_thumbnail_per_album_in_profile_order_then_loose_photos(): void
+    {
+        $supplier = $this->publicSupplier();
+        $album = fn (array $values) => PortfolioAlbum::forceCreate($values + ['ulid' => (string) Str::ulid(), 'supplier_id' => $supplier->id, 'title' => 'Event', 'visibility' => 'visible']);
+        [$second, $first, $hidden] = [$album(['sort_order' => 2]), $album(['sort_order' => 1]), $album(['sort_order' => 0, 'visibility' => 'hidden'])];
+        $in = fn (PortfolioAlbum $a, array $values = []) => $this->publicPhoto($supplier, $values + ['portfolio_album_id' => $a->id]);
+
+        $loose = $this->publicPhoto($supplier);
+        $in($second);
+        $chosen = $in($second);
+        $in($second);
+        $second->forceFill(['cover_portfolio_item_id' => $chosen->id])->save();
+        // A cover the public may not see: the first public photo stands in.
+        $private = $in($first, ['visibility' => 'hidden']);
+        $fallback = $in($first, ['sort_order' => 1]);
+        $in($first, ['sort_order' => 2]);
+        $first->forceFill(['cover_portfolio_item_id' => $private->id])->save();
+        $unlisted = $in($hidden);
+        $other = $this->publicPhoto($this->publicSupplier());
+
+        $cards = collect($this->getJson('/api/v1/suppliers')->assertOk()->json('data'))->keyBy('slug');
+        $shown = fn (string $slug) => array_map(fn ($photo) => explode('/', explode('/portfolio/', $photo['url'])[1])[0], $cards[$slug]['preview_photos']);
+        $this->assertSame(collect([$fallback, $chosen, $unlisted, $loose])->map(fn ($p) => $p->mediaAsset->ulid)->all(), $shown($supplier->slug));
+        $this->assertSame([$other->mediaAsset->ulid], $shown($other->supplier->slug));
     }
 
     public function test_profile_portfolio_items_carry_counts_and_appreciated_flag(): void

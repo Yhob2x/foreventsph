@@ -73,11 +73,11 @@ describe('SupplierCard (WP-2.3)', () => {
     expect(second).toHaveTextContent('Active')
   })
 
-  it('fills missing photos with muted slots and shows the initial without a logo', () => {
+  it('lets fewer photos share the strip without empty slots and shows the initial without a logo', () => {
     show(supplier({ logo_url: null, verification_status: 'pending', preview_photos: [{ url: 'https://cdn.example.test/p1.webp' }, { url: 'https://cdn.example.test/p2.webp' }], appreciations: 0, saves: 0 }))
     const card = screen.getByRole('article')
     expect(card.querySelectorAll('img')).toHaveLength(2)
-    expect(card.querySelectorAll('[data-slot="empty-photo"]')).toHaveLength(2)
+    expect(card.querySelectorAll('[data-slot="empty-photo"]')).toHaveLength(0)
     expect(within(card).getByText('B')).toBeInTheDocument()
     expect(card).not.toHaveTextContent(/verified/i)
     expect(card).not.toHaveTextContent('Appreciations')

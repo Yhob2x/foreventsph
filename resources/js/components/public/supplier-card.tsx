@@ -51,10 +51,9 @@ export function SupplierCard({ supplier, level = 2, place }: { supplier: PublicS
 
   return (
     <article className="flex flex-col rounded-xl border border-border bg-white p-1.5 pb-4 transition-colors duration-150 hover:border-foreground/30">
-      <Link href={profile} tabIndex={-1} aria-hidden="true" className="grid h-24 grid-cols-4 gap-0.5 overflow-hidden rounded-lg">
-        {[0, 1, 2, 3].map((i) => photos[i]
-          ? <FadeImage key={i} src={photos[i].url} srcSet={photos[i].srcset ?? undefined} sizes={IMAGE_SIZES.strip} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
-          : <span key={i} data-slot="empty-photo" className="bg-muted" />)}
+      <Link href={profile} tabIndex={-1} aria-hidden="true" className="grid h-24 auto-cols-fr grid-flow-col gap-0.5 overflow-hidden rounded-lg">
+        {photos.map((photo) => <FadeImage key={photo.url} src={photo.url} srcSet={photo.srcset ?? undefined} sizes={photos.length > 2 ? IMAGE_SIZES.strip : IMAGE_SIZES.profile} alt="" loading="lazy" decoding="async" className="size-full object-cover" />)}
+        {photos.length === 0 && <span data-slot="empty-photo" className="bg-muted" />}
       </Link>
       <div className="-mt-10 flex justify-center">
         <span aria-hidden="true" className="flex size-20 items-center justify-center overflow-hidden rounded-full bg-foreground text-2xl font-bold text-white ring-4 ring-white">

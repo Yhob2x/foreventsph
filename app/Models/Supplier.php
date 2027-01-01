@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CollaboratorStatus;
+use App\Enums\PortfolioItemType;
 use App\Enums\SupplierStatus;
 use App\Enums\VerificationStatus;
 use App\Models\Concerns\HasPublicUlid;
@@ -395,11 +396,26 @@ class Supplier extends Model
             ->latest('id');
     }
 
-    /** @return HasMany<PortfolioItem, $this> */
+    /**
+     * Supplier card strip: one photo per visible album, its cover or else its first photo, in the order of the
+     * profile; then photos outside albums, newest first. Limited per supplier when eager loaded.
+     *
+     * @return HasMany<PortfolioItem, $this>
+     */
     public function previewPhotos(): HasMany
     {
-        // Newest four public photos for the supplier card strip (WP-2.3); limited per supplier when eager loaded.
-        return $this->hasMany(PortfolioItem::class)->publicWork()->where('item_type', 'image')->with('mediaAsset')->orderByDesc('id');
+        $album = fn () => PortfolioAlbum::query()->where('visibility', 'visible')->whereColumn('portfolio_albums.id', 'portfolio_items.portfolio_album_id');
+        // Same table inside itself, so the inner one needs its own name.
+        $thumbnail = (new PortfolioItem)->setTable('album_photos')->newQuery()->from('portfolio_items', 'album_photos')
+            ->publicWork()->where('item_type', PortfolioItemType::Image)
+            ->whereColumn('album_photos.portfolio_album_id', 'portfolio_items.portfolio_album_id')
+            ->orderByRaw('CASE WHEN album_photos.id = (SELECT cover_portfolio_item_id FROM portfolio_albums WHERE portfolio_albums.id = album_photos.portfolio_album_id) THEN 0 ELSE 1 END')
+            ->orderBy('album_photos.sort_order')->orderBy('album_photos.id')->limit(1)->select('album_photos.id');
+
+        return $this->hasMany(PortfolioItem::class)->publicWork()->where('item_type', PortfolioItemType::Image)->with('mediaAsset')
+            ->where(fn (Builder $q) => $q->whereNotExists($album())->orWhere('portfolio_items.id', '=', $thumbnail))
+            ->orderByDesc($album()->selectRaw('1')) // albums first
+            ->orderBy($album()->select('sort_order'))->orderBy($album()->select('id'))->orderByDesc('id');
     }
 
     /** Users who saved this supplier (M16). Only the total is ever exposed publicly (WP-2.3). @return BelongsToMany<User, $this> */

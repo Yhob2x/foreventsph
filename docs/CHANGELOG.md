@@ -2,6 +2,13 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-01 - Supplier cards show album thumbnails (WP-9.47)
+
+Owner request. No migration; run `npm run build`.
+
+- **The photo strip on a supplier card** shows one thumbnail per album, in the order of the profile, instead of the four newest photos, which often came from one album. Photos outside albums follow, newest first. The planner and the monthly rankings use the same photos; rankings are cached and follow when their cache renews.
+- **Fewer than four photos** share the full width instead of leaving gray boxes.
+
 ## 2027-01-01 - Sign-in page with real work beside it (WP-9.46)
 
 Owner request, after Behance. No migration; run `npm run build`.
