@@ -500,6 +500,7 @@ final class SupplierVerificationService
                 'reject' => [SupplierStatus::Rejected, 'supplier.rejected'],
                 'suspend' => [SupplierStatus::Suspended, 'supplier.suspended'],
                 'reinstate' => [SupplierStatus::Unpublished, 'supplier.reinstated'],
+                'reinstate_publish' => [SupplierStatus::Published, 'supplier.reinstated'],
                 default => throw new \InvalidArgumentException('Unsupported publication action.'),
             };
 
@@ -509,20 +510,20 @@ final class SupplierVerificationService
                 'unpublish' => $locked->paused_at === null ? [SupplierStatus::Published] : [SupplierStatus::Unpublished],
                 'reject' => [SupplierStatus::PendingReview],
                 'suspend' => [SupplierStatus::Published, SupplierStatus::Unpublished, SupplierStatus::PendingReview],
-                'reinstate' => [SupplierStatus::Suspended],
+                'reinstate', 'reinstate_publish' => [SupplierStatus::Suspended],
                 default => [],
             };
             if (! in_array($locked->status, $allowed, true)) {
                 throw ValidationException::withMessages(['status' => 'This business cannot take that publication action in its current status.']);
             }
 
-            if ($action === 'publish') {
+            if ($status === SupplierStatus::Published) {
                 if ($locked->paused_at !== null) {
                     throw ValidationException::withMessages(['status' => 'The owner paused this profile. Only the owner can put it back online.']);
                 }
                 $this->assertPublishable($locked);
-                // The owner may have replaced an image while the profile waited, and the new one failed.
-                if ($locked->status === SupplierStatus::PendingReview && ! $this->completeness->hasProfileImages($locked)) {
+                // The owner may have replaced an image while the profile waited, and the new one failed. Also one suspended before it was ever online.
+                if (($locked->status === SupplierStatus::PendingReview || ($locked->status === SupplierStatus::Suspended && $locked->published_at === null)) && ! $this->completeness->hasProfileImages($locked)) {
                     throw ValidationException::withMessages(['supplier' => 'Before publication the business still needs a profile picture and a cover photo.']);
                 }
                 if ($seen !== null && $seen !== $locked->only(['name', 'facebook_url'])) {
@@ -541,7 +542,7 @@ final class SupplierVerificationService
             // A suspended business's files leave the public disk, so photo links already shared stop working too.
             if ($action === 'suspend') {
                 $this->portfolio->makeAllFilesPrivate($locked);
-            } elseif ($action === 'reinstate') {
+            } elseif ($before === SupplierStatus::Suspended->value) {
                 $this->portfolio->makePublicFilesOnline($locked);
             }
 
@@ -566,6 +567,7 @@ final class SupplierVerificationService
                 'reject' => ['Publication not approved', "{$locked->name} was not approved for publication. The reason is on your dashboard. Update your profile and submit it again."],
                 'suspend' => ['Your business is suspended', "{$locked->name} is suspended and hidden from foreventsPh. The reason is on your dashboard."],
                 'reinstate' => ['Your business is reinstated', "{$locked->name} is no longer suspended. It stays unpublished until an admin publishes it again."],
+                'reinstate_publish' => ['Your business is reinstated', "{$locked->name} is no longer suspended and is listed on foreventsPh again."],
             };
             InAppNotice::toSupplier($locked, $auditAction, $title, $body, '');
 

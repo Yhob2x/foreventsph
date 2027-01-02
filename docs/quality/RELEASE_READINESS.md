@@ -51,7 +51,7 @@
 
 ### K. Security
 - [x] No finding of P2 or above is open in the code; no advisory in packages that go live
-- [ ] Second factor for every admin (owner decision)
+- [x] Second factor for super admins; the owner decided not to require it of other admins
 - [ ] The visitor's real address reaches the application on the server, or all address limits are wrong
 
 ### L. Privacy and legal
@@ -71,7 +71,7 @@
 
 ## Order of work for the owner
 
-1. Try this branch on your own computer (`progress/HANDOFF.md` step 0z67) and approve the merge and push.
+1. Do the owner checks in `progress/HANDOFF.md`, steps 0z67 and 0z68.
 2. Buy the server and the domain, and choose the mail service. Send the legal texts to the lawyer at the same time.
 3. Follow `infrastructure/README.md` from top to bottom.
 4. Do the live checks in `docs/pre-launch-audit/13_LAUNCH_READINESS_CHECKLIST.md`.

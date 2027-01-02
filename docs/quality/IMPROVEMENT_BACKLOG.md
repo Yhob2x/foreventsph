@@ -16,10 +16,9 @@ Open items only, in order of work. Finished items are in [IMPLEMENTATION_LOG.md]
 
 | ID | Question | Advice |
 |---|---|---|
-| UX-17 | Should "reinstate" also publish the business again? | Yes, as a second button |
-| FN-06 | Should a reply in Messages mark the inquiry as responded? | Yes: suppliers look slower than they are |
-| SE-05 | Second factor for every admin? | Yes, before launch |
 | PE-01 | Server rendering for a faster first visit and better search results (ADR-0007) | Measure the real site first |
+
+Decided on 2 January 2027: reinstate and publish in one step (UX-17) and a reply marks the inquiry (FN-06) were built in WP-9.56. A second factor stays for super admins only (SE-05).
 
 ## Code, after launch is possible
 

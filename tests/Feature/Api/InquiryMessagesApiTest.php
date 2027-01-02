@@ -147,8 +147,15 @@ class InquiryMessagesApiTest extends TestCase
         }
         $this->assertSame($this->owner->id, $reply->sender_user_id);
         $this->assertSame(InquiryMessageSender::Supplier, $reply->sender_role);
-        // A message is not a status change: "responded" stays the supplier's own mark.
-        $this->assertSame(InquiryStatus::New, $this->inquiry->fresh()->status);
+        // The supplier's reply marks the inquiry (BR-115), once; the customer's message did not.
+        $inquiry = $this->inquiry->fresh();
+        $this->assertSame(InquiryStatus::Responded, $inquiry->status);
+        $this->assertTrue($inquiry->responded_at->equalTo($reply->created_at));
+        $this->assertNotNull($inquiry->viewed_at);
+        $this->travel(1)->minutes();
+        $this->supplierSays('Just tell me.');
+        $this->assertTrue($inquiry->responded_at->equalTo($this->inquiry->fresh()->responded_at));
+        $this->assertSame(1, AuditLog::where('action', 'supplier_inquiry.status_changed')->count());
     }
 
     public function test_only_the_two_parties_can_read_or_send(): void

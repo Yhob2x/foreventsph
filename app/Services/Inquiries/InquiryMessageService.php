@@ -3,6 +3,7 @@
 namespace App\Services\Inquiries;
 
 use App\Enums\InquiryMessageSender;
+use App\Enums\InquiryStatus;
 use App\Exceptions\ApiException;
 use App\Http\Resources\InquiryMessageResource;
 use App\Models\InquiryMessage;
@@ -10,6 +11,7 @@ use App\Models\LeadDistribution;
 use App\Models\SupplierInquiry;
 use App\Models\User;
 use App\Notifications\InAppNotice;
+use App\Support\Audit\AuditLogger;
 use App\Support\Privacy\ContactMask;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +21,7 @@ use Illuminate\Support\Facades\Gate;
  * The message thread of one inquiry (WP-2.6, REQ-M18-02) or of one lead with an offer (WP-8.3, BR-171), shared by the
  * customer and supplier endpoints. Not a general chat: text only, while the inquiry or the offer is open. On a lead the
  * supplier reads the customer's phone numbers and emails only after the customer shared their contact.
- * Sending never changes the status; "responded" stays the supplier's own mark.
+ * A supplier's message on an inquiry also marks it "responded" (owner decision 2027-01-02, BR-115).
  */
 class InquiryMessageService
 {
@@ -27,6 +29,8 @@ class InquiryMessageService
     public const HOURLY_LIMIT = 30;
 
     private const PER_PAGE = 30;
+
+    public function __construct(private readonly AuditLogger $audit) {}
 
     /** Newest first, with removed messages as placeholders. Reading marks the other side's messages read. */
     public function thread(SupplierInquiry|LeadDistribution $on, InquiryMessageSender $reader): JsonResponse
@@ -83,6 +87,11 @@ class InquiryMessageService
                 'sender_role' => $side,
                 'body' => $body,
             ])->save();
+            if ($locked instanceof SupplierInquiry && $side === InquiryMessageSender::Supplier && $locked->status !== InquiryStatus::Responded) {
+                $before = $locked->status; // new or viewed: a closed one takes no messages
+                $locked->forceFill(['status' => InquiryStatus::Responded, 'viewed_at' => $locked->viewed_at ?? now(), 'responded_at' => now()])->save();
+                $this->audit->record('supplier_inquiry.status_changed', $sender, $locked, changes: ['status' => ['from' => $before->value, 'to' => InquiryStatus::Responded->value]]);
+            }
             // One notice until the other side opens the thread, so a burst of messages is not a burst of notices.
             if (! $alreadyWaiting) {
                 $what = $on instanceof LeadDistribution ? 'offer' : 'inquiry';

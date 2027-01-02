@@ -32,13 +32,14 @@ import { listCategories, listLocations, publicTaxonomyKeys } from '@/lib/taxonom
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
-type Action = 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate'
+type Action = 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate' | 'reinstate_publish'
 const ACTION: Record<Action, { label: string; text: string; done: string }> = {
   publish: { label: 'Publish supplier', text: 'The profile becomes public and customers can contact the business. The supplier is told. You can add a note for the audit log.', done: 'Supplier published.' },
   unpublish: { label: 'Unpublish', text: 'The profile goes offline. Direct links to its photos still open; Suspend stops those too. The supplier reads this reason and can ask for a review, so do not name who reported it.', done: 'Supplier unpublished.' },
   reject: { label: 'Reject submission', text: 'The supplier reads this reason, so say what to change before they submit again.', done: 'Submission rejected.' },
   suspend: { label: 'Suspend', text: 'The whole profile goes offline and cannot be edited. The supplier reads this reason and can ask for a review, so do not name who reported it.', done: 'Supplier suspended.' },
   reinstate: { label: 'Reinstate', text: 'The suspension is lifted. The profile stays offline until you publish it. The supplier reads this reason, so do not name who reported it.', done: 'Supplier reinstated, but still offline. Publish it to put it back.' },
+  reinstate_publish: { label: 'Reinstate and publish', text: 'The suspension is lifted and the profile is public again right away. The supplier is told. Only admins see this reason.', done: 'Supplier reinstated and published.' },
 }
 const STATUSES = [
   ['pending_review', 'Pending review'], ['all', 'All'], ['draft', 'Draft'], ['published', 'Published'],
@@ -240,7 +241,7 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
       </div>
 
       {/* A link can name anyone, so a person has to look (WP-9.11). A personal profile is fine since WP-9.12. */}
-      {messenger && ['pending_review', 'unpublished'].includes(data.status) && (
+      {messenger && ['pending_review', 'unpublished', 'suspended'].includes(data.status) && (
         <div className="border-t border-border pt-5 text-sm">
           <h3 className="font-semibold">Before you publish: does this Facebook belong to the business?</h3>
           <p className="mt-1 max-w-prose text-muted-foreground">Open both links. They must show this business or the person who runs it. If they show someone else, do not publish it: the supplier must add their own link first.</p>
@@ -260,7 +261,10 @@ function SupplierReview({ data, busy, onAct }: { data: SupplierReviewDetail; bus
         {data.status === 'unpublished' && !data.paused && <Button size="lg" disabled={busy} onClick={() => onAct('publish')}>Publish supplier</Button>}
         {(data.status === 'published' || data.paused) && <Button size="lg" variant="outline" disabled={busy} onClick={() => onAct('unpublish')}>Unpublish</Button>}
         {['published', 'unpublished', 'pending_review'].includes(data.status) && <Button size="lg" variant="destructive" disabled={busy} onClick={() => onAct('suspend')}>Suspend</Button>}
-        {data.status === 'suspended' && <Button size="lg" variant="outline" disabled={busy} onClick={() => onAct('reinstate')}>Reinstate</Button>}
+        {data.status === 'suspended' && <>
+          <Button size="lg" disabled={busy} onClick={() => onAct('reinstate_publish')}>Reinstate and publish</Button>
+          <Button size="lg" variant="outline" disabled={busy} onClick={() => onAct('reinstate')}>Reinstate only</Button>
+        </>}
       </div>
       <ReasonDialog
         open={photo !== null}

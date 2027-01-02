@@ -25,6 +25,6 @@ Scope: does each part do what the blueprint and the business rules say. Proof is
 | FN-03 | P2 | A full refund left one grace period when the confirmation took longer than a second, because two clock readings were compared | Fixed: one clock reading. The test fails without the fix |
 | FN-04 | P3 | A date that bookings filled stays blocked after "events per day" is turned off and on again. The supplier can free it by hand | Open: needs a new column that says who blocked the date |
 | FN-05 | P3 | A search with only a date is not counted in the search report | Open |
-| FN-06 | P3 | A reply in Messages does not set the inquiry to "responded" | Open: owner decision (O-03, BR-275) |
+| FN-06 | P3 | A reply in Messages does not set the inquiry to "responded" | Fixed in WP-9.56. The response rate (BR-275) counted replies already |
 
 Numbers that were saved before this change keep their old form. They only matter for the limits of the last 24 hours, so nothing has to be converted.

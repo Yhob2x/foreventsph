@@ -10,7 +10,7 @@ Scope: routes and who may call them, object access between businesses and betwee
 | SE-02 | P3 | The limits on messages could be passed by writing the same number another way | Fixed, see FN-01 |
 | SE-03 | P3 | A guest who types somebody else's email uses up that person's limit for some hours. A limit without this effect needs a confirmed address | Accepted |
 | SE-04 | P3 | The check "reference used before" when an admin confirms a payment runs before the record is locked. Two admins at the same second could both pass it. Each payment is still confirmed only once | Open, low chance |
-| SE-05 | P3 | A second factor is required for super admins only | Owner decision E-05. Recommended for every admin before launch |
+| SE-05 | P3 | A second factor is required for super admins only | Accepted: the owner decided on 2 January 2027 to keep it so (E-05) |
 | SE-06 | P3 | The check for leaked passwords is off (KI-009) | Owner decision |
 
 ## Packages

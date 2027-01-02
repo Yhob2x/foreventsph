@@ -95,6 +95,27 @@ class ModerationReviewApiTest extends TestCase
         $this->ask($this->owner, $action)->assertConflict()->assertJsonPath('error.code', 'REVIEW_NOT_AVAILABLE');
     }
 
+    public function test_an_admin_reinstates_and_publishes_in_one_step(): void
+    {
+        $url = "/api/v1/admin/suppliers/{$this->supplier->ulid}/reinstate";
+        $send = fn (array $seen = []) => $this->actingAs($this->admin)->postJson($url, ['reason' => 'The photos are their own.', 'publish' => true, 'seen' => [...$this->supplier->fresh()->only(['name', 'facebook_url']), ...$seen]]);
+        $send()->assertUnprocessable(); // not suspended
+        $this->admin('suspend')->assertOk();
+        $this->ask($this->owner, ModerationAction::sole())->assertOk();
+        $send(['name' => 'Another name'])->assertUnprocessable();
+        $this->supplier->forceFill(['facebook_url' => null])->save();
+        $send()->assertUnprocessable(); // what a published business needs still counts
+        $this->assertSame(SupplierStatus::Suspended, $this->supplier->fresh()->status);
+
+        $this->supplier->forceFill(['facebook_url' => 'https://www.facebook.com/bloom.studio'])->save();
+        $send()->assertOk()->assertJsonPath('data.status', 'published');
+        $this->assertNull($this->supplier->fresh()->suspended_at);
+        $this->queue()->assertJsonPath('meta.total', 0);
+        $this->actingAs($this->owner)->getJson($this->url())->assertJsonCount(0, 'data.decisions');
+        $this->assertStringContainsString('listed on foreventsPh again', $this->owner->notifications()->get()->firstWhere('data.type', 'supplier.reinstated')->data['body']);
+        $this->getJson("/api/v1/suppliers/{$this->supplier->slug}")->assertOk();
+    }
+
     public function test_an_admin_keeps_a_decision_with_an_answer_the_owner_can_read(): void
     {
         $this->admin('unpublish')->assertOk();

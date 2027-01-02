@@ -32,7 +32,7 @@ Scope: customer, supplier and admin journeys, and the look of every page type at
 
 | ID | P | Finding | Status |
 |---|---|---|---|
-| UX-17 | P2 | After "reinstate" the business stays offline, but the message did not say so | Fixed: the message says it. Reinstate and publish in one step is an owner decision |
+| UX-17 | P2 | After "reinstate" the business stays offline, but the message did not say so | Fixed: the message says it. "Reinstate and publish" in one step was added in WP-9.56 |
 | UX-18 | P2 | The support page began with nine figures, the tickets came below | Fixed: tickets first |
 | UX-19 | P3 | The review page of a business showed a package price without its unit | Fixed |
 | UX-20 | P3 | Verification showed an empty second column with no requests waiting | Fixed |

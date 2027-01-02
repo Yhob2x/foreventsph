@@ -301,7 +301,7 @@ class Phase2LeakageApiTest extends TestCase
             $this->assertNoSecrets($response, $url, self::OWN_VALUES);
             $this->assertNoPrivateKeys($response->json(), $url, keys: self::INTERNAL_KEYS);
         }
-        $this->getJson('/api/v1/me/inquiries')->assertJsonPath('data.0.status', 'seen');
+        $this->getJson('/api/v1/me/inquiries')->assertJsonPath('data.0.status', 'replied');
         $this->getJson('/api/v1/me/event-requests')->assertJsonPath('data.0.status', 'closed');
     }
 

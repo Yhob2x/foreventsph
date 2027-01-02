@@ -101,8 +101,8 @@ export async function moderateOffering(supplierId: string, item: { kind: 'packag
 export async function getSupplierReview(id: string) {
   return (await parse(api.get('/admin/suppliers/' + encodeURIComponent(id)), z.object({ data: supplierDetailSchema }))).data
 }
-export async function decideSupplier(id: string, action: 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate', reason?: string, /** What the page showed: the server refuses to publish anything else. */ seen?: { name: string; facebook_url: string | null }) {
-  return (await parse(api.post('/admin/suppliers/' + encodeURIComponent(id) + '/' + action, { reason, ...(action === 'publish' && { seen }) }), z.object({ data: supplierItemSchema }))).data
+export async function decideSupplier(id: string, action: 'publish' | 'unpublish' | 'reject' | 'suspend' | 'reinstate' | 'reinstate_publish', reason?: string, /** What the page showed: the server refuses to publish anything else. */ seen?: { name: string; facebook_url: string | null }) {
+  return (await parse(api.post('/admin/suppliers/' + encodeURIComponent(id) + '/' + (action === 'reinstate_publish' ? 'reinstate' : action), { reason, ...(action === 'publish' && { seen }), ...(action === 'reinstate_publish' && { publish: true, seen }) }), z.object({ data: supplierItemSchema }))).data
 }
 /** Pick or unpick a photo for "Best of foreventsPh" (WP-2.4). Idempotent. */
 export async function setCurated(photoId: string, curated: boolean) {

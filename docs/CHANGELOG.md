@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-02 - Reinstate and publish, and replies mark the inquiry (WP-9.56)
+
+Owner decisions. No migration; run `npm run build`.
+
+- **Admins** can lift a suspension and put the business back online in one step: "Reinstate and publish". The same checks as for Publish apply. "Reinstate only" still keeps it offline.
+- **Suppliers:** a reply in Messages marks the inquiry as responded. "Mark as responded" stays for replies outside foreventsPh. The response rate and points do not change: they counted replies already.
+- **Decided:** the second factor stays for super admins only.
+
 ## 2027-01-02 - Release candidate (WP-9.55)
 
 Owner request: audit, fix, test and prepare the release. **Has a migration** (back up first), then `npm run build`. It adds one index and changes no record. Reports are in `docs/quality/`.

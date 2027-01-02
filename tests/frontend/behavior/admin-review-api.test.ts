@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
-import { getSupplierReview } from '@/lib/admin/review-api'
+import { decideSupplier, getSupplierReview } from '@/lib/admin/review-api'
 
 it('reads a business whose photos are offline, so it can be reinstated', async () => {
   const photo = { id: 'p1', caption: null, alt_text: null, visibility: 'visible', processing_status: 'ready', thumb_url: null }
@@ -14,4 +14,13 @@ it('reads a business whose photos are offline, so it can be reinstated', async (
   } } })
   const supplier = await getSupplierReview('s1')
   expect(supplier.portfolio.map((item) => item.variants)).toEqual([{}, { large: { url: '/large.webp' } }])
+})
+
+it('publishes with the reinstatement only when the admin chose that, and says what the page showed', async () => {
+  const post = vi.spyOn(api, 'post').mockRejectedValue(new Error('not needed'))
+  const seen = { name: 'Bloom Studio', facebook_url: null }
+  await decideSupplier('s1', 'reinstate_publish', 'Checked.', seen).catch(() => {})
+  expect(post).toHaveBeenLastCalledWith('/admin/suppliers/s1/reinstate', { reason: 'Checked.', publish: true, seen })
+  await decideSupplier('s1', 'reinstate', 'Checked.', seen).catch(() => {})
+  expect(post).toHaveBeenLastCalledWith('/admin/suppliers/s1/reinstate', { reason: 'Checked.' })
 })

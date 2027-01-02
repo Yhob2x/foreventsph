@@ -191,7 +191,9 @@ class SupplierReviewController extends Controller
 
     public function reinstate(Request $request, string $supplier): JsonResponse
     {
-        return $this->decide($request, $supplier, 'reinstate', true);
+        $publish = $request->validate(['publish' => ['sometimes', 'boolean']])['publish'] ?? false;
+
+        return $this->decide($request, $supplier, $publish ? 'reinstate_publish' : 'reinstate', true);
     }
 
     private function decide(Request $request, string $ulid, string $action, bool $requiresReason): JsonResponse
