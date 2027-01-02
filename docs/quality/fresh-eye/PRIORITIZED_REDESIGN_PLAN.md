@@ -1,6 +1,6 @@
 # Prioritized redesign plan
 
-Date: 2027-01-02. Status: **proposal. Nothing is approved and no application code was changed.** The owner authorizes each wave.
+Date: 2027-01-02. Status: **wave 1 approved by the owner and done (WP-9.58), without the reminder email of S1. Waves 2 and 3 are proposals.** The owner authorizes each wave.
 
 ## Decision in short
 

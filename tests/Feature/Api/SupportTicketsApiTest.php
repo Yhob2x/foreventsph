@@ -115,6 +115,23 @@ class SupportTicketsApiTest extends TestCase
         }
     }
 
+    /** WP-9.58: reading is not answering. Only an answer or another status takes a ticket out of the queue. */
+    public function test_a_ticket_that_was_only_opened_still_needs_an_answer(): void
+    {
+        $ticket = $this->ticket($this->customer);
+        $this->as($this->admin)->getJson(self::ADMIN."/{$ticket->ulid}")->assertOk()->assertJsonPath('data.status', 'open');
+        $waiting = fn (int $count) => $this->as($this->admin)->getJson(self::ADMIN)->assertOk()->assertJsonPath('meta.total', $count);
+        $waiting(1);
+
+        foreach (['in_progress' => 0, 'open' => 1, 'resolved' => 0] as $status => $count) {
+            $this->setStatus($ticket, $status)->assertNoContent();
+            $waiting($count);
+        }
+        $this->setStatus($ticket, 'open')->assertNoContent();
+        $this->postJson(self::ADMIN."/{$ticket->ulid}/messages", ['body' => 'Try again now.'])->assertCreated();
+        $waiting(0);
+    }
+
     public function test_a_person_reaches_only_their_own_tickets(): void
     {
         $ticket = $this->ticket($this->customer, ['body' => 'SECRET']);

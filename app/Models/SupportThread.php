@@ -77,10 +77,10 @@ class SupportThread extends Model
         return $this->messages()->where('from_admin', false)->whereNull('read_at');
     }
 
-    /** An admin has something to do: new, waiting for an admin, or a message nobody opened. @param Builder<self> $query */
+    /** An admin has something to do: new, opened but not acted on yet, waiting for an admin, or a message nobody opened. @param Builder<self> $query */
     public function scopeNeedsAnswer(Builder $query): void
     {
-        $query->where(fn (Builder $q) => $q->whereIn('status', [SupportThreadStatus::New, SupportThreadStatus::WaitingForAdmin])
+        $query->where(fn (Builder $q) => $q->whereIn('status', [SupportThreadStatus::New, SupportThreadStatus::Open, SupportThreadStatus::WaitingForAdmin])
             ->orWhere(fn (Builder $unread) => $unread->whereNotIn('status', [SupportThreadStatus::Resolved, SupportThreadStatus::Closed])->whereHas('unreadQuestions')));
     }
 

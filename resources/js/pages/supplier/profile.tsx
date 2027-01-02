@@ -262,7 +262,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
               const page = pathname === href
               const active = page || !!tab.holds?.some((held) => pathname === `/supplier/${data.slug}/${held}`)
               return (
-                <Link key={tab.label} href={href} aria-current={page ? 'page' : active || undefined} aria-label={count > 0 ? `${tab.label}, ${count} new` : undefined} className={tabClass(active)}>
+                <Link key={tab.label} href={href} aria-current={page ? 'page' : active || undefined} aria-label={count > 0 ? `${tab.label}, ${count} waiting` : undefined} className={tabClass(active)}>
                   {tab.label}
                   {count > 0 && <>{' '}<span aria-hidden="true" className="ml-0.5 rounded-full bg-primary px-1.5 text-xs font-semibold text-white tabular-nums">{count > 99 ? '99+' : count}</span></>}
                 </Link>

@@ -300,6 +300,19 @@ class SearchEngineApiTest extends TestCase
         $this->getJson('/api/v1/search/alternatives?q=xqzwv')->assertOk()->assertJsonPath('data.relaxed', null)->assertJsonCount(0, 'data.suppliers');
     }
 
+    /** WP-9.58: a supplier may be online without photos, so an empty Work tab asks for the suppliers behind it. Nobody searched twice, so it is not logged. */
+    public function test_suppliers_without_photos_are_offered_when_no_work_matches(): void
+    {
+        $logged = SearchLog::query()->count();
+        $this->getJson('/api/v1/search/alternatives?category=catering')->assertOk()
+            ->assertJsonPath('data.relaxed', 'photos')->assertJsonPath('data.query', ['category' => 'catering'])
+            ->assertJsonPath('data.total', 1)->assertJsonPath('data.suppliers.0.name', 'Aling Nena');
+        $this->getJson('/api/v1/search/alternatives?q=photographer&location=city-of-kabankalan')->assertOk()
+            ->assertJsonPath('data.relaxed', 'photos')->assertJsonPath('data.suppliers.0.name', 'Lens Studio');
+        $this->getJson('/api/v1/search/alternatives')->assertOk()->assertJsonPath('data.relaxed', 'photos')->assertJsonPath('data.total', 8);
+        $this->assertSame($logged, SearchLog::query()->count());
+    }
+
     public function test_the_log_holds_what_was_searched_and_what_it_led_to_but_not_who(): void
     {
         $slug = Supplier::where('name', 'Lens Studio')->value('slug');

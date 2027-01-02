@@ -2,6 +2,14 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-02 - Say the truth about what waits and what is there (WP-9.58)
+
+Owner approved wave 1 of `docs/quality/fresh-eye/PRIORITIZED_REDESIGN_PLAN.md`. No migration; run `npm run build`.
+
+- **Admins:** a support ticket stays under "Needs an answer", in the overview and in the daily email until someone answers it or changes its status. Before, opening it was enough to make it disappear. A ticket set back to Open also waits again.
+- **Customers:** when no photo matches but suppliers do, the Work tab shows those suppliers. Before, Home, categories and towns said that nothing was there, although a supplier can be online without photos (BR-001). "For you" keeps its own message.
+- **Suppliers:** an inquiry that was opened but not answered stays on "What's next" and in the number on the Inquiries tab. "Mark as responded" or a reply clears it. Inquiries for a past event do not count. The reminder notice (BR-384) did not change.
+
 ## 2027-01-02 - Open code items of the audit (WP-9.57)
 
 Owner request: the "Code" rows of the improvement backlog, without stored counts (PE-03). **Has a migration** (back up first), then `npm run build`. It adds the column `own_status` to the calendar dates and fills it from what is saved.

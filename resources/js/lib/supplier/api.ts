@@ -122,6 +122,8 @@ const inquiryPageSchema = z.object({
     filtered: z.number().int().optional(),
     /** Opened before, with a customer message nobody read yet; whatever the filter. */
     unread_messages: z.number().int().optional(),
+    /** Opened, never marked as answered, without an unread message; whatever the filter. */
+    unanswered: z.number().int().optional(),
   }),
 })
 

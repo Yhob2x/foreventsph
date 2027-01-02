@@ -226,6 +226,7 @@ Ground rules (blueprint §18 [C]): phases are **not** built in parallel. Each ph
 | WP-9.55 | Release candidate: audit, fixes, independent review, release checklists (`docs/quality/`) | Owner request 2027-01-02 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z67 | WP-9.54 |
 | WP-9.56 | Reinstate and publish in one step; a reply in Messages marks the inquiry as responded | Owner decisions 2027-01-02 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z68 | WP-9.55 |
 | WP-9.57 | Open code items of the audit: order of services and packages, who blocked a date, message form errors at once, protected daily jobs, payment reference lock | Owner request 2027-01-02 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z69 | WP-9.56 |
+| WP-9.58 | Wave 1 of the fresh-eye audit: unanswered support tickets and inquiries keep counting, and an empty Work tab shows the matching suppliers | Owner approval 2027-01-02 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z70 | WP-9.57 |
 | WP-9.50 | Supplier availability calendar and search by event date | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z62 | WP-9.20 |
 | WP-9.49 | Help page shows one topic at a time | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z61 | WP-9.43 |
 | WP-9.48 | Customer and supplier sign-in as one card on real work | Owner request 2027-01-01 | Done in code and tests. Owner check `progress/HANDOFF.md` step 0z60 | WP-9.46 |

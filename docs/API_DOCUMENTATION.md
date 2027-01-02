@@ -515,7 +515,7 @@ All endpoints are public and use published supplier slugs. A supplier is discove
 | Method | Path | Query | Success |
 |---|---|---|---|
 | GET | `/search/suggestions` | `q?` (≤ 100); throttle `search-suggestions`, 120/min | `200 { data: { terms: [string] (≤ 3), categories: [{ slug, name }] (≤ 3), suppliers: [{ slug, name, category, location, logo_url }] (≤ 4; the last three may be `null`, WP-9.36), popular: [string] (≤ 5) } }`. `popular` only without text. Not logged |
-| GET | `/search/alternatives` | the filters of `GET /suppliers` | `200 { data: { relaxed: "location" \| "filters" \| null, query: {…}, total, suppliers: [public supplier] (≤ 4), related_categories } }`. `query` holds the wider search that found them |
+| GET | `/search/alternatives` | the filters of `GET /suppliers` | `200 { data: { relaxed: "photos" \| "availability" \| "location" \| "filters" \| null, query: {…}, total, suppliers: [public supplier] (≤ 4), related_categories } }`. `photos`: the same filters find suppliers, only no photo matched (WP-9.58). `query` holds the search that found them |
 
 `POST /suppliers/{slug}/views` and `POST /suppliers/{slug}/inquiries` accept `search` (the token): the visit or the inquiry is then counted for that search, for 24 hours. An unknown or old token changes nothing. `GET /featured` accepts `q` and `exact`: a paid place shows only when it matches.
 
@@ -556,7 +556,7 @@ The supplier inbox endpoints are implemented as the first WP-1.10 increment. All
 
 | Method | Path | Query / body | Success |
 |---|---|---|---|
-| GET | /supplier/businesses/{supplier}/inquiries | Optional status (new, viewed, responded, closed), inquiry (ULID; narrows the list to one), `filtered=1` (only what the spam check held back, WP-7.1), page, and per_page (1–50; default 20). The inbox's status chips and paging use these (WP-2.3a) | 200 paginated data and meta; `meta.filtered` counts the inquiries held back; `meta.unread_messages` counts the inquiries that are no longer new and have an unread customer message, whatever the filter (WP-9.1). `contact.hidden` is `true` while the business is suspended: `contact.name` is then "Customer", email and mobile are `null`, and contact details inside `message` and message bodies are masked |
+| GET | /supplier/businesses/{supplier}/inquiries | Optional status (new, viewed, responded, closed), inquiry (ULID; narrows the list to one), `filtered=1` (only what the spam check held back, WP-7.1), page, and per_page (1–50; default 20). The inbox's status chips and paging use these (WP-2.3a) | 200 paginated data and meta; `meta.filtered` counts the inquiries held back; `meta.unread_messages` counts the inquiries that are no longer new and have an unread customer message, whatever the filter (WP-9.1); `meta.unanswered` counts those with status `viewed`, no unread message and no past event date, whatever the filter (WP-9.58). `contact.hidden` is `true` while the business is suspended: `contact.name` is then "Customer", email and mobile are `null`, and contact details inside `message` and message bodies are masked |
 | GET | /supplier/businesses/{supplier}/inquiries/{inquiry} | Inquiry ULID scoped to the supplier; spam-flagged records are hidden | 200 data; 404 if not visible or not owned by this supplier |
 | PATCH | /supplier/businesses/{supplier}/inquiries/{inquiry} | status: viewed, responded or closed; optional outcome only when closing | 200 data; 422 for invalid transition |
 | POST | /supplier/businesses/{supplier}/inquiries/{inquiry}/inbox | Moves an inquiry the spam check held back to the inbox (WP-7.1); owner or editor, audited | 200 data; 404 when it is not held back |
@@ -1120,7 +1120,7 @@ Accounts have tickets; a visitor has one help chat per browser. Both are rows of
 
 | Method | Path | Body / query | Success | Errors |
 |---|---|---|---|---|
-| GET | `/admin/support` | `status?` (`needs_answer` default, `unassigned`, `all` or one status), `category?`, `priority?`, `from?`, `to?` (created, Manila days), `q?` (number, subject, name, email), `sort?` (`number`, `subject`, `priority`, `status`, `created`, `updated`), `direction?`, `page?` | `200 { data: [AdminTicket], meta }`, 20 a page | `422` |
+| GET | `/admin/support` | `status?` (`needs_answer` default: new, open, waiting for an admin, or with an unread message; `unassigned`, `all` or one status), `category?`, `priority?`, `from?`, `to?` (created, Manila days), `q?` (number, subject, name, email), `sort?` (`number`, `subject`, `priority`, `status`, `created`, `updated`), `direction?`, `page?` | `200 { data: [AdminTicket], meta }`, 20 a page | `422` |
 | GET | `/admin/support/stats` | — | `200 { data: { total, by_status, unassigned, average_first_response_seconds, average_resolution_seconds } }`; an average is null while there is nothing to count | — |
 | GET | `/admin/support/{thread}` | `before?` | `200 { data: AdminTicket + person, messages with sender and is_internal_note, next_statuses, assignees, history }`. Marks questions read; a `new` ticket becomes `open` | `404` |
 | PATCH | `/admin/support/{thread}` | one of `status` (with `seen`, the newest message on screen that is not a note), `priority`, `assigned_admin` (admin id or null) | `204` | `409 SUPPORT_STATUS`, `409 SUPPORT_NEW_MESSAGE`, `422` |

@@ -10,8 +10,8 @@ const suggestionsSchema = z.object({
   popular: z.array(z.string()),
 })
 const alternativesSchema = z.object({
-  /** What was left out to find these suppliers; null when that found nobody either. */
-  relaxed: z.enum(['availability', 'location', 'filters']).nullable(),
+  /** What was left out to find these suppliers (`photos`: nothing, they match but no photo does); null when that found nobody either. */
+  relaxed: z.enum(['photos', 'availability', 'location', 'filters']).nullable(),
   // PHP sends an empty object as [].
   query: z.union([z.record(z.string(), z.string()), z.array(z.never()).transform(() => ({}))]),
   total: z.number().int().nonnegative(),
