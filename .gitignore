@@ -33,6 +33,7 @@ _ide_helper.php
 
 # Internal marketing notes: this repository is public
 /.agents/
+/social-media/
 
 # Internal pricing and market audit, same reason
 /docs/audit/2026-12-24-subscription-value-audit.md
