@@ -10,7 +10,7 @@ import { discoveryKeys, getSupplierCalendar } from '@/lib/public/discovery'
 export function SupplierCalendar({ slug, name, preview, onAsk }: { slug: string; name: string; /** ULID: its own team looks, maybe before it is online. */ preview?: string; /** Without it the dates can only be read. */ onAsk?: (date: string) => void }) {
   const [today] = useState(manilaToday)
   const [month, setMonth] = useState(today.slice(0, 7))
-  const query = useQuery({ queryKey: discoveryKeys.calendar(preview ?? slug, month), queryFn: () => getSupplierCalendar(slug, month, preview) })
+  const query = useQuery({ queryKey: discoveryKeys.calendar(preview ?? slug, month), queryFn: () => getSupplierCalendar(slug, month, preview), ...(preview && { staleTime: 0 }) })
   return (
     <section className="max-w-4xl pt-6">
       <h2 className="text-lg font-semibold">Calendar</h2>

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { BadgeCheckIcon, CameraIcon, ChatIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, QuoteIcon, ShareIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
+import { BadgeCheckIcon, CameraIcon, ChatIcon, GlobeIcon, ImagePlusIcon, MapPinIcon, NavigationArrowIcon, PlusIcon, ShareIcon, ShieldCheckIcon, TagIcon, UploadIcon } from 'dafyn'
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { Link, router } from '@inertiajs/react'
 import { usePageUrl, useSearchParams } from '@/hooks/use-search-params'
@@ -168,7 +168,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
       {data.status === 'rejected' && data.decisions.some((decision) => decision.type === 'business_rejected') && <Link href={`/supplier/${data.slug}/dashboard`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand-strong underline">See the reason</Link>}
       {/* Phones: the Go live card asks for the same things, so it comes first on the screen instead of these rows. */}
       <ul className={`mt-5 gap-1 ${goingLive ? 'hidden lg:grid' : 'grid'}`}>
-        {data.tagline ? <InfoRow icon={<QuoteIcon />}>{data.tagline}</InfoRow> : !locked && <AddRow icon={<PlusIcon />} label="Add tagline" onClick={() => edit('details')} />}
+        {data.tagline ? <li className="pb-1 text-sm">{data.tagline}</li> : !locked && <AddRow icon={<PlusIcon />} label="Add tagline" onClick={() => edit('details')} />}
         {main ? <InfoRow icon={<TagIcon />}>{main.name}</InfoRow> : !locked && <AddRow icon={<TagIcon />} label="Add main category" onClick={() => edit('categories')} />}
         {data.base_location ? (
           <InfoRow icon={<MapPinIcon />}>{data.base_location.name}</InfoRow>
@@ -196,8 +196,8 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
           <AddRow icon={<GlobeIcon />} label="Add website" onClick={() => edit('contact')} />
         )}
       </ul>
-      <div className="mt-6 grid gap-3 empty:hidden">
-        {!locked && <Button size="lg" variant={noPhotos || goingLive ? 'outline' : 'default'} className="w-full" onClick={() => edit('details')}>Edit profile info</Button>}
+      <div className="mt-6 grid gap-3 empty:hidden max-lg:has-[>:nth-child(3)]:grid-cols-2 max-lg:has-[>:nth-child(3)]:*:first:col-span-2">
+        {!locked && <Button size="lg" variant={noPhotos || goingLive || outlet ? 'outline' : 'default'} className="w-full" onClick={() => edit('details')}>Edit profile info</Button>}
         {!published && !locked && (
           <Button asChild variant="outline" size="lg" className="w-full"><Link href={`/supplier/${data.slug}/preview`}>Preview my profile</Link></Button>
         )}
@@ -264,7 +264,7 @@ export function SupplierProfilePage({ slug, tab }: { slug?: string; tab?: string
               return (
                 <Link key={tab.label} href={href} aria-current={page ? 'page' : active || undefined} aria-label={count > 0 ? `${tab.label}, ${count} new` : undefined} className={tabClass(active)}>
                   {tab.label}
-                  {count > 0 && <span aria-hidden="true" className="ml-1.5 rounded-full bg-primary px-1.5 text-xs font-semibold text-white tabular-nums">{count > 99 ? '99+' : count}</span>}
+                  {count > 0 && <>{' '}<span aria-hidden="true" className="ml-0.5 rounded-full bg-primary px-1.5 text-xs font-semibold text-white tabular-nums">{count > 99 ? '99+' : count}</span></>}
                 </Link>
               )
             })(),

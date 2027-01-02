@@ -38,7 +38,7 @@ const ACTION: Record<Action, { label: string; text: string; done: string }> = {
   unpublish: { label: 'Unpublish', text: 'The profile goes offline. Direct links to its photos still open; Suspend stops those too. The supplier reads this reason and can ask for a review, so do not name who reported it.', done: 'Supplier unpublished.' },
   reject: { label: 'Reject submission', text: 'The supplier reads this reason, so say what to change before they submit again.', done: 'Submission rejected.' },
   suspend: { label: 'Suspend', text: 'The whole profile goes offline and cannot be edited. The supplier reads this reason and can ask for a review, so do not name who reported it.', done: 'Supplier suspended.' },
-  reinstate: { label: 'Reinstate', text: 'The suspension is lifted. The profile stays offline until you publish it. The supplier reads this reason, so do not name who reported it.', done: 'Supplier reinstated.' },
+  reinstate: { label: 'Reinstate', text: 'The suspension is lifted. The profile stays offline until you publish it. The supplier reads this reason, so do not name who reported it.', done: 'Supplier reinstated, but still offline. Publish it to put it back.' },
 }
 const STATUSES = [
   ['pending_review', 'Pending review'], ['all', 'All'], ['draft', 'Draft'], ['published', 'Published'],
@@ -47,7 +47,7 @@ const STATUSES = [
 /** The directory opens on every status. */
 const ALL_FIRST = [STATUSES[1], STATUSES[0], ...STATUSES.slice(2)]
 const COLUMNS = [
-  { label: 'Business' }, { label: 'Category' }, { label: 'Area' }, { label: 'Profile', align: 'right' as const },
+  { label: 'Business' }, { label: 'Category' }, { label: 'Base town' }, { label: 'Profile', align: 'right' as const },
   { label: 'Verification' }, { label: 'Submitted' }, { label: 'Actions', srOnly: true },
 ]
 
@@ -406,7 +406,7 @@ export function AdminPublicationQueuePage({ directory = false }: { directory?: b
                       {item.missing_for_visibility.length > 0 && <span className="block text-xs font-normal text-warning">Published, not visible: needs {item.missing_for_visibility.join(', ')}</span>}
                     </RowHeader>
                     <Cell label="Category"><span className="max-md:text-right">{item.categories.join(', ') || 'None'}</span></Cell>
-                    <Cell label="Area">{item.base_location ?? 'None'}</Cell>
+                    <Cell label="Base town">{item.base_location ?? 'None'}</Cell>
                     <Cell label="Profile" align="right">{item.completeness_score}%</Cell>
                     <Cell label="Verification"><StatusPill status={item.verification_status} /></Cell>
                     <Cell label="Submitted" className="text-muted-foreground md:whitespace-nowrap">{formatDate(item.submitted_at)}</Cell>

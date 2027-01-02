@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { installFieldMessages } from '@/lib/field-messages'
+import { fieldMessage, installFieldMessages } from '@/lib/field-messages'
 
 describe('messages under the fields (WP-9.41)', () => {
   let remove: () => void
@@ -37,6 +37,12 @@ describe('messages under the fields (WP-9.41)', () => {
     expect(name).toBeInvalid()
     expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('We reply here. Enter an email address like name@example.com.')
     expect(screen.getByRole('checkbox')).toHaveAccessibleDescription('Tick this box to continue.')
+  })
+
+  it('asks for a complete time, not a date, when half of one is typed', () => {
+    const field = Object.assign(document.createElement('input'), { type: 'time' })
+    Object.defineProperty(field, 'validity', { value: { badInput: true } })
+    expect(fieldMessage(field)).toBe('Enter a complete time, for example 2:30 PM.')
   })
 
   it('takes a message away once its field is changed, and leaves the page’s own description', async () => {

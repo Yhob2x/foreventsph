@@ -2,7 +2,7 @@ import { Optional } from '@/components/ui/label-text'
 import { controlClass } from '@/components/ui/field-class'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronRightIcon, MinusIcon, PlusIcon } from 'dafyn'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { FormAlert } from '@/components/auth/form-alert'
 import { AVAILABILITY } from '@/components/availability-badge'
 import { MonthCalendar } from '@/components/month-calendar'
@@ -52,14 +52,17 @@ export function AvailabilityCalendar({ business, locked }: { business: Business;
     save.reset()
     book.reset()
   }
+  const heading = useRef<HTMLHeadingElement>(null)
+  const panel = useRef<HTMLElement>(null)
   const save = useMutation({
-    mutationFn: (input: AvailabilityChange) => setAvailability(business.id, input),
-    onSuccess: (calendar, input) => {
+    mutationFn: ({ input }: { input: AvailabilityChange; /** Dates that really change: blocked and booked ones can stay. */ changed: number }) => setAvailability(business.id, input),
+    onSuccess: (calendar, { input, changed }) => {
       client.setQueryData(key, calendar)
-      const what = input.dates.length === 1 ? dayLabel(input.dates[0]) : count(input.dates.length)
+      const what = input.dates.length === 1 ? dayLabel(input.dates[0]) : count(changed)
       toast(input.status === null ? `Cleared: ${what}.` : `Saved as ${AVAILABILITY[input.status].label.toLowerCase()}: ${what}.`)
       setChosen([])
       setNote(null)
+      heading.current?.focus({ preventScroll: true }) // the pressed button is gone
     },
     onSettled: () => setAsking(null),
   })
@@ -92,7 +95,8 @@ export function AvailabilityCalendar({ business, locked }: { business: Business;
 
   const press = (status: AvailabilityStatus | null) => {
     if (busy) return
-    if (only && (status || !saved?.bookings)) save.mutate({ dates: [only], status, ...(status && noteChanged && { private_notes: noteText.trim() || null }) })
+    book.reset() // an old problem with a booking is over
+    if (only && (status || !saved?.bookings)) save.mutate({ input: { dates: [only], status, ...(status && noteChanged && { private_notes: noteText.trim() || null }) }, changed: 1 })
     else {
       setAlsoBlocked(false)
       setAsking({ status })
@@ -101,7 +105,11 @@ export function AvailabilityCalendar({ business, locked }: { business: Business;
   /** In a change of many: dates whose bookings do not allow the new status, and dates marked unavailable by hand. */
   const held = asking?.status ? chosen.filter((date) => tooFree(asking.status!, days.get(date)?.from_bookings)) : []
   const blocked = chosen.filter((date) => days.get(date)?.status === 'unavailable' && !held.includes(date))
-  const changeBookings = (change: 1 | -1) => { if (only) book.mutate({ date: only, change, ...(noteChanged && { private_notes: noteText.trim() || null }) }) }
+  const changeBookings = (change: 1 | -1) => {
+    if (!only || busy || (change > 0 ? bookings >= (perDay ?? 0) : bookings === 0)) return
+    save.reset()
+    book.mutate({ date: only, change, ...(noteChanged && { private_notes: noteText.trim() || null }) })
+  }
   const keeps = !!asking && asking.status !== null && asking.status !== 'unavailable' && blocked.length > 0
   const changes = asking?.status === null ? marked.length : chosen.length - held.length - (keeps && !alsoBlocked ? blocked.length : 0)
 
@@ -119,9 +127,9 @@ export function AvailabilityCalendar({ business, locked }: { business: Business;
       />
 
       {!locked && (
-        <section aria-labelledby="chosen-heading" className={cn('rounded-lg border border-border bg-white p-4 sm:p-5', chosen.length > 0 && 'sticky bottom-[calc(var(--tab-bar)+0.5rem)] z-10 shadow-sm')}>
+        <section ref={panel} aria-labelledby="chosen-heading" className={cn('rounded-lg border border-border bg-white p-4 sm:p-5', chosen.length > 0 && 'sticky bottom-[calc(var(--tab-bar)+0.5rem)] z-10 shadow-sm')}>
           <div className="flex flex-wrap items-center justify-between gap-x-4">
-            <h3 id="chosen-heading" aria-live="polite" className="font-semibold">{only ? dayLabel(only, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : chosen.length > 0 ? `${count(chosen.length)} chosen` : 'Press a date to set it'}</h3>
+            <h3 ref={heading} tabIndex={-1} id="chosen-heading" aria-live="polite" className="font-semibold outline-none">{only ? dayLabel(only, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : chosen.length > 0 ? `${count(chosen.length)} chosen` : 'Press a date to set it'}</h3>
             {chosen.length > 0 && <Button type="button" variant="ghost" className="h-11" onClick={() => choose([])}>Cancel</Button>}
           </div>
           {chosen.length === 0 ? <p className="mt-1 text-sm text-muted-foreground">You can press several dates, then give them one status.</p> : (
@@ -140,21 +148,24 @@ export function AvailabilityCalendar({ business, locked }: { business: Business;
               {only && perDay !== null && (
                 <div role="group" aria-label="Bookings" className="mt-3 flex items-center justify-between gap-3">
                   <p aria-live="polite" className="text-sm"><span className="font-semibold">Bookings:</span> {bookings} of {perDay}</p>
+                  {/* aria-disabled, not disabled: a disabled button loses the keyboard focus. */}
                   <div className="flex gap-2">
-                    <Button type="button" variant="outline" className="size-11 rounded-full p-0" aria-label="Take out one booking" disabled={busy || bookings === 0} onClick={() => changeBookings(-1)}><MinusIcon aria-hidden="true" /></Button>
-                    <Button type="button" variant="outline" className="size-11 rounded-full p-0" aria-label="Add one booking" disabled={busy || bookings >= perDay} onClick={() => changeBookings(1)}><PlusIcon aria-hidden="true" /></Button>
+                    <Button type="button" variant="outline" className="size-11 rounded-full p-0 aria-disabled:opacity-50" aria-label="Take out one booking" aria-disabled={busy || bookings === 0} onClick={() => changeBookings(-1)}><MinusIcon aria-hidden="true" /></Button>
+                    <Button type="button" variant="outline" className="size-11 rounded-full p-0 aria-disabled:opacity-50" aria-label="Add one booking" aria-disabled={busy || bookings >= perDay} onClick={() => changeBookings(1)}><PlusIcon aria-hidden="true" /></Button>
                   </div>
                 </div>
               )}
               {only && (
-                <div className="mt-3">
-                  <label htmlFor="availability-note" className="text-sm font-semibold">Private note <Optional /></label>
+                // Closed until wanted: on a phone this panel lies over the calendar, and more dates must stay in reach.
+                <details key={only} open={!!saved?.private_notes || note !== null} className="group mt-1">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-semibold">Private note<ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-90" /></summary>
+                  <label htmlFor="availability-note" className="sr-only">Private note <Optional /></label>
                   <div className="mt-1 flex gap-2">
                     <input id="availability-note" maxLength={255} value={noteText} aria-describedby="availability-note-hint" onChange={(event) => setNote(event.target.value)} className={cn(controlClass, 'min-w-0 flex-1')} />
                     {saved && noteChanged && <Button type="button" variant="outline" className="h-11" disabled={busy} onClick={() => press(saved.status)}>Save note</Button>}
                   </div>
                   <p id="availability-note-hint" className="mt-1 text-sm text-muted-foreground">{saved ? 'Only your team sees it.' : 'Only your team sees it. It is saved when you choose a status.'}</p>
-                </div>
+                </details>
               )}
               {marked.length > 0 && <Button type="button" variant="ghost" className="mt-2 -ml-2 h-11" disabled={busy} onClick={() => press(null)}>{only ? 'Clear this date' : 'Clear these dates'}</Button>}
             </>
@@ -166,7 +177,7 @@ export function AvailabilityCalendar({ business, locked }: { business: Business;
       {!locked && (
         <details className="group rounded-lg border border-border px-4 sm:px-5">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between font-semibold">Choose many dates<ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-90" /></summary>
-          <form className="grid gap-4 pb-5" onSubmit={(event) => { event.preventDefault(); if (inRange.length > 0) { choose([...new Set([...chosen, ...inRange])].sort()); setMonth(monthOf(inRange[0])) } }}>
+          <form className="grid gap-4 pb-5" onSubmit={(event) => { event.preventDefault(); if (inRange.length > 0) { choose([...new Set([...chosen, ...inRange])].sort()); setMonth(monthOf(inRange[0])); panel.current?.scrollIntoView?.({ block: 'center' }) } }}>
             <p className="text-sm text-muted-foreground">For example every weekend until December, or the whole of next month. You choose the status after this.</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="grid gap-2 text-sm font-semibold">First date<input type="date" required min={today} max={last} value={from} onChange={(event) => setFrom(event.target.value)} className={cn(controlClass, 'w-full font-normal')} /></label>
@@ -195,7 +206,7 @@ export function AvailabilityCalendar({ business, locked }: { business: Business;
       {!locked && <EventsPerDay key={perDay} business={business} perDay={perDay} />}
 
       <Dialog open={asking !== null} onOpenChange={(open) => { if (!open && !save.isPending) setAsking(null) }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md" onCloseAutoFocus={(event) => { if (chosen.length > 0) return; event.preventDefault(); heading.current?.focus({ preventScroll: true }) }}>
           <DialogHeader>
             <DialogTitle>{asking?.status ? `Set ${count(changes)} to ${AVAILABILITY[asking.status].label.toLowerCase()}?` : `Clear ${count(changes)}?`}</DialogTitle>
             <DialogDescription>
@@ -212,7 +223,7 @@ export function AvailabilityCalendar({ business, locked }: { business: Business;
           )}
           <DialogFooter>
             <Button type="button" variant="outline" className="h-11" disabled={save.isPending} onClick={() => setAsking(null)}>Cancel</Button>
-            <Button type="button" className="h-11" disabled={save.isPending || changes === 0} onClick={() => asking && save.mutate({ dates: chosen, status: asking.status, ...(keeps && !alsoBlocked && { keep_unavailable: true }) })}>{save.isPending ? 'Saving…' : asking?.status === null ? 'Clear dates' : 'Save dates'}</Button>
+            <Button type="button" className="h-11" disabled={save.isPending || changes === 0} onClick={() => asking && save.mutate({ input: { dates: chosen, status: asking.status, ...(keeps && !alsoBlocked && { keep_unavailable: true }) }, changed: changes })}>{save.isPending ? 'Saving…' : asking?.status === null ? 'Clear dates' : 'Save dates'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

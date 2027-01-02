@@ -46,7 +46,7 @@ class SupplierInquiryController extends Controller
 
         $data = $request->validate([
             'contact_name' => ['required', 'string', 'min:2', 'max:150'],
-            'contact_email' => ['nullable', 'email:rfc', 'max:255'],
+            'contact_email' => ['nullable', 'email:rfc,filter', 'max:255'],
             'contact_mobile' => ['nullable', 'string', 'max:20', 'regex:/^(?=(?:\D*\d){7})[+0-9() .-]{7,20}$/'],
             'preferred_contact_method' => ['nullable', 'in:email,mobile,messenger'],
             'event_type' => ['nullable', 'string', 'max:160'],
@@ -146,7 +146,7 @@ class SupplierInquiryController extends Controller
                 'supplier_package_id' => $packageId,
                 'contact_name' => trim($data['contact_name']),
                 'contact_email' => isset($data['contact_email']) ? mb_strtolower(trim($data['contact_email'])) : null,
-                'contact_mobile' => isset($data['contact_mobile']) ? trim($data['contact_mobile']) : null,
+                'contact_mobile' => isset($data['contact_mobile']) ? self::mobile($data['contact_mobile']) : null,
                 'preferred_contact_method' => $data['preferred_contact_method'] ?? 'messenger',
                 'event_type_id' => $eventTypeId,
                 'event_date' => $data['event_date'] ?? null,
@@ -248,6 +248,17 @@ class SupplierInquiryController extends Controller
         $when = $wait > 90 ? 'in about '.ceil($wait / 60).' hours' : "in {$wait} ".Str::plural('minute', $wait);
 
         throw new ApiException(429, 'RATE_LIMITED', "{$why} You can send another one {$when}.{$also}", ['retry_after_seconds' => $wait * 60]);
+    }
+
+    /** One way to write a number, so the limits and the repeat check see that 0917 123 4567 and +63 917 123 4567 are the same. */
+    private static function mobile(string $typed): string
+    {
+        $digits = (string) preg_replace('/\D/', '', $typed);
+        // A number from abroad keeps its +, so +960 771 2345 does not become a local one. 00 is another way to type +.
+        $number = (str_starts_with(ltrim($typed, ' ('), '+') ? '+' : '').$digits;
+        $number = (string) preg_replace('/^00/', '+', $number);
+
+        return preg_match('/^(?:\+?(?:630?|0))?(9\d{9})$/', $number, $match) === 1 ? '0'.$match[1] : $number;
     }
 
     private function spamScore(string $message): int

@@ -160,6 +160,8 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
           <p role="status" className="mt-1 text-sm text-muted-foreground">{services.length === 0 ? `Choose up to ${MAX_SERVICES} services.` : `${services.length} of ${MAX_SERVICES} chosen.${services.length === MAX_SERVICES ? ' Untick one to choose another.' : ''}`}</p>
           {needed.length > 0 && <p className="mt-1 text-sm text-muted-foreground">{needed.length > MAX_SERVICES ? `Your plan still needs ${needed.length} services. The first ${MAX_SERVICES} are ticked; send another request for the rest.` : 'The services your plan still needs are ticked.'}</p>}
           {categories.isPending && <p role="status" className="sr-only">Loading services…</p>}
+          {/* Above the boxes: on a phone the list is longer than the screen. */}
+          {servicesError && <p id="services-error" className="mt-2 field-error">{servicesError}</p>}
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {categories.isPending && Array.from({ length: 12 }, (_, i) => <div key={i} aria-hidden="true" className="skeleton h-12 rounded-lg" />)}
             {(categories.data ?? []).map((category, i) => {
@@ -182,7 +184,6 @@ function NewRequest({ me, consent, applicationsConsent, plan, needed, planFailed
               )
             })}
           </div>
-          {servicesError && <p id="services-error" className="mt-2 field-error">{servicesError}</p>}
         </fieldset>
 
         <section aria-labelledby="event-heading">

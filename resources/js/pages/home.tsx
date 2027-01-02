@@ -95,13 +95,12 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
             {/* Only on the plain Work tab: any search, filter, category or sort shows matches instead (WP-2.4). */}
             {!category && !q && activeFilters === 0 && !workSort && (
               <p className="flex flex-wrap gap-2 pb-4">
-                <Link href={href({ view: 'suppliers' })} className={chipClass(false)}><CalendarSearchIcon aria-hidden="true" className="size-4" />Find who is free on your date</Link>
+                <Link href={`${href({ view: 'suppliers' })}#date-search`} className={chipClass(false)}><CalendarSearchIcon aria-hidden="true" className="size-4" />Find who is free on your date</Link>
                 {bestOfMonth && <Link href={`/best-of/${bestOfMonth.month}`} className={chipClass(false)}>{bestOfMonth.title}</Link>}
                 {hasRankings && <Link href="/rankings" className={chipClass(false)}>Supplier rankings</Link>}
               </p>
             )}
             {!category && !q && activeFilters === 0 && !workSort && hasPicks && <BestOfRow />}
-            {plain && !workSort && hasNew && <NewSuppliersRow />}
             <section aria-labelledby="feed-heading" className="pb-16">
               <div className={cn('flex items-center justify-between gap-3 pb-4', me && 'min-h-11')}>
                 <h2 id="feed-heading" className="scroll-mt-[calc(var(--header-height)+5rem)] font-bold">{forYou ? 'For you' : workSort === 'appreciated' ? 'Most appreciated' : workSort === 'viewed' ? 'Most viewed' : q || activeFilters > 0 ? 'Matching work' : 'Latest work'}</h2>
@@ -130,6 +129,8 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
                 )}
               />
             </section>
+            {/* After the work, so photos start on the first screen also under the hero. */}
+            {plain && !workSort && hasNew && <NewSuppliersRow />}
           </>
         )}
       </DiscoveryLayout>

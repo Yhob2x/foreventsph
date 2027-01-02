@@ -13,7 +13,7 @@ export function RankingPage({ title, rules, minimum, eligible, entries }: Props)
     <div className="mx-auto w-full max-w-[1600px] px-4 pb-16 sm:px-6 lg:px-8">
       <section className="pt-4 pb-5 sm:pt-6">
         <Link href="/rankings" className="inline-flex min-h-11 items-center text-sm text-brand-strong underline">All rankings</Link>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-3 max-w-2xl text-muted-foreground">{rules[0]} Never paid for.</p>
         <details className="group mt-1 max-w-2xl">
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md text-sm font-semibold text-brand-strong underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">

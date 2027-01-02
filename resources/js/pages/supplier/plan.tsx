@@ -169,6 +169,8 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
   const owner = billing.can_manage
   const compare = billing.plans.length > 1
   const pending = billing.pending_payment
+  const last = billing.payments[0]
+  const refused = !pending && last?.status === 'failed' && !!last.reject_reason && openedAt.getTime() - new Date(last.created_at).getTime() < 30 * 86_400_000
   const sub = billing.current
   const actionError = [withdraw, cancel, resume, trial].find((m) => m.isError)?.error
   const freePhotos = billing.plans.find((plan) => plan.is_default)?.limits.portfolio_photos
@@ -183,6 +185,15 @@ function PlanBody({ businessId, billing, suspended }: { businessId: string; bill
       </div>
       {!owner && <p className="text-sm text-muted-foreground">Only the owner can change the plan.</p>}
       <FormAlert error={actionError ? withFieldMessage(actionError) : null} />
+
+      {/* Also in the history, far below: whoever paid must not miss it. */}
+      {refused && (
+        <div role="note" className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm">
+          <p className="font-semibold">We could not confirm your last payment</p>
+          <p className="mt-1 break-words">Reason: {last.reject_reason}</p>
+          <p className="mt-1">If you did pay, check the reference number and send the payment again.</p>
+        </div>
+      )}
 
       {pending && (
         <section aria-labelledby="pending-heading" className="rounded-lg border border-border p-5">

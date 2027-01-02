@@ -85,7 +85,7 @@ export function SignInPage() {
     return (
       <SignInCard
         title="Sign in to foreventsPh"
-        intro="New here? A free account is created the first time."
+        intro={`${params.get('redirect')?.startsWith('/account/event-requests') ? 'Suppliers answer in your account, so sign in to ask for offers. ' : ''}New here? A free account is created the first time.`}
         benefits={BENEFITS}
         other={{ question: 'Offer event services?', label: 'Sign in as a supplier', href: '/supplier/login' }}
       >

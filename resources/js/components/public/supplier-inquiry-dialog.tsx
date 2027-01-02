@@ -1,6 +1,7 @@
 import { Optional } from '@/components/ui/label-text'
 import { labelClass, underLabelClass as fieldClass } from '@/components/ui/field-class'
 import { Link } from '@inertiajs/react'
+import { CloseIcon } from 'dafyn'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -13,6 +14,7 @@ import { buildInquiryMessage } from '@/lib/public/inquiry-message'
 import { myInquiriesKey } from '@/lib/public/my-inquiries'
 import { recordContactClick } from '@/lib/public/supplier-activity'
 import { listEventTypes, publicTaxonomyKeys } from '@/lib/taxonomy/public'
+import { useBackToClose } from '@/hooks/use-back-to-close'
 import { HelpLink } from '@/components/help/help-link'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -79,6 +81,7 @@ function budgetChoices({ from, to, type }: Priced) {
 const drafts = new Map<string, Record<string, string>>()
 
 export function SupplierInquiryDialog({ supplier, interest, date: searched, pickedDate, returnTo, plan, onClose }: Props) {
+  const close = useBackToClose(onClose)
   const queryClient = useQueryClient()
   // Signed-in customers start with their account name, email and mobile (WP-2.6); they can edit them.
   const { data: account } = useMe()
@@ -128,6 +131,8 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
   const chosen = supplier.packages.find((item) => interest === `package:${item.name}`)
   const offerEvent = plan ? undefined : eventTypes.find((item) => item.name === chosen?.full_event)?.slug
   const onlyPlace = interest && places.length === 1 ? places[0].slug : ''
+  // What the customer changed about this offer wins over what we filled in, also when they emptied it.
+  const drafted = draft.interest === offerKey
   const starter = interest
     ? `Please send me the full details: the final price, ${chosen?.full_event ? 'which suppliers will do my event, ' : ''}what you need from me, and how to reserve my date.`
     : ''
@@ -248,7 +253,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
 
   // Radix Dialog: focus trap, Escape, initial focus and focus return (WCAG 2.2 AA); a full-screen sheet below sm.
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
+    <Dialog open onOpenChange={(open) => { if (!open) close() }}>
       <DialogContent
         showCloseButton={false}
         onCloseAutoFocus={(event) => {
@@ -264,7 +269,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
             <DialogDescription className="mt-1">{saved ? `${supplier.name} replies to you directly.` : `Tell ${supplier.name} about your event and ask for a price. It is free.`}</DialogDescription>
             {!saved && supplier.verification_status !== 'verified' && <p className="mt-1 text-sm text-muted-foreground">Not verified yet: foreventsPh has not checked proof of this business.</p>}
           </div>
-          <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Close</Button>
+          <Button type="button" variant="ghost" className="-mt-2 -mr-2 size-11 shrink-0" aria-label="Close" onClick={close}><CloseIcon aria-hidden="true" /></Button>
         </div>
 
         <div className={saved ? 'mt-6 rounded-lg border border-border bg-muted/40 p-4' : undefined}>
@@ -288,7 +293,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
             <p className="mt-2 text-sm text-muted-foreground">Your inquiry went to the supplier's filtered list, and they were not told about it, because it looked like spam. Remove repeated text or links, then send it again.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button type="button" className="h-11 px-5" onClick={() => setSpamBlocked(false)}>Edit message</Button>
-              <Button type="button" variant="outline" className="h-11 px-5" onClick={onClose}>Close</Button>
+              <Button type="button" variant="outline" className="h-11 px-5" onClick={close}>Close</Button>
             </div>
           </div>
         ) : saved ? (
@@ -300,8 +305,8 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
             </div>
             <label className={labelClass}>Prepared message <textarea readOnly value={messageToCopy} className={fieldClass + ' min-h-40'} onFocus={(event) => event.currentTarget.select()} /></label>
             <div className="flex flex-wrap gap-2">
-              {me && <Button asChild variant="outline" className="h-11"><Link href="/account/inquiries">See your inquiries</Link></Button>}
-              <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Close</Button>
+              {me && <Button asChild variant="outline" className="h-11"><Link href="/account/inquiries" replace>See your inquiries</Link></Button>}
+              <Button type="button" variant="ghost" className="h-11" onClick={close}>Close</Button>
             </div>
           </div>
         ) : (
@@ -317,7 +322,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
               if (fieldErrors[name]) setFieldErrors((old) => ({ ...old, [name]: '' }))
             }}
             className="mt-6 grid gap-5">
-            <p className="text-sm text-muted-foreground">{me ? 'Only your name is required.' : `Add your name, and a mobile number or email so ${supplier.name} can reply.`} The more you share, the better the reply.{interest && ' We filled in what we know about this offer. Change anything you like.'}</p>
+            <p className="text-sm text-muted-foreground">{me ? 'Only your name is required.' : `Add your name, and a mobile number or email so ${supplier.name} can reply.`}{interest && ' We filled in what we know about this offer. Change anything you like.'}</p>
             {!account && supplier.packages.some((item) => item.full_event && interest === `package:${item.name}`) && <p className="rounded-lg bg-brand-subtle p-3 text-sm">Sign in before you send this if you want to run the event with this organizer in a shared plan here.</p>}
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -328,7 +333,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
               </div>
               <div>
                 <label className={labelClass}>{me ? <>Mobile number <Optional /></> : 'Mobile number'}
-                  <input ref={mobile} name="contact_mobile" type="tel" maxLength={20} {...describe('contact_mobile', noContact ? 'inquiry-no-contact' : undefined)} {...(noContact && { 'aria-invalid': true })} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
+                  <input ref={mobile} name="contact_mobile" type="tel" maxLength={20} pattern="(?=(?:\D*\d){7})[+0-9\(\) .\-]{7,20}" title="Enter a mobile number like 0917 123 4567." {...describe('contact_mobile', noContact ? 'inquiry-no-contact' : undefined)} {...(noContact && { 'aria-invalid': true })} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
                 </label>
                 {problem('contact_mobile')}
               </div>
@@ -349,7 +354,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
                 </label>
               )}
               <label className={labelClass}>Event type
-                <select name="event_type" defaultValue={offerEvent ?? (draft.event_type || (plan?.event_type.slug ?? ''))} className={fieldClass}>
+                <select name="event_type" defaultValue={(drafted ? draft.event_type : undefined) ?? offerEvent ?? (draft.event_type || (plan?.event_type.slug ?? ''))} className={fieldClass}>
                   <option value="">Select event type</option>
                   {eventTypes.map((item) => <option key={item.slug} value={item.slug}>{item.name}</option>)}
                 </select>
@@ -417,7 +422,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
             </div>
             <div>
               <label className={labelClass}>Message <Optional />
-                <textarea name="message" {...describe('message')} defaultValue={draft.message || starter} maxLength={5000} rows={4} className={fieldClass} placeholder="Anything else the supplier should know…" />
+                <textarea name="message" {...describe('message')} defaultValue={(drafted ? draft.message : undefined) ?? (draft.message || starter)} maxLength={5000} rows={4} className={fieldClass} placeholder="Anything else the supplier should know…" />
               </label>
               {problem('message')}
             </div>
@@ -430,7 +435,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
             {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
             <p className="text-sm text-muted-foreground">{supplier.name} gets your inquiry in foreventsPh. Messenger also opens with your message filled in; there it is sent only when you tap Send.</p>
             <div className="sticky -bottom-5 z-10 -mx-5 -mb-5 flex items-center justify-end gap-3 border-t border-border bg-background px-5 py-3 sm:-bottom-7 sm:-mx-7 sm:-mb-7 sm:px-7 sm:py-4">
-              <Button type="button" variant="ghost" className="h-11" onClick={onClose}>Cancel</Button>
+              <Button type="button" variant="ghost" className="h-11" onClick={close}>Cancel</Button>
               <Button type="submit" className="h-11 px-5 max-sm:flex-1" disabled={busy || !supplier.inquiry_consent}>{busy ? 'Sending inquiry…' : 'Send and open Messenger'}</Button>
             </div>
           </form>

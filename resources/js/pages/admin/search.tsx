@@ -37,7 +37,7 @@ function Report({ data }: { data: SearchInsights }) {
       <ReportSection id="missed-heading" title="What customers do not find">
         <div className="grid gap-3 lg:grid-cols-2">
           <ReportTable counts={COUNTS} caption="Searches without results" head={['Typed', 'Searches', 'Teach']} empty="None in this period."
-            rows={data.zero_result_terms.map((row) => [row.label, row.searches, <Link key="add" href={`/admin/search-words?add=${encodeURIComponent(row.label)}`} aria-label={`Add “${row.label}” to the search words`} className={rowLink}>Add word</Link>])} />
+            rows={data.zero_result_terms.map((row) => [row.label, row.searches, <Link key="add" href={`/admin/search-words?add=${encodeURIComponent(row.label)}`} aria-label={`Add word “${row.label}” to the search words`} className={rowLink}>Add word</Link>])} />
           <ReportTable counts={COUNTS} caption="Corrected spellings" head={['Typed', 'Read as', 'Searches']} empty="None in this period."
             rows={data.corrections.map((row) => [row.label, row.corrected, row.searches])} />
         </div>

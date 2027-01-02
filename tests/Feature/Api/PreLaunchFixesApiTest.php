@@ -154,7 +154,7 @@ class PreLaunchFixesApiTest extends TestCase
 
     public function test_an_admin_takes_one_package_offline_and_the_owner_cannot_show_it_again(): void
     {
-        $package = SupplierPackage::forceCreate(['supplier_id' => $this->supplier->id, 'name' => 'Gold', 'price_type' => 'fixed', 'price_from' => 5000, 'is_active' => true]);
+        $package = SupplierPackage::forceCreate(['supplier_id' => $this->supplier->id, 'name' => 'Gold', 'price_type' => 'fixed', 'price_from' => 5000, 'price_unit' => 'per_event', 'is_active' => true]);
         $service = SupplierService::forceCreate(['supplier_id' => $this->supplier->id, 'supplier_category_id' => $this->supplier->categories()->value('supplier_categories.id'), 'name' => 'Coverage', 'is_active' => true]);
         $public = "/api/v1/suppliers/{$this->supplier->slug}";
         $this->actingAs($this->owner)->postJson("/api/v1/admin/packages/{$package->ulid}/remove", self::REASON)->assertForbidden();
@@ -178,7 +178,8 @@ class PreLaunchFixesApiTest extends TestCase
 
         $this->actingAs($this->admin)->postJson("/api/v1/admin/services/{$service->ulid}/remove", self::REASON)->assertOk();
         $this->getJson($public)->assertJsonCount(0, 'data.services');
-        $this->getJson("/api/v1/admin/suppliers/{$this->supplier->ulid}")->assertJsonPath('data.services.0.removed', true)->assertJsonPath('data.packages.0.removed', false);
+        $this->getJson("/api/v1/admin/suppliers/{$this->supplier->ulid}")->assertJsonPath('data.services.0.removed', true)->assertJsonPath('data.packages.0.removed', false)
+            ->assertJsonPath('data.packages.0.price_basis', 'per event');
         // One its owner already hid is offline as it is.
         $package->refresh()->forceFill(['is_active' => false])->save();
         $this->postJson("/api/v1/admin/packages/{$package->ulid}/remove", self::REASON)->assertConflict();

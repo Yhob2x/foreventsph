@@ -213,11 +213,11 @@ describe('public supplier inquiry handoff',()=>{
   const own={...supplier,slug:'draft-supplier'} as PublicSupplier
   const first=render(<SupplierInquiryDialog supplier={own} onClose={vi.fn()}/>)
   await user.type(screen.getByLabelText('Your name *'),'Jamie')
-  await user.type(screen.getByLabelText('Mobile number'),'12345')
+  await user.type(screen.getByLabelText('Mobile number'),'1234567')
   first.unmount()
   render(<SupplierInquiryDialog supplier={own} onClose={vi.fn()}/>)
   expect(screen.getByLabelText('Your name *')).toHaveValue('Jamie')
-  expect(screen.getByLabelText('Mobile number')).toHaveValue('12345')
+  expect(screen.getByLabelText('Mobile number')).toHaveValue('1234567')
 
   vi.mocked(submitPublicInquiry).mockRejectedValue(new ApiError({message:'The submitted data is invalid.',status:422,code:'VALIDATION_ERROR',details:{contact_mobile:['Enter a Philippine mobile number.']}}))
   await user.click(screen.getByRole('checkbox'))
@@ -316,6 +316,18 @@ describe('public supplier inquiry handoff',()=>{
   render(<SupplierInquiryDialog supplier={{...own,slug:'prefill-none'}} onClose={vi.fn()}/>)
   expect(screen.getByLabelText('Message (optional)')).toHaveValue('')
   expect(screen.getByLabelText('Event location')).toHaveValue('')
+ })
+ it('keeps a changed event type and an emptied message of the same offer',async()=>{
+  const user=userEvent.setup()
+  const own={...supplier,slug:'redraft-supplier',event_types:[{slug:'birthday',name:'Birthday'},{slug:'wedding',name:'Wedding'}],
+   packages:[{name:'Whole wedding',full_event:'Wedding',price_type:'fixed',price_from:'50000.00',price_to:null,inclusions:[]}]} as unknown as PublicSupplier
+  const first=render(<SupplierInquiryDialog supplier={own} interest="package:Whole wedding" onClose={vi.fn()}/>)
+  await user.selectOptions(screen.getByLabelText('Event type'),'birthday')
+  await user.clear(screen.getByLabelText('Message (optional)'))
+  first.unmount()
+  render(<SupplierInquiryDialog supplier={own} interest="package:Whole wedding" onClose={vi.fn()}/>)
+  expect(screen.getByLabelText('Event type')).toHaveValue('birthday')
+  expect(screen.getByLabelText('Message (optional)')).toHaveValue('')
  })
  it('offers budgets made from the listed price, and a lower one only on purpose',async()=>{
   const user=userEvent.setup()

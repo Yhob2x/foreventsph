@@ -36,7 +36,7 @@ describe('Admin search report (WP-9.8)', () => {
     expect(within(await waitFor(() => tile('Without results'))).getByText('25%')).toBeInTheDocument()
     expect(within(tile('Led to a profile visit')).getByText('2 of 4')).toBeInTheDocument()
     expect(within(tile('Led to an inquiry')).getByText('Not enough data')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('link', { name: 'Add “litson” to the search words' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Add word “litson” to the search words' }))
     expect(router.state.location.pathname).toBe('/admin/search-words')
     expect(await screen.findByLabelText('Customers type')).toHaveValue('litson')
   })

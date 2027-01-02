@@ -105,7 +105,7 @@ export function PortfolioAlbums({ businessId, items }: { businessId: string; ite
   return (
     <SectionCard id="portfolio-albums" title="Event albums" description="Group photos from one event, like a wedding or a debut. Albums show first on your profile.">
       <div className="mb-4">
-        <Button type="button" className="h-11" onClick={() => open(null)}>New album</Button>
+        <Button type="button" variant="outline" className="h-11" onClick={() => open(null)}>New album</Button>
       </div>
       {albumsQuery.isPending ? <SkeletonRows label="Loading albums…" rows={2} action /> : !albumsQuery.data ? <FormAlert error={toApiError(albumsQuery.error)} onRetry={() => void albumsQuery.refetch()} /> : albums.length === 0 ? (
         <p className="text-sm text-muted-foreground">No albums yet. Photos without an album show under “More work”.</p>

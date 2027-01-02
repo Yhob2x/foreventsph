@@ -20,6 +20,7 @@ use App\Models\PromoDesign;
 use App\Models\ProposalItem;
 use App\Models\SavedReply;
 use App\Models\Supplier;
+use App\Models\SupplierAvailabilityDate;
 use App\Models\SupplierInquiry;
 use App\Models\SupplierInvite;
 use App\Models\SupplierPackage;
@@ -227,6 +228,8 @@ class PurgeOldPersonalData extends Command
         PromoDesign::query()->where('supplier_id', $supplier->id)->delete();
         SavedReply::query()->where('supplier_id', $supplier->id)->delete();
         SupplierQuotation::query()->where('supplier_id', $supplier->id)->delete();
+        // Its private notes can name a customer, up to two years ahead.
+        SupplierAvailabilityDate::query()->where('supplier_id', $supplier->id)->delete();
         SupplierInvite::query()->where('supplier_id', $supplier->id)->delete();
         $supplier->forceFill([
             'tagline' => null, 'description' => null, 'address_line' => null, 'show_address' => false,

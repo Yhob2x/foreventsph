@@ -79,6 +79,13 @@ describe('supplier next steps', () => {
     }
   })
 
+  it('asks for more proof before anything that can wait, also while a refused profile is corrected', () => {
+    const keys = (status: string) => nextSteps(createBusiness({ status, verification_status: 'needs_info' }), { ...none, photos: 0 }).map((step) => step.key)
+    expect(keys('rejected')).toEqual(['verify'])
+    expect(keys('pending_review')[0]).toBe('verify')
+    expect(keys('published').filter((key) => key === 'verify')).toHaveLength(1)
+  })
+
   it('asks for photos once', () => {
     const missing = [{ key: 'photos', label: 'Add at least 3 photos to your portfolio' }, { key: 'logo', label: 'Add your logo' }]
     const steps = nextSteps(createBusiness({ status: 'published', verification_status: 'verified', completeness: { score: 60, missing } }), { ...none, photos: 0 })
@@ -329,7 +336,7 @@ describe('tab badges', () => {
   })
 
   it('shows seven tabs once verified, and Verification before that (WP-9.21)', async () => {
-    const names = async () => within(await screen.findByRole('navigation', { name: 'Your profile' })).getAllByRole('link').map((link) => link.textContent?.replace(/\d+$/, ''))
+    const names = async () => within(await screen.findByRole('navigation', { name: 'Your profile' })).getAllByRole('link').map((link) => link.textContent?.replace(/\s*\d*$/, ''))
     api.getBusiness.mockResolvedValue(createBusiness({ status: 'published', verification_status: 'verified' }))
     const { unmount } = renderRoute('/supplier/test-supplier')
     expect(await names()).toEqual(['Work', 'Services', 'Calendar', 'Inquiries', 'Promo Studio', 'Dashboard', 'Plan'])

@@ -7,12 +7,13 @@ export function fieldMessage(field: Field): string {
   const { validity, type } = field
   const { min = '', max = '', minLength = 0, maxLength = 0 } = field as HTMLInputElement
   if (validity.customError) return field.validationMessage
-  if (validity.badInput) return type === 'number' ? 'Enter a number.' : 'Enter a complete date.'
+  if (validity.badInput) return type === 'number' ? 'Enter a number.' : type === 'time' ? 'Enter a complete time, for example 2:30 PM.' : 'Enter a complete date.'
   if (validity.valueMissing) {
     return field.dataset.missing ?? (type === 'checkbox' ? 'Tick this box to continue.'
       : type === 'radio' || type.startsWith('select') ? 'Choose one.'
       : type === 'file' ? 'Choose a file.'
       : type === 'date' ? 'Choose a date.'
+      : type === 'time' ? 'Choose a time.'
       : 'Fill in this field.')
   }
   if (validity.typeMismatch) return type === 'email' ? 'Enter an email address like name@example.com.' : 'Enter a full link that starts with https://.'
@@ -52,9 +53,9 @@ function place(field: Field, text: HTMLElement) {
   const box = field.type === 'checkbox' || field.type === 'radio'
   const inside = label?.parentElement && !box && inRow(label.parentElement)
   let place: Element = label && !inside ? label : field
-  // One box of a group: below the whole group.
+  // One box of a group: above the whole group, so it is on the screen with the first box, which gets the focus.
   const group = box && label?.parentElement
-  if (group && group.tagName !== 'FORM' && group.querySelectorAll(`input[type=${field.type}]`).length > 1) place = group
+  if (group && group.tagName !== 'FORM' && group.querySelectorAll(`input[type=${field.type}]`).length > 1) return group.before(text)
   for (let parent = place.parentElement; parent && parent !== label && !/^(FORM|FIELDSET)$/.test(parent.tagName) && inRow(parent); parent = parent.parentElement) place = parent
   place.after(text)
 }
@@ -66,7 +67,7 @@ function show(field: Field) {
   const text = document.createElement('span')
   text.id = `field-message-${nextId++}`
   text.dataset.fieldMessage = ''
-  text.className = 'col-span-full field-error mt-2 block basis-full font-normal'
+  text.className = 'col-span-full field-error my-2 block basis-full font-normal'
   text.textContent = fieldMessage(field)
   place(field, text)
   field.setAttribute('aria-invalid', 'true')

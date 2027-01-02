@@ -435,6 +435,7 @@ export function SupplierPage({ slug, more, preview }: { slug: string; more?: Mor
         </span>
         <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       </button>}
+      {!hasOffers && <p className="mt-4 flex items-start gap-3 text-sm"><TagIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />{PRICE_ON_REQUEST}</p>}
       {hasOffers && <div className="mt-5 hidden rounded-lg border border-border px-4 pt-4 pb-2 lg:block">
         <h2 className="border-b border-border pb-3 font-semibold">{OFFERS_LABEL[presentation] ?? 'Packages'}</h2>
         <ul aria-label="Pricing" className="mt-1 divide-y divide-border">

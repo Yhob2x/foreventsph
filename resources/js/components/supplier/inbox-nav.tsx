@@ -24,7 +24,7 @@ export function InboxNav({ business, page }: { business: { id: string; slug: str
         return (
           <Link key={key} href={`/supplier/${business.slug}${path}`} aria-current={key === page ? 'page' : undefined} aria-label={count > 0 ? `${label}, ${count} waiting` : undefined} className={cn(tabClass(key === page), 'text-sm')}>
             {label}
-            {count > 0 && <span aria-hidden="true" className="ml-1.5 rounded-full bg-muted px-1.5 text-xs font-semibold text-foreground tabular-nums">{count > 99 ? '99+' : count}</span>}
+            {count > 0 && <>{' '}<span aria-hidden="true" className="ml-0.5 rounded-full bg-muted px-1.5 text-xs font-semibold text-foreground tabular-nums">{count > 99 ? '99+' : count}</span></>}
           </Link>
         )
       })}

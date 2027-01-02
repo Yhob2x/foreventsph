@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react'
 import { use, useEffect, useId } from 'react'
+import { backGuards } from '@/hooks/use-back-to-close'
 import { usePageUrl } from '@/hooks/use-search-params'
 import { UnsavedContext, confirmDiscard } from '@/lib/unsaved'
 
@@ -27,23 +28,24 @@ export function useLeaveWarning(dirty: boolean) {
     editors++
     free = false
     const unload = (event: BeforeUnloadEvent) => event.preventDefault()
-    // Capture: runs before Inertia's own listener, which would already open the previous page.
+    // Not a listener of its own: on `window` even a capture listener runs after Inertia's, which opens the previous page.
     const back = (event: PopStateEvent) => {
       const samePage = window.location.pathname === pathname && window.location.search === search // only a #hash changed
-      if (samePage || leaves(event)) return
-      event.stopImmediatePropagation()
+      if (samePage || leaves(event)) return false
+      // shortcut: after the Forward button this puts the page one step later in the history, where nothing is lost.
       window.history.pushState(state, '', href)
+      return true
     }
     const stopLinks = router.on('before', (event) => {
       if (!event.detail.visit.prefetch && !free && !leaves(event)) event.preventDefault()
     })
     window.addEventListener('beforeunload', unload)
-    window.addEventListener('popstate', back, true)
+    backGuards.add(back)
     return () => {
       editors--
       stopLinks()
       window.removeEventListener('beforeunload', unload)
-      window.removeEventListener('popstate', back, true)
+      backGuards.delete(back)
     }
   }, [dirty, href, pathname, search])
 }

@@ -60,6 +60,11 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
   if (counts.leads > 0) steps.push({ key: 'leads', title: plural(counts.leads, 'new lead', 'new leads'), text: 'Customers planning an event that fits your services.', tab: '/leads' })
   if (counts.leadMessages) steps.push({ key: 'lead-messages', title: `New messages on ${plural(counts.leadMessages, 'lead', 'leads')}`, text: 'A customer asked about your offer.', tab: '/leads' })
 
+  // Only the owner can send evidence (SupplierVerificationService::submit), so an editor gets the news without a link.
+  const owner = business.role === 'owner'
+  // Before what can wait, and also while a refused profile is being corrected.
+  if (['needs_info', 'rejected', 'revoked'].includes(business.verification_status)) steps.push({ key: 'verify', title: 'Your verification needs more proof', text: owner ? 'Read the feedback and send new evidence.' : 'Only the owner can send new evidence.', tab: owner ? '/verification' : undefined })
+
   if (canSubmitForReview(business.status)) return steps
 
   const { score } = business.completeness
@@ -74,12 +79,9 @@ export function nextSteps(business: Business, counts: { inquiries: number; leads
 
   if (business.status === 'pending_review') steps.push({ key: 'pending', title: 'Your profile is being reviewed', text: 'We check it before it is published, usually within one working day. You can keep editing.' })
 
-  // Only the owner can send evidence (SupplierVerificationService::submit), so an editor gets the news without a link.
-  const owner = business.role === 'owner'
   switch (business.verification_status) {
     case 'not_submitted': steps.push({ key: 'verify', title: 'Get the Verified badge', text: owner ? 'Send proof that your business is real. No government ID needed.' : 'Only the owner can send proof that your business is real.', tab: owner ? '/verification' : undefined }); break
     case 'pending': steps.push({ key: 'verify', title: 'Your verification is being reviewed', text: 'This usually takes up to three working days. You will see the decision in the Verification tab.' }); break
-    case 'needs_info': case 'rejected': case 'revoked': steps.push({ key: 'verify', title: 'Your verification needs more proof', text: owner ? 'Read the feedback and send new evidence.' : 'Only the owner can send new evidence.', tab: owner ? '/verification' : undefined }); break
   }
   return steps
 }

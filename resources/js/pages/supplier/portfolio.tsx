@@ -9,7 +9,7 @@ import { AddBusiness } from '@/components/supplier/add-business'
 import { CollaborationsSection } from '@/components/supplier/collaborations-section'
 import { PortfolioAlbums, selectClass } from '@/components/supplier/portfolio-albums'
 import { PhotoOrder } from '@/components/supplier/photo-order'
-import { formatBytes, PAUSED_TEXT, PhotoDrop, RightsCheckbox, UploadTile } from '@/components/supplier/photo-upload'
+import { PAUSED_TEXT, PhotoDrop, RightsCheckbox, UploadTile } from '@/components/supplier/photo-upload'
 import { ShareCardDialog } from '@/components/supplier/share-card-dialog'
 import { SectionCard } from '@/components/supplier/section-card'
 import { VideoLinkDialog } from '@/components/supplier/video-link-dialog'
@@ -258,7 +258,7 @@ export function SupplierPortfolioPage() {
           {items.length > 1 && (
             <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
               <Button type="button" variant={arranging ? 'default' : 'outline'} className="h-11" onClick={() => setArranging(!arranging)}>{arranging ? 'Done' : <><DragIcon aria-hidden="true" /> Change order</>}</Button>
-              {arranging && <p className="text-sm text-muted-foreground">Drag a photo by its handle to a new place. Each move is saved right away.</p>}
+              {arranging && <p className="text-sm text-muted-foreground">Drag a photo by its handle to a new place, or select it and press the arrow keys. Each move is saved right away.</p>}
             </div>
           )}
           {arranging && items.length > 1 ? <PhotoOrder items={items} busy={reorder.isPending} onMove={move} /> : (
@@ -275,9 +275,9 @@ export function SupplierPortfolioPage() {
                   ) : item.image.card?.url ? <FadeImage key={item.image.card.url} src={item.image.card.url} alt={item.alt_text ?? item.caption ?? 'Portfolio photo'} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{item.moderation_status === 'removed' ? 'Removed' : item.processing_status === 'failed' ? 'Processing failed' : 'Processing image…'}</div>}
                 </div>
                 <div className="grid content-start gap-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs text-muted-foreground">{item.type === 'video_link' ? 'Video link' : `${item.processing_status === 'ready' ? 'Ready' : item.processing_status === 'failed' ? 'Failed' : 'Processing'} · ${formatBytes(item.size_bytes)}`}</span>
-                    <span className="text-xs capitalize text-muted-foreground">{item.visibility.replaceAll('_', ' ')}</span>
+                  <div className="order-last flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                    <span className="empty:hidden">{item.type === 'video_link' ? 'Video link' : item.processing_status === 'ready' ? '' : item.processing_status === 'failed' ? 'Failed' : 'Processing'}</span>
+                    <span className="first-letter:uppercase">{item.visibility.replaceAll('_', ' ')}</span>
                   </div>
                   {editing?.id !== item.id && <p className="line-clamp-2 text-sm font-medium break-words">{item.caption || item.alt_text || (item.type === 'video_link' ? 'Untitled video' : 'Untitled photo')}</p>}
                 </div>

@@ -18,7 +18,7 @@ export const SUPPORT_CATEGORIES = {
   billing: { label: 'Billing & Payments', hint: 'A payment you sent, or a refund. Add the reference number.' },
   technical: { label: 'Technical Issue', hint: 'Something does not load or work. Tell us which page and what you see.' },
   problem: { label: 'Report a Problem', hint: 'Something wrong with a supplier, a customer or what they posted.' },
-  other: { label: 'Other', hint: 'Anything else.' },
+  other: { label: 'Other', hint: 'Inquiries, offers, event plans or anything else.' },
 } as const
 export type SupportCategory = keyof typeof SUPPORT_CATEGORIES
 const categories = Object.keys(SUPPORT_CATEGORIES) as [SupportCategory, ...SupportCategory[]]

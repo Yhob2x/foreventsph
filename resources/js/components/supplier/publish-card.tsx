@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeftIcon, CheckIcon } from 'dafyn'
+import { ArrowLeftIcon, CheckIcon, ChevronRightIcon } from 'dafyn'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { HelpLink } from '@/components/help/help-link'
 import { FormAlert } from '@/components/auth/form-alert'
@@ -155,8 +155,8 @@ function ReviewStep({ business, steps, back, onStep }: { business: Business; ste
           ))}
         </ul>
         {todo.length === 0 && extras.length > 0 && (
-          <details>
-            <summary className="flex min-h-11 cursor-pointer items-center font-medium">Get chosen more often (optional)</summary>
+          <details className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium">Get chosen more often (optional)<ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-90" /></summary>
             <p className="text-muted-foreground">You can add these now, or after you submit.</p>
             <ul className="mt-1">{extras.map(({ key, label, to }) => <li key={key}><Link href={`/supplier/${business.slug}${to}`} className="inline-flex min-h-11 items-center text-brand-strong underline">{label}</Link></li>)}</ul>
           </details>

@@ -284,6 +284,22 @@ class SupplierPublicInquiryApiTest extends TestCase
         $this->postJson($this->url(), $this->payload())->assertCreated(); // somebody else
     }
 
+    public function test_a_mobile_number_counts_the_same_however_it_is_typed(): void
+    {
+        $send = fn (string $mobile, string $message) => $this->postJson($this->url(), $this->payload(['contact_email' => null, 'contact_mobile' => $mobile, 'message' => $message]));
+        $send('0917 123 4567', 'Question 1')->assertCreated();
+        $send('+63 917 123 4567', 'Question 1')->assertOk(); // the same message again
+        $send('917-123-4567+', 'Question 2')->assertCreated();
+        $send('+63 (0)917 123 4567', 'Question 3')->assertCreated();
+        $send('0063 917 123 4567', 'Question 4')->assertTooManyRequests();
+        $this->assertSame(['09171234567'], SupplierInquiry::query()->distinct()->pluck('contact_mobile')->all());
+
+        $send('+1 415 555 0100', 'From abroad')->assertCreated();
+        $send('+960 771 2345', 'From abroad')->assertCreated(); // not 0960 771 2345
+        $this->assertDatabaseHas('supplier_inquiries', ['contact_mobile' => '+14155550100']);
+        $this->assertDatabaseHas('supplier_inquiries', ['contact_mobile' => '+9607712345']);
+    }
+
     /** BR-120: a double click or a retry after a lost answer. */
     public function test_the_same_inquiry_sent_again_is_saved_once(): void
     {
@@ -338,6 +354,11 @@ class SupplierPublicInquiryApiTest extends TestCase
         }
         $this->postJson($this->url(), [])->assertTooManyRequests()->assertHeader('Retry-After');
         $this->assertDatabaseCount('supplier_inquiries', 0);
+    }
+
+    public function test_an_email_address_without_a_full_domain_is_refused(): void
+    {
+        $this->postJson($this->url(), $this->payload(['contact_email' => 'ana@gmail']))->assertUnprocessable()->assertJsonValidationErrors('contact_email', 'error.details');
     }
 
     public function test_a_wrong_mobile_number_gets_an_example(): void

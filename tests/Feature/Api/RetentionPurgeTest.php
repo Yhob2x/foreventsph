@@ -12,6 +12,7 @@ use App\Models\LeadDistribution;
 use App\Models\MediaAsset;
 use App\Models\PortfolioAlbum;
 use App\Models\Supplier;
+use App\Models\SupplierAvailabilityDate;
 use App\Models\SupplierInquiry;
 use App\Models\SupplierInvite;
 use App\Models\SupplierPackage;
@@ -190,6 +191,9 @@ class RetentionPurgeTest extends TestCase
         ]);
         [$draft, $shown, $other] = [$post($this->studio->ulid), $post($this->studio->ulid), $post($live->ulid)];
         $shown->publications()->forceCreate(['generated_content_id' => $shown->id, 'published_at' => now()]);
+        foreach ([$this->studio, $live] as $business) {
+            $business->availabilityDates()->create(['availability_date' => now()->addDays(700)->toDateString(), 'status' => 'unavailable', 'private_notes' => 'Reyes wedding 0917']);
+        }
         app(SupplierProfileService::class)->delete($this->studio, $this->owner);
 
         $this->travel(29)->days();
@@ -212,6 +216,7 @@ class RetentionPurgeTest extends TestCase
         $this->assertSame(['Removed', null], [$album->fresh()->title, $album->fresh()->description]);
         $this->assertNull($check->fresh()->supplier_note);
         $this->assertSame([0, 0], [SupplierPackage::withTrashed()->count(), SupplierInvite::count()]);
+        $this->assertSame([$live->id], SupplierAvailabilityDate::query()->pluck('supplier_id')->all());
         $this->assertNull($inquiry->fresh()->supplier_package_id);
         $this->assertNull($inquiry->fresh()->anonymized_at); // the inquiry keeps its own period
         $this->assertSoftDeleted($asset);

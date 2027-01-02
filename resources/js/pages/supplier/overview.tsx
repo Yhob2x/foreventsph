@@ -342,7 +342,8 @@ export function SupplierOverviewPage() {
 
       <h2 className="text-2xl font-semibold tracking-tight">Dashboard</h2>
       {business && (
-        <p className="mt-1 text-sm">
+        // From lg the column beside it says the same.
+        <p className="mt-1 text-sm lg:hidden">
           Profile status: <span className="font-medium">{businessStatusLabel(business.status)}</span>
         </p>
       )}

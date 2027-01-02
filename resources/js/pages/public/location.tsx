@@ -38,9 +38,9 @@ export function LocationPage({ slug, location: initialData, services = [] }: { s
         {location.data?.parent && <p className="mt-2 text-muted-foreground">{location.data.parent.name}</p>}
         {services.length > 0 && (
           <nav aria-label={`Services in ${location.data?.name ?? 'this place'}`} className="mt-4">
-            <ul className="flex flex-wrap gap-2">
+            <ul className="relative -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
               {services.map((service) => (
-                <li key={service.slug}>
+                <li key={service.slug} className="shrink-0">
                   <Link href={`/locations/${slug}/${service.slug}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-sm font-semibold transition-colors duration-150 hover:border-foreground">
                     <ServiceIcon slug={service.slug} className="size-4 text-brand-strong" />{service.name}
                     <span className="font-normal text-muted-foreground">{service.businesses.toLocaleString('en-PH')}<span className="sr-only"> {service.businesses === 1 ? 'business' : 'businesses'}</span></span>

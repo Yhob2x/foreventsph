@@ -142,7 +142,7 @@ export function AdminVerificationQueuePage() {
           </FilterField>
         </FilterBar>
       </div>
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className={cn('grid grid-cols-1 items-start gap-6', (opened || list.data?.data.length !== 0) && 'lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]')}>
         <section aria-label="Submissions" className={cn('grid grid-cols-1 gap-3', opened && 'max-lg:hidden')}>
           {isFirstLoad(list) && <SkeletonCards label="Loading submissions…" count={4} className="gap-2" action={false} />}
           {list.isError && <FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} />}

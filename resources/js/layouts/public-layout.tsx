@@ -49,7 +49,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
         </div>
       </footer>
     ) : (
-      <footer className="border-t border-border"><div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"><p className="font-semibold text-foreground">© {CURRENT_YEAR} foreventsPh</p><div className="flex flex-wrap gap-x-5 font-semibold"><Link href="/?view=suppliers" className={footerLink}>Explore suppliers</Link><HelpButton className={footerLink} />{links}</div></div></footer>
+      <footer className="border-t border-border"><div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3 px-4 py-6 text-sm text-muted-foreground sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8"><p className="shrink-0 font-semibold text-foreground">© {CURRENT_YEAR} foreventsPh</p><div className="flex flex-wrap gap-x-5 font-semibold"><Link href="/?view=suppliers" className={footerLink}>Explore suppliers</Link><HelpButton className={footerLink} />{links}</div></div></footer>
     )}
     <TabBar />
     <HelpDialog />

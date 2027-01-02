@@ -130,7 +130,7 @@ describe('supplier portfolio', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Test Supplier' })).toBeInTheDocument()
     expect(await screen.findByAltText('Wedding reception under a canopy')).toBeInTheDocument()
     expect(screen.getByText((_, element) => element?.textContent === '1 of 6 photos used')).toBeInTheDocument()
-    expect(screen.getByText(/Ready/)).toBeInTheDocument()
+    expect(screen.queryByText(/Ready/)).not.toBeInTheDocument() // only a photo that is not ready says so
   })
 
   it('says why uploads are off at the photo limit and what to do', async () => {

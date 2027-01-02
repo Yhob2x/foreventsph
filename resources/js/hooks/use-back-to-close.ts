@@ -4,6 +4,9 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 /** The open layers, topmost last: a Back press closes that one. Empty passes the press on to Inertia. */
 const layers: (() => void)[] = []
 
+/** Asked when no layer takes the press; one that answers true keeps the page (unsaved changes). */
+export const backGuards = new Set<(event: PopStateEvent) => boolean>()
+
 /**
  * Must run before Inertia starts (called first in app.tsx): browsers call window popstate listeners in the order they
  * were added, and only the first one can keep Inertia from re-rendering the page and scrolling it to the top.
@@ -11,9 +14,10 @@ const layers: (() => void)[] = []
 export function installBackToClose() {
   window.addEventListener('popstate', (event) => {
     const handle = layers.pop()
-    if (!handle) return
-    event.stopImmediatePropagation()
-    handle()
+    if (handle) {
+      event.stopImmediatePropagation()
+      handle()
+    } else if ([...backGuards].some((keeps) => keeps(event))) event.stopImmediatePropagation()
   })
 }
 

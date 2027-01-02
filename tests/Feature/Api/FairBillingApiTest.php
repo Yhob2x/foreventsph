@@ -168,6 +168,18 @@ class FairBillingApiTest extends TestCase
             $this->owner->notifications()->get()->map(fn ($notice) => [$notice->data['title'], $notice->data['body']])->all());
     }
 
+    public function test_a_slow_confirmation_does_not_leave_grace_days_after_a_full_refund(): void
+    {
+        $this->travelTo('2029-04-01');
+        SupplierSubscription::saved(fn () => $this->travel(1)->seconds()); // the clock moves on between the two writes
+        $id = $this->confirmed('pro');
+        SupplierSubscription::flushEventListeners();
+        $this->travelTo('2029-04-03');
+        $this->refund($id, '299.00', true)->assertOk();
+
+        $this->assertSame('expired', SupplierSubscription::sole()->status->value);
+    }
+
     public function test_a_full_refund_can_end_the_plan(): void
     {
         $this->travelTo('2029-04-01');

@@ -35,6 +35,16 @@ function ActiveFilters({ state }: { state: DiscoveryState }) {
   const { q, filters, locked, activeFilters, setParams, withParams } = state
   const locations = useQuery({ queryKey: publicTaxonomyKeys.locations, queryFn: listLocations, enabled: !!filters.location && !locked.location })
   const events = useQuery({ queryKey: publicTaxonomyKeys.eventTypes, queryFn: listEventTypes, enabled: !!filters.event })
+  const list = useRef<HTMLUListElement>(null)
+  /** Place of the chip just removed: the focus goes to the one that takes it, or to the Filter button after the last. */
+  const removed = useRef<number | null>(null)
+  useEffect(() => {
+    if (removed.current === null) return
+    const chips = list.current?.querySelectorAll('button')
+    const next = chips?.[Math.min(removed.current, chips.length - 1)] ?? document.querySelector<HTMLElement>('[aria-controls="discovery-filters"]')
+    next?.focus({ preventScroll: true })
+    removed.current = null
+  }, [activeFilters, q])
   if (activeFilters === 0 && !q) return null
   const name = (list: { slug: string; name: string }[] | undefined, slug: string) => list?.find((item) => item.slug === slug)?.name ?? slug.replaceAll('-', ' ')
   const details = filters.attr?.split(',').length ?? 0
@@ -50,10 +60,10 @@ function ActiveFilters({ state }: { state: DiscoveryState }) {
     ['attr', details > 0 && `${details} ${details === 1 ? 'detail' : 'details'}`],
   ] as const).flatMap(([key, label]) => (label ? [{ key, label }] : []))
   return (
-    <ul aria-label="Filters in use" className="flex flex-wrap gap-2 pb-4">
-      {chips.map(({ key, label }) => (
+    <ul ref={list} aria-label="Filters in use" className="flex flex-wrap gap-2 pb-4">
+      {chips.map(({ key, label }, place) => (
         <li key={key}>
-          <button type="button" aria-label={key === 'q' ? `Remove search: ${q}` : `Remove filter: ${label}`} onClick={() => setParams(withParams(key === 'price' ? { min_price: '', max_price: '' } : { [key]: '' }))} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-subtle px-4 text-sm font-semibold text-brand-strong hover:bg-brand/15 sm:min-h-9">
+          <button type="button" aria-label={key === 'q' ? `Remove search: ${q}` : `Remove filter: ${label}`} onClick={() => { removed.current = place; setParams(withParams(key === 'price' ? { min_price: '', max_price: '' } : { [key]: '' })) }} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-subtle px-4 text-sm font-semibold text-brand-strong hover:bg-brand/15 sm:min-h-9">
             <span className="max-w-60 truncate">{label}</span><CloseIcon aria-hidden="true" className="size-4 shrink-0" />
           </button>
         </li>

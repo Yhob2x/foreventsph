@@ -58,7 +58,7 @@ function NavLinks({ nav, counts = {}, onNavigate }: Pick<Props, 'nav' | 'counts'
                   >
                     <span aria-hidden="true" className={isActive ? 'text-brand-strong' : 'text-muted-foreground'}><Icon className="size-5" /></span>
                     <span className="min-w-0 flex-1 truncate">{label}</span>
-                    {!!count && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground tabular-nums">{count}</span>}
+                    {!!count && <>{' '}<span className="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground tabular-nums">{count}</span></>}
                   </Link>
                 </li>
               )

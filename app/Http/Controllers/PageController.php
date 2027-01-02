@@ -89,6 +89,26 @@ class PageController extends Controller
         ]);
     }
 
+    /** Pages whose text never changes: the component, the title the page itself sets (usePageTitle), and the description for search results and shared links. */
+    public function fixed(Request $request): Response
+    {
+        $market = Location::marketName();
+        [$component, $title, $description, $public] = match ($request->route()?->getName()) {
+            'contact' => ['contact', 'Contact', 'Ask foreventsPh a question, report a problem or send us a suggestion.', true],
+            'help' => ['help', 'Help', 'Answers for people planning an event and for event suppliers on foreventsPh, and a way to ask us.', true],
+            'terms' => ['terms', 'Terms of Use', 'The rules for using foreventsPh, for customers and event suppliers.', true],
+            'privacy' => ['privacy', 'Privacy Notice', 'What personal data foreventsPh collects, why, who sees it and how long it is kept.', true],
+            'sign-in' => ['auth/sign-in', 'Sign in', "Save suppliers, ask for offers and plan your event in {$market}.", false],
+            'supplier.login' => ['supplier/login', 'Supplier sign in', 'Sign in to your business on foreventsPh.', false],
+            'supplier.register' => ['supplier/login', 'List your business', "Show your work to people planning events in {$market} and get their inquiries. Listing your business is free.", false],
+        };
+
+        // Only a page with an address may be found in search engines (app.blade.php).
+        return Inertia::render($component)->withViewData('meta', [
+            'title' => "{$title} | foreventsPh", 'description' => $description, ...($public ? ['url' => $request->url()] : []),
+        ]);
+    }
+
     public function fullPackages(): Response
     {
         return Inertia::render('public/full-packages')->withViewData('meta', [

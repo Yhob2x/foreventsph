@@ -112,7 +112,7 @@ class SupplierReviewController extends Controller
             'shared_contacts' => $this->reviews->sharedContacts($record),
             'event_types' => $record->eventTypes->pluck('name'),
             'services' => $record->services->map(fn ($item) => ['id' => $item->ulid, 'removed' => $item->removed_at !== null, 'name' => $item->name, 'description' => $item->description, 'is_active' => $item->is_active]),
-            'packages' => $record->packages->map(fn ($item) => ['id' => $item->ulid, 'removed' => $item->removed_at !== null, 'is_active' => $item->is_active, 'name' => $item->name, 'description' => $item->description, 'price_type' => $item->price_type->value, 'price_from' => $item->price_from, 'price_to' => $item->price_to]),
+            'packages' => $record->packages->map(fn ($item) => ['id' => $item->ulid, 'removed' => $item->removed_at !== null, 'is_active' => $item->is_active, 'name' => $item->name, 'description' => $item->description, 'price_type' => $item->price_type->value, 'price_from' => $item->price_from, 'price_to' => $item->price_to, 'price_basis' => $item->priceBasis()]),
             // Admins review every photo, hidden ones included (WP-2.3a).
             'portfolio' => $record->portfolioItems->map(fn ($item) => [
                 'id' => $item->ulid,

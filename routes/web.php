@@ -53,10 +53,10 @@ Route::get('/event-plans/{slug}', [PageController::class, 'eventPlan'])->name('e
 // Invite links: open to guests; accepting needs the invited account.
 Route::get('/event-plans/invite/{token}', fn (Request $request, string $token) => inertia('event-plan-invite', ['token' => $token])->toResponse($request)->withHeaders(['X-Robots-Tag' => 'noindex']))
     ->where('token', '[A-Za-z0-9]{48}')->name('event-plans.invite');
-Route::inertia('/contact', 'contact')->name('contact');
-Route::inertia('/help', 'help')->name('help');
-Route::inertia('/terms', 'terms')->name('terms');
-Route::inertia('/privacy', 'privacy')->name('privacy');
+Route::get('/contact', [PageController::class, 'fixed'])->name('contact');
+Route::get('/help', [PageController::class, 'fixed'])->name('help');
+Route::get('/terms', [PageController::class, 'fixed'])->name('terms');
+Route::get('/privacy', [PageController::class, 'fixed'])->name('privacy');
 // "Best of the month" (owner request 2026-12-24): published months only; the page carries its own Open Graph tags.
 Route::get('/best-of/{month}', [BestOfMonthController::class, 'page'])->where('month', '\d{4}-(0[1-9]|1[0-2])')->name('best-of.month');
 // Supplier rankings (owner request 2026-12-24): real activity only, at least 5 suppliers compared, never paid for.
@@ -67,9 +67,9 @@ Route::get('/rankings/{list}/share/{slug}', [RankingController::class, 'share'])
     ->middleware('throttle:60,1')->name('rankings.share');
 
 // Sign-in pages. Suppliers and customers use Google (ADR-0004, ADR-0006); admins use a password.
-Route::inertia('/sign-in', 'auth/sign-in')->name('sign-in');
-Route::inertia('/supplier/login', 'supplier/login')->name('supplier.login');
-Route::inertia('/supplier/register', 'supplier/login')->name('supplier.register');
+Route::get('/sign-in', [PageController::class, 'fixed'])->name('sign-in');
+Route::get('/supplier/login', [PageController::class, 'fixed'])->name('supplier.login');
+Route::get('/supplier/register', [PageController::class, 'fixed'])->name('supplier.register');
 // Team invite links (audit R13): open to guests and customers; accepting needs the invited Google account.
 Route::get('/supplier/invite/{token}', fn (string $token) => inertia('supplier/invite', ['token' => $token]))
     ->where('token', '[A-Za-z0-9]{48}')->name('supplier.invite');

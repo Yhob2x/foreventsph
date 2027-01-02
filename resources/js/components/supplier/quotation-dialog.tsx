@@ -144,6 +144,8 @@ function QuotationForm({ business, start, onDirty }: { business: Business; start
 
   return (
     <form aria-label="Quotation" className="grid min-w-0 gap-5" onSubmit={submit}>
+      {/* First, so nobody fills in the form before learning it. */}
+      {!start.canUse && <ComesWithPro businessId={business.id} text="Save and download come with Pro." />}
       <div className="grid gap-5 sm:grid-cols-2">
         <label className={label}><LabelText>Customer name (optional)</LabelText><Input className="h-11 font-normal" maxLength={120} autoComplete="off" {...text('customer_name')} /></label>
         <label className={label}><LabelText>Event (optional)</LabelText><Input className="h-11 font-normal" maxLength={120} placeholder="For example: Wedding" {...text('event_name')} /></label>
@@ -194,7 +196,6 @@ function QuotationForm({ business, start, onDirty }: { business: Business; start
         )}
       </div>
 
-      {!start.canUse && <ComesWithPro businessId={business.id} text="Save and download come with Pro." />}
       {error && <FormAlert error={error} />}
       {/* Always in the page, so screen readers announce the text when it changes. */}
       <p role="status" className="text-sm font-medium empty:hidden">{note}</p>

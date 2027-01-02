@@ -152,25 +152,6 @@ describe('Home feed photo viewer', () => {
     await waitFor(() => expect(within(viewer).queryByRole('button', { name: /^Message/ })).not.toBeInTheDocument())
   })
 
-  it('says it is opening, and what to do when the viewer cannot be downloaded', async () => {
-    vi.resetModules()
-    vi.doMock('@/components/public/photo-viewer', () => { throw new Error('offline') })
-    try {
-      const { PhotoViewer } = await import('@/components/public/on-demand')
-      const onClose = vi.fn()
-      render(<PhotoViewer photos={[]} index={0} onIndex={() => {}} onClose={onClose} />)
-      expect(screen.getByRole('status')).toHaveTextContent('Opening…')
-      const dialog = await screen.findByRole('alertdialog', { name: 'This could not be opened' })
-      expect(within(dialog).getByRole('button', { name: 'Reload page' })).toBeInTheDocument()
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
-      await userEvent.keyboard('{Escape}')
-      expect(onClose).toHaveBeenCalledTimes(2)
-    } finally {
-      vi.doUnmock('@/components/public/photo-viewer')
-      vi.resetModules()
-    }
-  })
-
   it('records one view per photo while it is open', async () => {
     const { viewer } = await openFirst()
     await userEvent.click(within(viewer).getByRole('button', { name: 'Next photo' }))
@@ -374,5 +355,27 @@ describe('PhotoViewer under StrictMode', () => {
     const close = await screen.findByRole('button', { name: 'Close' })
     await waitFor(() => expect(document.activeElement).toBe(close))
     opener.remove()
+  })
+})
+
+// Last: it resets the modules, and a second copy of the Back layers would not know the first one.
+describe('a viewer that cannot be downloaded', () => {
+  it('says it is opening, and what to do when the viewer cannot be downloaded', async () => {
+    vi.resetModules()
+    vi.doMock('@/components/public/photo-viewer', () => { throw new Error('offline') })
+    try {
+      const { PhotoViewer } = await import('@/components/public/on-demand')
+      const onClose = vi.fn()
+      render(<PhotoViewer photos={[]} index={0} onIndex={() => {}} onClose={onClose} />)
+      expect(screen.getByRole('status')).toHaveTextContent('Opening…')
+      const dialog = await screen.findByRole('alertdialog', { name: 'This could not be opened' })
+      expect(within(dialog).getByRole('button', { name: 'Reload page' })).toBeInTheDocument()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+      await userEvent.keyboard('{Escape}')
+      expect(onClose).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.doUnmock('@/components/public/photo-viewer')
+      vi.resetModules()
+    }
   })
 })

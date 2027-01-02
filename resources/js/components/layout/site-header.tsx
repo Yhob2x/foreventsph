@@ -32,6 +32,8 @@ const menuItem = 'flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-s
 // The current section is teal with an underline (UX_UI_AUDIT G-15; teal by owner request 2026-12-25).
 const navLink = 'min-h-11 items-center px-2 text-base font-bold underline-offset-[10px] transition-colors duration-150 hover:text-brand-strong aria-[current=page]:text-brand aria-[current=page]:underline aria-[current=page]:decoration-2'
 const pill = 'h-11 shrink-0 items-center rounded-full bg-primary px-3 text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-brand-hover sm:px-5'
+/** For guests: the page's own button is the filled one. */
+const pillOutline = 'h-11 shrink-0 items-center rounded-full border border-foreground/40 px-3 text-sm font-semibold whitespace-nowrap hover:border-foreground sm:px-5'
 
 /**
  * Disclosure menu for the header (WP-2.3a): a button that opens a panel of links. Escape closes it
@@ -343,7 +345,7 @@ export function SiteHeader() {
           <Link href="/about" aria-current={pathname === '/about' ? 'page' : undefined} className={`hidden ${isSupplier ? 'sm:inline-flex' : 'lg:inline-flex'} ${navLink}`}>About</Link>
         </nav>
         {/* Discovery pages have their own search bar with filters; a second one beside it only raises the question which to use. */}
-        {!['home', 'public/category', 'public/location'].includes(component) && <HeaderSearch />}
+        {!['home', 'public/category', 'public/location', 'public/town-service'].includes(component) && <HeaderSearch />}
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
           {/* Below lg the bar has no room for the search pill, so offer a search icon (UI_UX_GUIDELINES §8). */}
           <Link
@@ -367,7 +369,7 @@ export function SiteHeader() {
             <>
               <Link href="/sign-in" className="hidden min-h-11 items-center px-3 text-sm font-semibold hover:text-brand-strong md:inline-flex">Sign in</Link>
               {/* Below 360 px the bar has no room for it, so it moves into the menu. */}
-              <Link href="/supplier/register" className={`hidden min-[360px]:inline-flex ${pill}`}>For suppliers</Link>
+              <Link href="/supplier/register" className={`hidden min-[360px]:inline-flex ${pillOutline}`}>For suppliers</Link>
               {/* Below xl it holds the links the bar has no room for. */}
               <HeaderMenu label="Menu" className="xl:hidden" buttonClass="flex size-11 items-center justify-center rounded-full hover:bg-muted" panelClass="w-56" trigger={<MenuIcon aria-hidden="true" className="size-5" />}>
                 <Link href="/sign-in" className={`${menuItem} md:hidden`}>Sign in</Link>

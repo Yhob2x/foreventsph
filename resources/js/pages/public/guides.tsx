@@ -13,7 +13,7 @@ export function GuidesPage({ guides = [] }: { guides?: Guide[] }) {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-      <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Event guides</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-balance">Event guides</h1>
       <p className="mt-3 max-w-prose text-lg text-pretty text-muted-foreground">Help with planning an event in Negros, and suppliers for each part of it.</p>
       {guides.length === 0 ? (
         <div className="mt-8">

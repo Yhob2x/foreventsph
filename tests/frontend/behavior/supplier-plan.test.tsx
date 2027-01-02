@@ -181,6 +181,18 @@ describe('Plan tab (WP-4.2)', () => {
     expect(screen.queryByRole('button', { name: /Choose|Withdraw|Cancel plan|renew/ })).not.toBeInTheDocument()
   })
 
+  it('says at the top that the last payment was refused, and why, for a month', async () => {
+    const refused = payment({ status: 'failed', reject_reason: 'Reference not found', created_at: new Date(Date.now() - 86_400_000).toISOString() })
+    billing.fetchBilling.mockResolvedValue(data({ payments: [refused] }))
+    const first = renderRoute('/supplier/test-supplier/plan')
+    expect(await screen.findByText('We could not confirm your last payment')).toBeInTheDocument()
+    first.unmount()
+    billing.fetchBilling.mockResolvedValue(data({ payments: [{ ...refused, created_at: new Date(Date.now() - 40 * 86_400_000).toISOString() }] }))
+    renderRoute('/supplier/test-supplier/plan')
+    expect(await screen.findByText('Reason: Reference not found')).toBeInTheDocument()
+    expect(screen.queryByText('We could not confirm your last payment')).not.toBeInTheDocument()
+  })
+
   it('lets the owner withdraw a waiting payment and shows the history', async () => {
     billing.fetchBilling.mockResolvedValue(data({
       pending_payment: payment(),

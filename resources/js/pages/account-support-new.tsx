@@ -32,6 +32,9 @@ function check(input: { category: string; subject: string; body: string }) {
   return Object.keys(details).length > 0 ? new ApiError({ message: 'Please check the form.', status: 422, code: 'VALIDATION_ERROR', details }) : null
 }
 
+/** The other topics are about running a business page. */
+const CUSTOMER_TOPICS = ['account', 'technical', 'problem', 'other']
+
 /** A new support ticket (WP-9.18). */
 export function AccountSupportNewPage() {
   usePageTitle('New support ticket')
@@ -61,6 +64,7 @@ export function AccountSupportNewPage() {
   if (!me && !isPending) return <MeStatus />
   const error = send.isError ? toApiError(send.error) : null
   const errors = fieldErrors(error)
+  const hasBusiness = (me?.suppliers.length ?? 0) > 0
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!busy) send.mutate()
@@ -77,7 +81,7 @@ export function AccountSupportNewPage() {
           <select id="category" value={input.category} disabled={busy} onChange={(event) => set({ category: event.target.value })} aria-required="true" aria-invalid={errors.category ? true : undefined}
             aria-describedby={errors.category ? 'category-error' : input.category ? 'category-hint' : undefined} className={controlClass}>
             <option value="">Choose a topic</option>
-            {Object.entries(SUPPORT_CATEGORIES).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+            {Object.entries(SUPPORT_CATEGORIES).filter(([value]) => hasBusiness || CUSTOMER_TOPICS.includes(value)).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
           </select>
           {input.category && <p id="category-hint" className="text-sm text-muted-foreground">{SUPPORT_CATEGORIES[input.category as SupportCategory].hint}</p>}
           {errors.category && <p id="category-error" className="field-error">{errors.category}</p>}

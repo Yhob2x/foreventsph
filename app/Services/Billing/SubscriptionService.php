@@ -275,7 +275,7 @@ class SubscriptionService
 
             $subscription->forceFill(['trial_reminders' => 0])->save();
             $payment->forceFill(['period_start' => $start->toDateString(), 'period_end' => $subscription->current_period_end->toDateString()]);
-            $this->settle($payment, $admin, $note);
+            $this->settle($payment, $admin, $note, $now);
             $this->planChanged($locked);
             $this->audit->record('payment.confirmed', $admin, $payment, reason: $note, changes: ['period_end' => $subscription->current_period_end->toIso8601String()]);
             $plan = $subscription->plan()->value('name');
@@ -288,10 +288,14 @@ class SubscriptionService
         });
     }
 
-    /** The payment is confirmed and its charge is in the ledger. */
-    private function settle(SubscriptionPayment $payment, User $admin, ?string $note): void
+    /**
+     * The payment is confirmed and its charge is in the ledger.
+     *
+     * @param  ?CarbonInterface  $at  the moment the plan starts from: endAfterTakeBack() compares the two
+     */
+    private function settle(SubscriptionPayment $payment, User $admin, ?string $note, ?CarbonInterface $at = null): void
     {
-        $payment->forceFill(['status' => PaymentStatus::Confirmed, 'confirmed_by_user_id' => $admin->id, 'confirmed_at' => now(), 'notes' => $note])->save();
+        $payment->forceFill(['status' => PaymentStatus::Confirmed, 'confirmed_by_user_id' => $admin->id, 'confirmed_at' => $at ?? now(), 'notes' => $note])->save();
         PaymentTransaction::query()->forceCreate([
             'subscription_payment_id' => $payment->id,
             'transaction_type' => PaymentTransactionType::Charge,

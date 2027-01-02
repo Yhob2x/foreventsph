@@ -8,9 +8,11 @@ import { datesBetween, manilaToday } from '@/lib/availability'
 import * as discovery from '@/lib/public/discovery'
 import * as supplierApi from '@/lib/supplier/api'
 import * as taxonomy from '@/lib/taxonomy/public'
+import { toast } from '@/lib/toast'
 import { createBusiness } from '../fixtures/business'
 import { renderRoute, renderWithQueryClient } from '../support/render-with-providers'
 
+vi.mock('@/lib/toast', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/toast')>()), toast: vi.fn() }))
 vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn(async () => null) }))
 vi.mock('@/lib/supplier/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/supplier/api')>()), getAvailability: vi.fn(), setAvailability: vi.fn(), bookDate: vi.fn(), setEventsPerDay: vi.fn() }))
 vi.mock('@/lib/public/discovery', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/discovery')>()), listSuppliers: vi.fn(), getSupplier: vi.fn(), getSupplierCalendar: vi.fn(), getAvailabilityOn: vi.fn(async () => 'limited') }))
@@ -65,6 +67,18 @@ describe('the supplier calendar (WP-9.50)', () => {
     expect(api.setAvailability).toHaveBeenCalledWith(expect.any(String), { dates: [date], status: 'limited', private_notes: 'Cruz debut' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('group', { name: 'Set to' })).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: 'Press a date to set it' })).toHaveFocus()
+  })
+
+  it('forgets a refused booking once the date is set', async () => {
+    api.getAvailability.mockResolvedValue(calendar([], 3))
+    api.bookDate.mockRejectedValue(new ApiError({ message: 'This date is already full.', status: 409, code: 'DATE_FULL' }))
+    await open()
+    await userEvent.click(cell(15))
+    await userEvent.click(screen.getByRole('button', { name: 'Add one booking' }))
+    expect(await screen.findByText('This date is already full.')).toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole('group', { name: 'Set to' })).getByRole('button', { name: 'Limited' }))
+    await waitFor(() => expect(screen.queryByText('This date is already full.')).not.toBeInTheDocument())
   })
 
   it('asks before changing many dates, and blocked ones stay unless the supplier says so', async () => {
@@ -80,6 +94,7 @@ describe('the supplier calendar (WP-9.50)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save dates' }))
     const dates = [19, 20, 21, 22].map((n) => `${year}-03-${n}`)
     expect(api.setAvailability).toHaveBeenCalledWith(expect.any(String), { dates, status: 'available', keep_unavailable: true })
+    expect(vi.mocked(toast)).toHaveBeenCalledWith('Saved as available: 3 dates.')
   })
 
   it('clears dates after a question', async () => {
@@ -113,7 +128,11 @@ describe('the supplier calendar (WP-9.50)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add one booking' }))
     expect(api.bookDate).toHaveBeenCalledWith(expect.any(String), { date: `${year}-03-20`, change: 1, private_notes: 'Cruz debut' })
     await waitFor(() => expect(screen.getByRole('group', { name: 'Bookings' })).toHaveTextContent('3 of 3'))
-    expect(screen.getByRole('button', { name: 'Add one booking' })).toBeDisabled()
+    const add = screen.getByRole('button', { name: 'Add one booking' })
+    expect(add).toHaveAttribute('aria-disabled', 'true')
+    expect(add).toHaveFocus()
+    await userEvent.click(add)
+    expect(api.bookDate).toHaveBeenCalledTimes(1)
     expect(screen.getByText(/^This date is full/)).toBeInTheDocument()
     // Clearing would lose the bookings, so it asks, also for one date.
     await userEvent.click(screen.getByRole('button', { name: 'Clear this date' }))
@@ -206,6 +225,7 @@ describe('searching by date (WP-9.50)', () => {
     await waitFor(() => expect(asked()).toMatchObject({ date, category: 'photography', location: 'kabankalan-city' }))
     expect(asked()?.availability).toBeUndefined()
     expect(await screen.findByText(/^Showing availability for/)).toHaveTextContent(String(year))
+    expect(screen.getByText(/^Showing availability for/)).toHaveFocus()
     expect(await screen.findByText('Availability not confirmed')).toBeInTheDocument()
 
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Availability' })).getByRole('link', { name: 'Available' }))
@@ -214,6 +234,23 @@ describe('searching by date (WP-9.50)', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Remove filter: Available on/ }))
     await waitFor(() => expect(asked()?.date).toBeUndefined())
     expect(asked()?.availability).toBeUndefined()
+    expect(screen.getByRole('button', { name: /^Remove filter: Serves/ })).toHaveFocus()
+  })
+
+  it('goes to the answer when nothing changed', async () => {
+    renderRoute(`/?view=suppliers&date=${date}`)
+    await screen.findByRole('option', { name: 'Kabankalan City' })
+    await userEvent.click(within(screen.getByRole('form', { name: 'Search by event date' })).getByRole('button', { name: 'Check date' }))
+    expect(screen.getByText(/^Showing availability for/)).toHaveFocus()
+  })
+
+  it('keeps the filters in use when a list did not load', async () => {
+    vi.mocked(taxonomy.listLocations).mockRejectedValueOnce(new ApiError({ message: 'No.', status: 500, code: 'SERVER_ERROR' }))
+    renderRoute('/?view=suppliers&location=kabankalan-city')
+    const now = () => within(screen.getByRole('form', { name: 'Search by event date' }))
+    fireEvent.change(await waitFor(() => now().getByLabelText('Event date')), { target: { value: date } })
+    await userEvent.click(now().getByRole('button', { name: 'Check date' }))
+    await waitFor(() => expect(asked()).toMatchObject({ date, location: 'kabankalan-city' }))
   })
 
   it('keeps what was typed while a list is still loading', async () => {

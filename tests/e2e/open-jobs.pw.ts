@@ -3,6 +3,31 @@ import { signIn, stubExternal, test } from './support/browser'
 
 test.use({ actionTimeout: 10_000 })
 
+test('E2E-35 (WP-9.55) the Back button keeps a form with unsaved changes, and closes the inquiry form before the page', async ({ page }) => {
+  await stubExternal(page)
+  await signIn(page, 'client')
+  await page.goto('/account/event-requests')
+  await page.getByRole('link', { name: 'Ask for offers' }).first().click()
+  const notes = page.getByLabel(/^Notes/)
+  await notes.fill('Two vans from the church')
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await page.goBack()
+  await expect(page).toHaveURL(/\/account\/event-requests\/new$/)
+  await expect(notes).toHaveValue('Two vans from the church')
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.goBack()
+  await expect(page.getByRole('heading', { level: 1, name: 'Event requests' })).toBeVisible()
+
+  await page.goto('/suppliers/sample-studio-0')
+  await page.getByRole('button', { name: /^Message / }).filter({ visible: true }).first().click()
+  await page.getByLabel('Your name *').fill('Bea')
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page).toHaveURL(/\/suppliers\/sample-studio-0$/)
+  await page.getByRole('button', { name: /^Message / }).filter({ visible: true }).first().click()
+  await expect(page.getByLabel('Your name *')).toHaveValue('Bea')
+})
+
 // WP-8.1: a customer lets other suppliers apply; one that matching did not pick finds the job and wins it.
 test('E2E-22 (WP-8.1) open jobs: allow applications, find the job, apply with a proposal, question and answer, accept', async ({ page }) => {
   test.setTimeout(90_000)

@@ -28,6 +28,7 @@ test('E2E-31 a supplier keeps a calendar and pauses the profile; customers see b
   await page.getByRole('dialog', { name: 'Set 3 dates to unavailable?' }).getByRole('button', { name: 'Save dates' }).click()
   await expect(day(11)).toHaveAccessibleName(/Unavailable$/)
   await day(14).click()
+  await page.locator('summary', { hasText: 'Private note' }).click()
   await page.getByLabel('Private note (optional)').fill('Reyes wedding, morning only')
   await shot('supplier-date')
   await set('Limited')

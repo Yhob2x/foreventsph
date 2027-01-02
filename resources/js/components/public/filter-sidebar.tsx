@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { FormAlert } from '@/components/auth/form-alert'
 import { Button } from '@/components/ui/button'
 import { ChevronDownIcon } from 'dafyn'
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { PriceRange } from '@/components/public/price-range'
 import { toApiError } from '@/lib/api'
 import { discoveryKeys, getCategory } from '@/lib/public/discovery'
@@ -52,6 +52,17 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
     if (e.key === 'Escape') onClose()
   }
   const [today] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))
+  // Enter applies a typed value, and the field is made anew with it: the focus goes back to it.
+  const entered = useRef('')
+  const enter = (input: HTMLInputElement) => {
+    entered.current = input.id
+    input.blur()
+    input.focus()
+  }
+  useEffect(() => {
+    if (entered.current && document.activeElement === document.body) document.getElementById(entered.current)?.focus()
+    entered.current = ''
+  }, [values.date, values.guests])
   const [guestsError, setGuestsError] = useState(false)
   const applyGuests = (value: string) => {
     const guests = value.replace(/[,\s]/g, '')
@@ -78,7 +89,11 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
       {active && (
         <button
           type="button"
-          onClick={() => onChange({ category: '', location: '', event: '', date: '', min_price: '', max_price: '', verified: '', packages: '', guests: '', attr: '' })}
+          onClick={(event) => {
+            // This button goes away with the filters.
+            event.currentTarget.parentElement?.querySelector<HTMLElement>('select:not(:disabled)')?.focus({ preventScroll: true })
+            onChange({ category: '', location: '', event: '', date: '', min_price: '', max_price: '', verified: '', packages: '', guests: '', attr: '' })
+          }}
           className="mb-1 min-h-11 text-sm font-semibold text-brand-strong underline-offset-4 hover:underline"
         >
           Clear filters
@@ -108,7 +123,7 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
       </Section>
       <Section title="Event date">
         <label htmlFor="filter-date" className="sr-only">Event date</label>
-        <input id="filter-date" type="date" key={values.date} defaultValue={values.date} min={today} aria-describedby="filter-date-hint" onBlur={(e) => { if (e.target.value !== values.date && e.target.validity.valid) onChange({ date: e.target.value }) }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} className={controlClass} />
+        <input id="filter-date" type="date" key={values.date} defaultValue={values.date} min={today} aria-describedby="filter-date-hint" onBlur={(e) => { if (e.target.value !== values.date && e.target.validity.valid) onChange({ date: e.target.value }) }} onKeyDown={(e) => { if (e.key === 'Enter') enter(e.currentTarget) }} className={controlClass} />
         <p id="filter-date-hint" className="mt-1 text-sm text-muted-foreground">Leaves out suppliers who said they are unavailable. The Suppliers tab shows who is available.</p>
       </Section>
       <Section title="Budget">
@@ -128,7 +143,7 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
             aria-describedby={guestsError ? 'filter-guests-error' : 'filter-guests-hint'}
             onBlur={(e) => applyGuests(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') applyGuests(e.currentTarget.value)
+              if (e.key === 'Enter') enter(e.currentTarget)
             }}
             className={controlClass}
           />

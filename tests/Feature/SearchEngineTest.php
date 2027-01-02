@@ -68,6 +68,22 @@ class SearchEngineTest extends TestCase
         $this->assertStringContainsString(self::TAG, $this->get('/no-such-page')->assertNotFound()->getContent());
     }
 
+    public function test_every_listed_page_has_its_own_title_and_address(): void
+    {
+        $this->supplier('Bloom Studio');
+        $titles = [];
+        foreach ($this->paths() as $path) {
+            $html = $this->get($path)->assertOk()->getContent();
+            $this->assertStringContainsString('<link rel="canonical" href="'.url($path).'">', $html, $path);
+            preg_match('~<title>(.+?)</title>~', $html, $match);
+            $titles[$path] = $match[1];
+        }
+        $this->assertSame($titles, array_unique($titles));
+
+        // Shared links to the sign-in pages say what they are for, and stay out of search engines.
+        $this->assertStringContainsString('<title>List your business | foreventsPh</title>', $this->get('/supplier/register')->assertOk()->assertDontSee('rel="canonical"', false)->getContent());
+    }
+
     public function test_the_sitemap_lists_only_what_visitors_can_see(): void
     {
         $shown = $this->supplier('Bloom Studio');

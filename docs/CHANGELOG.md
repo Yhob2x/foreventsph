@@ -2,6 +2,22 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-02 - Release candidate (WP-9.55)
+
+Owner request: audit, fix, test and prepare the release. **Has a migration** (back up first), then `npm run build`. It adds one index and changes no record. Reports are in `docs/quality/`.
+
+- **Nothing you typed is lost on Back.** With unsaved changes, Back asks first, and "stay" keeps the text. In the message form, Back closes the form and not the page.
+- **Messages:** `0917…`, `+63 917…` and `0063 917…` count as the same number for the limits (BR-112) and for a repeated message (BR-120). An email needs a full address. A wrong number is refused before Messenger opens.
+- **Phones:** the date search is one button until you need it, and the services of a town are one row.
+- **Home:** "New on foreventsPh" comes after the work. For guests, "For suppliers" in the header is outlined.
+- **Suppliers:** a refused payment and its reason are at the top of Plan for 30 days. The next step is right for "needs more proof". The photo list says only what matters. Calendar counts are right.
+- **Admins:** support shows tickets first, a reinstated business is clearly still offline, and the review page shows the unit of a package price.
+- **Customers without a business** see four support topics instead of all.
+- **Refunds:** a full refund no longer leaves days of grace when the confirmation was slow.
+- **Privacy:** notes on calendar dates are erased together with a deleted business.
+- **Search engines:** Contact, Help, Terms, Privacy and sign-in have their own title from the server.
+- **Accessibility:** the keyboard focus goes to the result after a search or a removed filter, and counts are read apart from their label.
+
 ## 2027-01-02 - One look for every form (WP-9.54)
 
 Owner request. No migration; run `npm run build`.

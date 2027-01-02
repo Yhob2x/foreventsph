@@ -38,7 +38,7 @@ const supplierDetailSchema = supplierItemSchema.extend({
   shared_contacts: z.array(sharedContactSchema).default([]),
   event_types: z.array(z.string()),
   services: z.array(z.object({ id: z.string().optional(), removed: z.boolean().optional(), name: z.string(), description: z.string().nullable(), is_active: z.boolean() })),
-  packages: z.array(z.object({ id: z.string().optional(), removed: z.boolean().optional(), is_active: z.boolean().optional(), name: z.string(), description: z.string().nullable(), price_type: z.string(), price_from: z.string().nullable(), price_to: z.string().nullable() })),
+  packages: z.array(z.object({ id: z.string().optional(), removed: z.boolean().optional(), is_active: z.boolean().optional(), name: z.string(), description: z.string().nullable(), price_basis: z.string().nullish(), price_type: z.string(), price_from: z.string().nullable(), price_to: z.string().nullable() })),
   // Badges with their rule; an admin may remove the revocable ones (recognition audit R-2, D-7).
   badges: z.array(z.object({ key: z.string(), label: z.string(), description: z.string(), earned: z.boolean(), revoked: z.boolean(), revocable: z.boolean() })).default([]),
   portfolio: z.array(z.object({ id: z.string().optional(), thumb_url: z.string().nullable().optional(), video_url: z.string().nullish(), caption: z.string().nullable(), alt_text: z.string().nullable(), visibility: z.string(), moderation_status: z.string().default('approved'), type: z.string().default('image'), processing_status: z.string().nullable(), variants: variantsSchema, publicly_visible: z.boolean().default(false), curated: z.boolean().default(false) })),
