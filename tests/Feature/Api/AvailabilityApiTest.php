@@ -232,6 +232,19 @@ class AvailabilityApiTest extends TestCase
         }
     }
 
+    public function test_counting_off_and_on_again_frees_a_full_date_but_not_one_the_business_blocked(): void
+    {
+        $this->perDay(1);
+        $this->book();
+        $this->save(['2027-03-16'], 'unavailable');
+        $this->perDay(null)->assertJsonPath('data.dates.*.status', ['unavailable', 'unavailable']);
+        $this->perDay(3)->assertJsonPath('data.dates.*.status', ['available', 'unavailable']);
+        // Said "no" while the date was full: it stays closed when the booking goes.
+        $this->perDay(1)->assertJsonPath('data.dates.0.status', 'unavailable');
+        $this->save([self::DATE], 'unavailable');
+        $this->book(-1)->assertJsonPath('data.dates.0.status', 'unavailable');
+    }
+
     public function test_only_the_team_counts_bookings(): void
     {
         $this->perDay(3);

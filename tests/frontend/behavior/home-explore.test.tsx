@@ -29,10 +29,6 @@ vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
     listEventTypes: vi.fn(async () => []),
   }
 })
-vi.mock('@/lib/system/health', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/system/health')>()
-  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
-})
 
 const photo = {
   id: '01jfeed000000000000000001',

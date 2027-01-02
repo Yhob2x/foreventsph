@@ -108,7 +108,8 @@ test('E2E-24 the price slider filters by dragging and says the range', async ({ 
   await page.getByRole('button', { name: /^Filter/ }).click()
   const panel = page.locator('#discovery-filters')
   const low = panel.getByRole('slider', { name: 'Lowest price' })
-  await low.scrollIntoViewIfNeeded()
+  // To the middle: at the bottom edge the "Show results" bar lies over it on a phone.
+  await low.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   const from = (await low.boundingBox())!
   const to = (await panel.getByRole('slider', { name: 'Highest price' }).boundingBox())!
   const y = from.y + from.height / 2

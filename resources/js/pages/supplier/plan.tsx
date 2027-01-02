@@ -132,7 +132,7 @@ function CheckoutDialog({ businessId, plan, current, instructions, qr, onClose, 
               ))}
             </fieldset>
           )}
-          <PaymentFields amount={priceOf(interval)} instructions={instructions} qr={qr} receipt={receipt} onReceipt={setReceipt} reference={reference} onReference={setReference} />
+          <PaymentFields amount={priceOf(interval)} instructions={instructions} qr={qr} receipt={receipt} onReceipt={(picture) => { if (submit.isError) submit.reset(); setReceipt(picture) }} reference={reference} onReference={setReference} />
           <FormAlert error={submit.isError ? withFieldMessage(submit.error) : null} />
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <Button type="button" variant="outline" size="lg" onClick={onClose}>Close</Button>

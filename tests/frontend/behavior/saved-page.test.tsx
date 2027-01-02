@@ -17,10 +17,6 @@ vi.mock('@/lib/public/favorites', async (importOriginal) => {
   return { ...actual, listFavorites: vi.fn(), saveFavorite: vi.fn(), removeFavorite: vi.fn() }
 })
 vi.mock('@/lib/public/discovery', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/discovery')>()), getSupplier: vi.fn() }))
-vi.mock('@/lib/system/health', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/system/health')>()
-  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
-})
 
 const auth = vi.mocked(authApi)
 const favs = vi.mocked(favoritesApi)

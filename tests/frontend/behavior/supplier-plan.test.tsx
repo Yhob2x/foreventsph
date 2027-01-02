@@ -136,6 +136,9 @@ describe('Plan tab (WP-4.2)', () => {
     expect(within(dialog).getByText('receipt.png')).toBeInTheDocument()
     await user.click(send)
     expect(await within(dialog).findByText('Network error. Check your connection.')).toBeInTheDocument()
+    // Another receipt: the old error is not about it.
+    await user.upload(within(dialog).getByLabelText('Change receipt'), receipt)
+    expect(within(dialog).queryByText('Network error. Check your connection.')).not.toBeInTheDocument()
     await user.click(send)
 
     await waitFor(() => expect(billing.checkout).toHaveBeenCalledTimes(2))

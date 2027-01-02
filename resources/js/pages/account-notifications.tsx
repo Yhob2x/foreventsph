@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { EmptyState } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { AccountLayout } from '@/components/public/account-layout'
@@ -49,7 +50,7 @@ export function AccountNotificationsPage() {
       ) : !result ? (
         <div className="mt-8"><SkeletonRows label="Loading your notifications…" rows={5} action boxed={false} /></div>
       ) : result.data.length === 0 ? (
-        <p className="mt-8 rounded-lg bg-muted p-8 text-center">You have no notifications yet.</p>
+        <div className="mt-8"><EmptyState>You have no notifications yet.</EmptyState></div>
       ) : (
         <>
           <Updating busy={list.isPlaceholderData}>

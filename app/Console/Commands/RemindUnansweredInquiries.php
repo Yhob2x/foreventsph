@@ -6,6 +6,7 @@ use App\Enums\InquiryStatus;
 use App\Enums\SupplierStatus;
 use App\Models\Supplier;
 use App\Notifications\InAppNotice;
+use App\Support\EachRow;
 use App\Support\LocalDate;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,27 +33,29 @@ class RemindUnansweredInquiries extends Command
             ->whereBetween('created_at', [now()->subDays(self::UNTIL_DAYS), now()->subDays(self::AFTER_DAYS)])
             ->where(fn (Builder $event) => $event->whereNull('event_date')->orWhereDate('event_date', '>=', LocalDate::today()));
         $sent = 0;
+        $rows = new EachRow;
 
         // A suspended business cannot answer.
         Supplier::query()->where('status', '!=', SupplierStatus::Suspended)->whereHas('inquiries', $due)
-            ->chunkById(100, function ($suppliers) use ($due, &$sent): void {
+            ->chunkById(100, function ($suppliers) use ($due, $rows, &$sent): void {
                 foreach ($suppliers as $supplier) {
-                    DB::transaction(function () use ($supplier, $due, &$sent): void {
+                    $sent += $rows->run(fn () => DB::transaction(function () use ($supplier, $due): int {
                         $inquiries = $supplier->inquiries()->where($due)->lockForUpdate()->get();
                         if ($inquiries->isEmpty()) {
-                            return;
+                            return 0;
                         }
                         $count = $inquiries->count();
                         InAppNotice::toSupplier($supplier, 'inquiry.waiting', $count === 1 ? 'A customer is waiting for your answer' : "{$count} customers are waiting for your answer",
                             'You have not opened '.($count === 1 ? 'an inquiry' : "{$count} inquiries")." sent to {$supplier->name} more than two days ago. Already answered in Messenger? Then mark it as responded.",
                             'inquiries', $count === 1 ? ['inquiry' => $inquiries->first()->ulid] : []);
                         $inquiries->each(fn ($inquiry) => $inquiry->forceFill(['reply_reminded_at' => now()])->save());
-                        $sent++;
-                    });
+
+                        return 1;
+                    }));
                 }
             });
         $this->info("Sent {$sent} reminder(s).");
 
-        return self::SUCCESS;
+        return $rows->exitCode();
     }
 }

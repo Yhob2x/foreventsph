@@ -386,10 +386,12 @@ Route::prefix('v1')
                 });
                 Route::get('/{supplier:ulid}/services', [ServiceController::class, 'index'])->name('services.index');
                 Route::post('/{supplier:ulid}/services', [ServiceController::class, 'store'])->name('services.store');
+                Route::patch('/{supplier:ulid}/services/reorder', [ServiceController::class, 'reorder'])->name('services.reorder');
                 Route::patch('/{supplier:ulid}/services/{service}', [ServiceController::class, 'update'])->name('services.update');
                 Route::delete('/{supplier:ulid}/services/{service}', [ServiceController::class, 'destroy'])->name('services.destroy');
                 Route::get('/{supplier:ulid}/packages', [PackageController::class, 'index'])->name('packages.index');
                 Route::post('/{supplier:ulid}/packages', [PackageController::class, 'store'])->name('packages.store');
+                Route::patch('/{supplier:ulid}/packages/reorder', [PackageController::class, 'reorder'])->name('packages.reorder');
                 Route::patch('/{supplier:ulid}/packages/{package}', [PackageController::class, 'update'])->name('packages.update');
                 Route::delete('/{supplier:ulid}/packages/{package}', [PackageController::class, 'destroy'])->name('packages.destroy');
                 Route::post('/{supplier:ulid}/logo', BusinessImageController::class)->defaults('collection', 'logo')->middleware('throttle:uploads')->name('logo');

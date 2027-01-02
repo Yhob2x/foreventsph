@@ -3,7 +3,7 @@ import { labelClass, underLabelClass as fieldClass } from '@/components/ui/field
 import { Link } from '@inertiajs/react'
 import { CloseIcon } from 'dafyn'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Plan } from '@/lib/event-plans'
 import type { PublicSupplier } from '@/lib/public/discovery'
@@ -108,11 +108,13 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   /** For an input: which text says what is wrong with it. */
-  const describe = (name: string, also?: string) => ({ 'aria-invalid': !!fieldErrors[name] || undefined, 'aria-describedby': [fieldErrors[name] && `inquiry-${name}-error`, also].filter(Boolean).join(' ') || undefined })
+  const describe = (name: string) => ({ 'aria-invalid': !!fieldErrors[name] || undefined, 'aria-describedby': fieldErrors[name] ? `inquiry-${name}-error` : undefined })
   const problem = (name: string) => fieldErrors[name] && <p id={`inquiry-${name}-error`} role="alert" className="mt-2 field-error">{fieldErrors[name]}</p>
-  // A guest cannot be answered in Messages, so the supplier needs a number or an email (the server checks it too).
-  const [noContact, setNoContact] = useState(false)
-  const mobile = useRef<HTMLInputElement>(null)
+  /** A guest cannot be answered in Messages, so the supplier needs a number or an email. Part of the browser's checks, so it shows together with the other errors. */
+  const checkContact = (form: HTMLFormElement | null | undefined) => {
+    const [number, email] = ['contact_mobile', 'contact_email'].map((name) => form?.elements.namedItem(name) as HTMLInputElement | null | undefined)
+    number?.setCustomValidity(me || number.value.trim() || email?.value.trim() ? '' : `Add your mobile number or email, so ${supplier.name} can reply.`)
+  }
   const [copied, setCopied] = useState(false)
   const [opened, setOpened] = useState(false)
   /** Where a guest can be answered outside Messenger. */
@@ -150,11 +152,6 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
     const budget = /^\d/.test(value('budget_choice')) ? value('budget_choice') : value('budget')
     setError('')
     setFieldErrors({})
-    if (!me && !value('contact_mobile') && !value('contact_email')) {
-      setNoContact(true)
-      mobile.current?.focus()
-      return
-    }
     setBusy(true)
     const popup = window.open('about:blank', '_blank')
     if (popup) popup.opener = null
@@ -317,7 +314,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
               const typed = Object.fromEntries([...new FormData(event.currentTarget)].map(([key, value]) => [key, String(value)]))
               delete typed.consent // agreed again each time
               drafts.set(draftKey, typed)
-              if (typed.contact_mobile?.trim() || typed.contact_email?.trim()) setNoContact(false)
+              checkContact(event.currentTarget)
               const { name } = event.target as unknown as HTMLInputElement
               if (fieldErrors[name]) setFieldErrors((old) => ({ ...old, [name]: '' }))
             }}
@@ -327,23 +324,22 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className={labelClass}>Your name *
-                  <input name="contact_name" {...describe('contact_name')} required data-missing="Enter your name." minLength={2} maxLength={150} autoComplete="name" defaultValue={draft.contact_name ?? me?.name ?? ''} className={fieldClass} />
+                  <input name="contact_name" {...describe('contact_name')} required data-missing="Enter your name." minLength={2} maxLength={150} pattern="(?=.*\S.*\S).*" title="Enter your name." autoComplete="name" defaultValue={draft.contact_name ?? me?.name ?? ''} className={fieldClass} />
                 </label>
                 {problem('contact_name')}
               </div>
               <div>
                 <label className={labelClass}>{me ? <>Mobile number <Optional /></> : 'Mobile number'}
-                  <input ref={mobile} name="contact_mobile" type="tel" maxLength={20} pattern="(?=(?:\D*\d){7})[+0-9\(\) .\-]{7,20}" title="Enter a mobile number like 0917 123 4567." {...describe('contact_mobile', noContact ? 'inquiry-no-contact' : undefined)} {...(noContact && { 'aria-invalid': true })} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
+                  <input ref={(input) => checkContact(input?.form)} name="contact_mobile" type="tel" maxLength={20} pattern="(?=(?:\D*\d){7})[+0-9\(\) .\-]{7,20}" title="Enter a mobile number like 0917 123 4567." {...describe('contact_mobile')} autoComplete="tel" defaultValue={draft.contact_mobile ?? me?.mobile_number ?? ''} className={fieldClass} />
                 </label>
                 {problem('contact_mobile')}
               </div>
               <div>
                 <label className={labelClass}>{me ? <>Email <Optional /></> : 'Email'}
-                  <input name="contact_email" type="email" maxLength={255} {...describe('contact_email', noContact ? 'inquiry-no-contact' : undefined)} {...(noContact && { 'aria-invalid': true })} autoComplete="email" defaultValue={draft.contact_email ?? me?.email ?? ''} className={fieldClass} />
+                  <input name="contact_email" type="email" maxLength={255} pattern="[^@\s]+@[^@\s]+\.[^@\s.]{2,}" title="Enter an email address like name@example.com." {...describe('contact_email')} autoComplete="email" defaultValue={draft.contact_email ?? me?.email ?? ''} className={fieldClass} />
                 </label>
                 {problem('contact_email')}
               </div>
-              {noContact && <p id="inquiry-no-contact" role="alert" className="field-error sm:col-span-2">Add your mobile number or email, so {supplier.name} can reply.</p>}
               <h3 className="mt-2 border-t border-border pt-5 text-lg font-semibold sm:col-span-2">About your event <Optional /></h3>
               {offers.length > 0 && (
                 <label className={`${labelClass} sm:col-span-2`}>Service or package <Optional />
@@ -405,7 +401,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
                 {(budgetChoice === 'lower' || budgetChoice === 'higher') && offer?.from && (
                   <div>
                     <label className={labelClass}>Your amount (PHP)
-                      <input name="budget" type="number" {...describe('budget')} required defaultValue={draft.budget ?? ''} min={budgetChoice === 'higher' ? offer.from : 1} max={budgetChoice === 'lower' ? offer.from : undefined} step="0.01" className={fieldClass} />
+                      <input name="budget" type="number" {...describe('budget')} required defaultValue={draft.budget ?? ''} min={budgetChoice === 'higher' ? offer.from : 1} max={budgetChoice === 'lower' ? offer.from : 9999999999.99} step="0.01" className={fieldClass} />
                       {budgetChoice === 'lower' && <span className="mt-2 block text-sm font-normal text-muted-foreground">{supplier.name} may suggest something smaller, or say no.</span>}
                     </label>
                     {problem('budget')}
@@ -414,7 +410,7 @@ export function SupplierInquiryDialog({ supplier, interest, date: searched, pick
               </> : (
                 <div>
                   <label className={labelClass}>Estimated budget (PHP)
-                    <input name="budget" type="number" {...describe('budget')} defaultValue={draft.budget ?? ''} min="0" step="0.01" className={fieldClass} />
+                    <input name="budget" type="number" {...describe('budget')} defaultValue={draft.budget ?? ''} min="0" max="9999999999.99" step="0.01" className={fieldClass} />
                   </label>
                   {problem('budget')}
                 </div>

@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Services\EventRequests\OpenJobService;
 use App\Support\Audit\AuditLogger;
+use App\Support\EachRow;
 use App\Support\FreshReads;
 use App\Support\LocalDate;
 use Illuminate\Database\Eloquent\Builder;
@@ -213,17 +214,17 @@ class ProposalService
     }
 
     /** BR-184: sent/viewed proposals past their validity date expire. Returns how many. */
-    public function expireDue(): int
+    public function expireDue(EachRow $rows = new EachRow): int
     {
         $expired = 0;
         SupplierProposal::query()->whereIn('status', ProposalStatus::PENDING)
             ->whereDate('valid_until', '<', LocalDate::today())
-            ->chunkById(200, function ($proposals) use (&$expired): void {
+            ->chunkById(200, function ($proposals) use ($rows, &$expired): void {
                 foreach ($proposals as $proposal) {
-                    DB::transaction(function () use ($proposal, &$expired): void {
+                    $expired += $rows->run(fn () => DB::transaction(function () use ($proposal): int {
                         $locked = SupplierProposal::query()->whereKey($proposal->getKey())->lockForUpdate()->first();
                         if ($locked === null || ! in_array($locked->status, ProposalStatus::PENDING, true)) {
-                            return;
+                            return 0;
                         }
                         $before = $locked->status->value;
                         $locked->forceFill(['status' => ProposalStatus::Expired, 'expired_at' => now()])->save();
@@ -231,8 +232,9 @@ class ProposalService
                         if ($locked->supplier !== null) {
                             $this->tellCustomer($locked->eventRequest, $locked, 'proposal.expired', 'Proposal expired', "The proposal from {$locked->supplier->name} is past its valid-until date, so it can no longer be accepted");
                         }
-                        $expired++;
-                    });
+
+                        return 1;
+                    }));
                 }
             });
 

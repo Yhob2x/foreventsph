@@ -18,10 +18,6 @@ vi.mock('@/lib/public/my-inquiries', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/my-inquiries')>()
   return { ...actual, listMyInquiries: vi.fn() }
 })
-vi.mock('@/lib/system/health', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/system/health')>()
-  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
-})
 
 const auth = vi.mocked(authApi)
 const list = vi.mocked(myInquiries.listMyInquiries)

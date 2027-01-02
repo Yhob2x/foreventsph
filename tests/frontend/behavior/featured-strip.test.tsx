@@ -8,7 +8,6 @@ import { renderRoute } from '../support/render-with-providers'
 
 vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
 vi.mock('@/lib/public/discovery', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/discovery')>()), listSuppliers: vi.fn() }))
-vi.mock('@/lib/system/health', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/system/health')>()), fetchHealth: vi.fn(() => new Promise(() => {})) }))
 
 const supplier = (slug: string, name: string) => discovery.supplierSchema.parse({ slug, name, categories: [{ slug: 'photography', name: 'Photography' }], base_location: { slug: 'kabankalan-city', name: 'Kabankalan City' } })
 const alpha = supplier('alpha-studio', 'Alpha Studio')

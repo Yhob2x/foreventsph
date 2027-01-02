@@ -42,7 +42,7 @@ class PortfolioController extends Controller
             'caption' => ['nullable', 'string', 'max:300'],
             'alt_text' => ['nullable', 'string', 'max:300'],
             'rights_attested' => ['required', 'accepted'],
-        ], self::RIGHTS_MESSAGES);
+        ], self::RIGHTS_MESSAGES + StoreSupplierImageRequest::IMAGE_MESSAGES);
 
         $item = $this->portfolio->upload(
             $supplier,

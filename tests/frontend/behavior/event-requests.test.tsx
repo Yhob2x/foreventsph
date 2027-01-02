@@ -13,7 +13,6 @@ import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
 vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
-vi.mock('@/lib/system/health', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/system/health')>()), fetchHealth: vi.fn(() => new Promise(() => {})) }))
 vi.mock('@/lib/public/event-requests', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/public/event-requests')>()),
   listMyEventRequests: vi.fn(async () => ({ data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 } })), createEventRequest: vi.fn(), cancelEventRequest: vi.fn(), closeApplications: vi.fn(),
@@ -268,7 +267,7 @@ describe('Event requests list', () => {
   it('avatar menu has Event requests', async () => {
     vi.mocked(eventRequests.listMyEventRequests).mockResolvedValue({ data: [], meta: { ...meta, total: 0 } })
     renderRoute('/account/event-requests')
-    expect(await screen.findByText("You haven't sent any event requests yet.")).toBeInTheDocument()
+    expect(await screen.findByText(/^You haven't sent any event requests yet\./)).toBeInTheDocument()
     const button = await screen.findByLabelText('Account menu')
     await userEvent.click(button)
     expect(within(button.parentElement!).getByRole('link', { name: 'Event requests' })).toHaveAttribute('href', '/account/event-requests')

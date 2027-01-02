@@ -30,10 +30,6 @@ vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
   return { ...actual, listCategories: vi.fn(async () => []), listLocations: vi.fn(async () => []) }
 })
-vi.mock('@/lib/system/health', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/system/health')>()
-  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
-})
 
 const photo = (id: string, slug: string, name: string, alt: string) => ({
   id,

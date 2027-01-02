@@ -59,6 +59,18 @@ class ServiceController extends Controller
         return response()->json(['data' => new SupplierServiceResource($service)], 201);
     }
 
+    public function reorder(Request $request, Supplier $supplier): Response
+    {
+        Gate::authorize('update', $supplier);
+        $data = $request->validate([
+            'services' => ['required', 'array', 'min:1', 'max:'.SupplierOfferingService::MAX_OFFERINGS],
+            'services.*' => ['required', 'string', 'size:26', 'distinct'],
+        ]);
+        $this->offerings->reorder($supplier, $request->user(), 'services', $data['services']);
+
+        return response()->noContent();
+    }
+
     public function update(Request $request, Supplier $supplier, string $service): JsonResponse
     {
         Gate::authorize('update', $supplier);

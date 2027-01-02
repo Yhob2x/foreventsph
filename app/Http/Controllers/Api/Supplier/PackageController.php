@@ -65,6 +65,18 @@ class PackageController extends Controller
         return response()->json(['data' => new SupplierPackageResource($package)], 201);
     }
 
+    public function reorder(Request $request, Supplier $supplier): Response
+    {
+        Gate::authorize('update', $supplier);
+        $data = $request->validate([
+            'packages' => ['required', 'array', 'min:1', 'max:'.SupplierOfferingService::MAX_OFFERINGS],
+            'packages.*' => ['required', 'string', 'size:26', 'distinct'],
+        ]);
+        $this->offerings->reorder($supplier, $request->user(), 'packages', $data['packages']);
+
+        return response()->noContent();
+    }
+
     public function update(Request $request, Supplier $supplier, string $package): JsonResponse
     {
         Gate::authorize('update', $supplier);

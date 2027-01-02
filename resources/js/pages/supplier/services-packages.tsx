@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@inertiajs/react'
+import { ArrowDownIcon, ArrowUpIcon } from 'dafyn'
 import { useState, type FormEvent } from 'react'
 import { HelpLink } from '@/components/help/help-link'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
@@ -32,6 +33,7 @@ import {
   getPackages,
   getServices,
   packagesKey,
+  reorderOfferings,
   servicesKey,
   updatePackage,
   updateService,
@@ -56,6 +58,16 @@ const emptyService: ServiceForm = {
 }
 const action = 'h-11 px-4'
 const selectClass = `h-11 ${inputClass}`
+
+/** Places a service or package one higher or lower; customers see the same order. */
+function MoveButtons({ name, index, count, busy, onMove }: { name: string; index: number; count: number; busy: boolean; onMove: (step: -1 | 1) => void }) {
+  if (count < 2) return null
+  // aria-disabled, not disabled: that would drop the keyboard focus on every move.
+  return ([['up', -1, index === 0, ArrowUpIcon], ['down', 1, index === count - 1, ArrowDownIcon]] as const).map(([way, step, atEnd, Icon]) => (
+    <Button key={way} type="button" variant="ghost" className="size-11 px-0 aria-disabled:opacity-50" aria-disabled={atEnd || busy} aria-label={`Move ${name} ${way}`} onClick={() => { if (!atEnd && !busy) onMove(step) }}><Icon aria-hidden="true" /></Button>
+  ))
+}
+
 /** Supplier-owned service catalogue and packages (M10). */
 export function SupplierServicesPackagesPage() {
   const { active } = useActiveBusiness()
@@ -133,6 +145,17 @@ export function SupplierServicesPackagesPage() {
       updatePackage(active!.id, item.id, { is_active }),
     onSuccess: refresh,
   })
+
+  const reorder = useMutation({
+    mutationFn: ({ kind, next }: { kind: 'services' | 'packages'; next: { id: string }[]; note: string }) => reorderOfferings(active!.id, kind, next.map((item) => item.id)),
+    onSuccess: (_, { kind, next, note }) => { queryClient.setQueryData((kind === 'services' ? servicesKey : packagesKey)(active!.id), next); toast(note) },
+    onSettled: refresh,
+  })
+  const move = (kind: 'services' | 'packages', items: { id: string; name: string }[], index: number, step: -1 | 1) => {
+    const next = [...items]
+    ;[next[index], next[index + step]] = [next[index + step], next[index]]
+    reorder.mutate({ kind, next, note: `${items[index].name} moved to place ${index + step + 1} of ${items.length}.` })
+  }
 
   const categories = business.data?.categories.filter((category) => category.is_active) ?? []
   const serviceItems = services.data ?? []
@@ -214,7 +237,7 @@ export function SupplierServicesPackagesPage() {
             <p className="rounded-lg bg-muted px-6 py-10 text-center text-sm text-muted-foreground">No services yet. Add what customers can ask you about.</p>
           ) : (
             <ul className="divide-y divide-border">
-              {serviceItems.map((item) => (
+              {serviceItems.map((item, index) => (
                 <li key={item.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -232,6 +255,7 @@ export function SupplierServicesPackagesPage() {
                     )}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1">
+                    <MoveButtons name={item.name} index={index} count={serviceItems.length} busy={reorder.isPending} onMove={(step) => move('services', serviceItems, index, step)} />
                     <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => openEditService(item)}>Edit</Button>
                     <Button type="button" variant="ghost" className={action} aria-label={`Copy ${item.name}`} disabled={active.status === 'suspended'} onClick={() => openCopyService(item)}>Copy</Button>
                     {!item.removed && <Button type="button" variant="ghost" className={action} aria-label={`${item.is_active ? 'Hide' : 'Show'} ${item.name}`} disabled={serviceToggle.isPending} onClick={() => serviceToggle.mutate({ item, is_active: !item.is_active })}>{item.is_active ? 'Hide' : 'Show'}</Button>}
@@ -241,6 +265,7 @@ export function SupplierServicesPackagesPage() {
               ))}
             </ul>
           )}
+          {reorder.isError && reorder.variables.kind === 'services' && <div className="mt-4"><FormAlert error={withFieldMessage(reorder.error)} /></div>}
           {serviceDelete.isError && <div className="mt-4"><FormAlert error={withFieldMessage(serviceDelete.error)} /></div>}
           {serviceToggle.isError && <div className="mt-4"><FormAlert error={withFieldMessage(serviceToggle.error)} /></div>}
         </SectionCard>
@@ -254,7 +279,7 @@ export function SupplierServicesPackagesPage() {
             <p className="rounded-lg bg-muted px-6 py-10 text-center text-sm text-muted-foreground">No packages added yet. Start from an example, then change it to fit your business.</p>
           ) : (
             <ul className="divide-y divide-border">
-              {packageItems.map((item) => (
+              {packageItems.map((item, index) => (
                 <li key={item.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -278,6 +303,7 @@ export function SupplierServicesPackagesPage() {
                     )}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1">
+                    <MoveButtons name={item.name} index={index} count={packageItems.length} busy={reorder.isPending} onMove={(step) => move('packages', packageItems, index, step)} />
                     <Button type="button" variant="outline" className={action} aria-label={`Edit ${item.name}`} onClick={() => setPackageForm(item)}>Edit</Button>
                     <Button type="button" variant="ghost" className={action} aria-label={`Copy ${item.name}`} disabled={active.status === 'suspended'} onClick={() => setPackageForm({ copyOf: item })}>Copy</Button>
                     {active.status !== 'suspended' && <MakeQuotation business={active} from={{ package: item.id }} about={item.name} />}
@@ -288,6 +314,7 @@ export function SupplierServicesPackagesPage() {
               ))}
             </ul>
           )}
+          {reorder.isError && reorder.variables.kind === 'packages' && <div className="mt-4"><FormAlert error={withFieldMessage(reorder.error)} /></div>}
           {packageDelete.isError && <div className="mt-4"><FormAlert error={withFieldMessage(packageDelete.error)} /></div>}
           {packageToggle.isError && <div className="mt-4"><FormAlert error={withFieldMessage(packageToggle.error)} /></div>}
         </SectionCard>

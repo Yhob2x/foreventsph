@@ -10,7 +10,6 @@ import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
 
 vi.mock('@/lib/auth/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth/api')>()), fetchMe: vi.fn() }))
-vi.mock('@/lib/system/health', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/system/health')>()), fetchHealth: vi.fn(() => new Promise(() => {})) }))
 vi.mock('@/lib/public/event-requests', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/public/event-requests')>()), listMyEventRequests: vi.fn() }))
 vi.mock('@/lib/public/proposals', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/public/proposals')>()),

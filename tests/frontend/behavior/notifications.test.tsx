@@ -21,10 +21,6 @@ vi.mock('@/lib/public/notifications', async (importOriginal) => {
     markAllNotificationsRead: vi.fn(async () => {}),
   }
 })
-vi.mock('@/lib/system/health', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/system/health')>()
-  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
-})
 
 const auth = vi.mocked(authApi)
 const api = vi.mocked(notifications)

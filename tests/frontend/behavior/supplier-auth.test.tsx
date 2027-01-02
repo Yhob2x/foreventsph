@@ -48,10 +48,6 @@ vi.mock('@/lib/supplier/api', async (importOriginal) => {
   return { ...actual, replaceSelection: vi.fn() }
 })
 
-vi.mock('@/lib/system/health', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/system/health')>()
-  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
-})
 
 const api = vi.mocked(authApi)
 const supplierApi = vi.mocked(supplierApiModule)

@@ -2,6 +2,7 @@ import { QueryClient,QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent,render as plainRender,screen,waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach,describe,expect,it,vi } from 'vitest'
+import { installFieldMessages } from '@/lib/field-messages'
 import { SupplierInquiryDialog } from '@/components/public/supplier-inquiry-dialog'
 import type { PublicSupplier } from '@/lib/public/discovery'
 import { getAvailabilityOn,submitPublicInquiry } from '@/lib/public/discovery'
@@ -90,20 +91,28 @@ describe('public supplier inquiry handoff',()=>{
 
  it('asks a guest for a mobile number or email before anything is sent, and a customer for neither',async()=>{
   const user=userEvent.setup()
+  const remove=installFieldMessages()
   const guest=render(<SupplierInquiryDialog supplier={{...supplier,slug:'no-contact'}} onClose={vi.fn()}/>)
+  await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
+  // Everything that is missing at once, not one after the other.
+  for(const text of ['Enter your name.','Add your mobile number or email, so Sample Supplier can reply.','Tick this box to send your inquiry.']) expect(screen.getByText(text)).toBeInTheDocument()
+  expect(screen.getByLabelText('Your name *')).toHaveFocus()
   await user.type(screen.getByLabelText('Your name *'),'Jamie')
   await user.click(screen.getByRole('checkbox'))
   await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
-  expect(screen.getByRole('alert')).toHaveTextContent('Add your mobile number or email, so Sample Supplier can reply.')
-  expect(screen.getByLabelText('Mobile number')).toHaveFocus()
+  expect(screen.getByLabelText(/^Mobile number/)).toHaveFocus()
   expect(window.open).not.toHaveBeenCalled()
   expect(submitPublicInquiry).not.toHaveBeenCalled()
   // Either one is enough.
-  await user.type(screen.getByLabelText('Email'),'jamie@example.test')
-  expect(screen.queryByRole('alert')).toBeNull()
+  await user.type(screen.getByLabelText('Email'),'jamie@example')
+  await waitFor(()=>expect(screen.queryByText(/^Add your mobile number or email/)).toBeNull())
+  await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
+  expect(screen.getByText('Enter an email address like name@example.com.')).toBeInTheDocument()
+  await user.type(screen.getByLabelText(/^Email/),'.test')
   await user.click(screen.getByRole('button',{name:'Send and open Messenger'}))
   await waitFor(()=>expect(submitPublicInquiry).toHaveBeenCalledTimes(1))
   guest.unmount()
+  remove()
 
   vi.mocked(fetchMe).mockResolvedValue(createMe({name:'Bea Santos',email:'bea@example.test',roles:['customer'],suppliers:[]}))
   render(<SupplierInquiryDialog supplier={{...supplier,slug:'no-contact-customer'}} onClose={vi.fn()}/>)

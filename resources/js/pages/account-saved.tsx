@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react'
 import { useRef, useState } from 'react'
+import { EmptyState } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { SupplierCard } from '@/components/public/supplier-card'
@@ -44,10 +45,7 @@ export function AccountSavedPage() {
       ) : error && favorites.length === 0 ? (
         <div className="mt-8"><FormAlert error={toApiError(error)} onRetry={refetch} /></div>
       ) : favorites.length === 0 ? (
-        <div className="mt-8 rounded-lg bg-muted p-8 text-center">
-          <p>You haven't saved any suppliers yet.</p>
-          <Button asChild className="mt-4 h-11 px-6"><Link href="/?view=suppliers">Explore suppliers</Link></Button>
-        </div>
+        <div className="mt-8"><EmptyState action={<Button asChild className="h-11 px-6"><Link href="/?view=suppliers">Explore suppliers</Link></Button>}>You haven't saved any suppliers yet.</EmptyState></div>
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-6">
         {comparing.length >= 2 && (

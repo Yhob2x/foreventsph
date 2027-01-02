@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\NoticeMail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use RuntimeException;
 use Tests\TestCase;
 
 /** WP-9.35, BR-384. */
@@ -77,5 +78,25 @@ class RemindUnansweredInquiriesTest extends TestCase
         $this->artisan('inquiries:remind-unanswered')->assertSuccessful();
 
         $this->assertSame(0, $owner->notifications()->count() + $blocked->notifications()->count());
+    }
+
+    public function test_one_broken_row_does_not_stop_the_others_and_stays_due(): void
+    {
+        [$first, $broken] = $this->business();
+        [$second, $fine] = $this->business();
+        $stuck = $this->inquiry($broken, 49);
+        $this->inquiry($fine, 49);
+        $fail = true;
+        SupplierInquiry::saving(function (SupplierInquiry $inquiry) use ($broken, &$fail): void {
+            throw_if($fail && $inquiry->supplier_id === $broken->id, RuntimeException::class, 'Broken row');
+        });
+
+        $this->artisan('inquiries:remind-unanswered')->expectsOutput('Sent 1 reminder(s).')->assertFailed();
+        $this->assertSame([0, 1], [$first->notifications()->count(), $second->notifications()->count()]);
+        $this->assertNull($stuck->fresh()->reply_reminded_at);
+
+        $fail = false;
+        $this->artisan('inquiries:remind-unanswered')->expectsOutput('Sent 1 reminder(s).')->assertSuccessful();
+        $this->assertSame([1, 1], [$first->notifications()->count(), $second->notifications()->count()]);
     }
 }

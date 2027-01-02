@@ -97,6 +97,18 @@ describe('the supplier calendar (WP-9.50)', () => {
     expect(vi.mocked(toast)).toHaveBeenCalledWith('Saved as available: 3 dates.')
   })
 
+  it('says why a range gives no dates', async () => {
+    await open()
+    fireEvent.change(screen.getByLabelText('First date'), { target: { value: `${year}-03-22` } })
+    fireEvent.change(screen.getByLabelText('Last date'), { target: { value: `${year}-03-19` } })
+    expect(screen.getByText('The last date is before the first date.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Last date'), { target: { value: `${year}-03-22` } })
+    expect(screen.queryByText('The last date is before the first date.')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: new Date(`${year}-03-22T12:00`).getDay() % 6 === 0 ? 'Monday to Friday' : 'Weekends' }))
+    expect(screen.getByText('None of the chosen days falls between these dates.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choose dates' })).toBeDisabled()
+  })
+
   it('clears dates after a question', async () => {
     await open()
     for (const number of [20, 21]) await userEvent.click(cell(number))

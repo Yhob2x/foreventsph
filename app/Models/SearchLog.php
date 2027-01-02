@@ -25,10 +25,10 @@ class SearchLog extends Model
     public const RETENTION_DAYS = 90;
 
     /** Filters that make a request a search; anything else (paging, sort, "For you", More Like This) does not. */
-    public const SEARCH_KEYS = ['q', 'category', 'location', 'event', 'min_price', 'max_price', 'verified', 'packages', 'guests', 'attr'];
+    public const SEARCH_KEYS = ['q', 'category', 'location', 'event', 'date', 'min_price', 'max_price', 'verified', 'packages', 'guests', 'attr'];
 
     /** Those without a column of their own. */
-    private const OTHER_FILTERS = ['min_price', 'max_price', 'verified', 'packages', 'guests', 'attr'];
+    private const OTHER_FILTERS = ['date', 'min_price', 'max_price', 'verified', 'packages', 'guests', 'attr'];
 
     protected $guarded = ['*'];
 

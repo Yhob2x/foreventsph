@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\SupplierStatus;
+use App\Http\Controllers\Api\Admin\PaymentController;
 use App\Models\AuditLog;
 use App\Models\ConsentText;
 use App\Models\Notification;
@@ -20,6 +21,8 @@ use App\Support\Suppliers\SupplierSlug;
 use Database\Seeders\ConsentTextSeeder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification as Notifier;
 use Illuminate\Support\Facades\Storage;
@@ -69,6 +72,21 @@ class PreLaunchFixesApiTest extends TestCase
         $this->confirm($id, ['payer_reference' => 'gc777888'])->assertConflict()->assertJsonPath('error.code', 'REFERENCE_USED');
         $this->assertSame('pending', SubscriptionPayment::where('ulid', $id)->sole()->status->value);
         $this->confirm($id, ['payer_reference' => 'gc777888', 'reference_checked' => true])->assertOk()->assertJsonPath('data.status', 'confirmed')->assertJsonPath('data.payer_reference', 'gc777888');
+    }
+
+    public function test_a_used_reference_is_looked_up_while_no_other_payment_can_be_confirmed(): void
+    {
+        $id = $this->checkout('pro', ['payer_reference' => null])->assertCreated()->json('data.id');
+        $free = [];
+        DB::listen(function ($query) use (&$free): void {
+            if (str_contains($query->sql, 'LOWER(payer_reference)')) {
+                $lock = Cache::lock(PaymentController::CONFIRM_LOCK, 5);
+                $free[] = $lock->get();
+            }
+        });
+        $this->confirm($id, ['payer_reference' => 'GC 123 456'])->assertOk();
+        $this->assertSame([false], $free);
+        $this->assertTrue(Cache::lock(PaymentController::CONFIRM_LOCK, 5)->get());
     }
 
     public function test_a_paid_plan_reminds_twice_before_it_ends_and_again_in_the_next_period(): void

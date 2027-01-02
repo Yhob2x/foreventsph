@@ -18,7 +18,6 @@ Known risks if the release candidate goes online. The open work is in [IMPROVEME
 |---|---|---|
 | First visit takes 3 to 4 seconds on a slow phone (PE-01) | Certain | The layout is stable; pages after the first are quick |
 | Search engines see little text before the program runs | Certain | Titles, descriptions and structured data come from the server. Search engines stay out until the owner opens the site to them |
-| One bad row stops a daily reminder or expiry job (TE-02) | Low | The admin overview warns when the scheduler stops |
 | Real photos behave differently from test pictures | Medium | Start with a few suppliers and watch the failed jobs |
 | Not tried with a screen reader, iOS or Android (see ACCESSIBILITY_AUDIT) | Medium | One round before the public launch |
 | One developer's knowledge, several agents working side by side | Medium | The handoff file and the automatic tests |

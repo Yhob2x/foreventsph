@@ -43,10 +43,6 @@ vi.mock('@/lib/taxonomy/public', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/taxonomy/public')>()
   return { ...actual, listCategories: vi.fn(async () => []), listLocations: vi.fn(async () => []), listEventTypes: vi.fn(async () => []) }
 })
-vi.mock('@/lib/system/health', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/system/health')>()
-  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
-})
 
 const disc = vi.mocked(discovery)
 /** Packages and services open in a dialog from the side column's Pricing box (owner 2026-12-24). */

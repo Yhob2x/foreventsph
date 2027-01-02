@@ -46,10 +46,6 @@ vi.mock('@/components/auth/google-sign-in-button', () => ({
   ),
 }))
 
-vi.mock('@/lib/system/health', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/system/health')>()
-  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
-})
 
 const api = vi.mocked(authApi)
 const feedApi = vi.mocked(feedModule)

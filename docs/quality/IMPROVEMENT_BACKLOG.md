@@ -20,16 +20,10 @@ Open items only, in order of work. Finished items are in [IMPLEMENTATION_LOG.md]
 
 Decided on 2 January 2027: reinstate and publish in one step (UX-17) and a reply marks the inquiry (FN-06) were built in WP-9.56. A second factor stays for super admins only (SE-05).
 
+The other code rows (TE-02, FN-04, SE-04, UX-16, UX-10, FN-05, UI-08, UI-09, TE-06) were built in WP-9.57.
+
 ## Code, after launch is possible
 
 | ID | P | Work |
 |---|---|---|
-| TE-02 | P3 | Protect each row in the reminder, expiry and photo-limit jobs |
-| FN-04 | P3 | Remember who blocked a date, so turning "events per day" off and on frees full dates |
-| SE-04 | P3 | Check a used payment reference inside the lock |
-| UX-16 | P3 | Small faults of the supplier forms |
-| UX-10 | P3 | One round of errors in the message form |
-| FN-05 | P3 | Count searches that have only a date |
-| UI-08, UI-09 | P3 | Filter panel next to the date search; empty states of the account pages |
 | PE-03 | P3 | Store counts, when traffic grows |
-| TE-06 | P4 | Remove `fetchHealth` |

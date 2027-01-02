@@ -33,9 +33,11 @@ function Section({ title, children, open = true }: { title: string; children: Re
  * Escape closes it; the caller returns focus to the Filter button. `locked` fields (a category or
  * location page's own value, WP-2.3a) show their value but cannot be changed or cleared.
  */
-export function FilterSidebar({ values, locked = [], onChange, onClose }: {
+export function FilterSidebar({ values, locked = [], withDate = true, onChange, onClose }: {
   values: SidebarValues
   locked?: (keyof SidebarValues)[]
+  /** False on the Suppliers tab: the date search above its list asks for the date already. */
+  withDate?: boolean
   onChange: (changes: Partial<SidebarValues>) => void
   onClose: () => void
 }) {
@@ -121,11 +123,13 @@ export function FilterSidebar({ values, locked = [], onChange, onClose }: {
           {events.data?.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
         </select>
       </Section>
-      <Section title="Event date">
-        <label htmlFor="filter-date" className="sr-only">Event date</label>
-        <input id="filter-date" type="date" key={values.date} defaultValue={values.date} min={today} aria-describedby="filter-date-hint" onBlur={(e) => { if (e.target.value !== values.date && e.target.validity.valid) onChange({ date: e.target.value }) }} onKeyDown={(e) => { if (e.key === 'Enter') enter(e.currentTarget) }} className={controlClass} />
-        <p id="filter-date-hint" className="mt-1 text-sm text-muted-foreground">Leaves out suppliers who said they are unavailable. The Suppliers tab shows who is available.</p>
-      </Section>
+      {withDate && (
+        <Section title="Event date">
+          <label htmlFor="filter-date" className="sr-only">Event date</label>
+          <input id="filter-date" type="date" key={values.date} defaultValue={values.date} min={today} aria-describedby="filter-date-hint" onBlur={(e) => { if (e.target.value !== values.date && e.target.validity.valid) onChange({ date: e.target.value }) }} onKeyDown={(e) => { if (e.key === 'Enter') enter(e.currentTarget) }} className={controlClass} />
+          <p id="filter-date-hint" className="mt-1 text-sm text-muted-foreground">Leaves out suppliers who said they are unavailable. The Suppliers tab shows who is available.</p>
+        </Section>
+      )}
       <Section title="Budget">
         <PriceRange min={values.min_price} max={values.max_price} onChange={onChange} />
         <p className="mt-1 text-xs text-muted-foreground">Compared with package prices. For menus that can be the price per head. Suppliers without prices stay in the list.</p>

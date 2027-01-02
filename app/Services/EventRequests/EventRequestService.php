@@ -14,6 +14,7 @@ use App\Models\SupplierCategory;
 use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Support\Audit\AuditLogger;
+use App\Support\EachRow;
 use App\Support\LocalDate;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -151,24 +152,25 @@ class EventRequestService
     }
 
     /** BR-134: live requests whose event date has passed. Returns how many were expired. */
-    public function expireDue(): int
+    public function expireDue(EachRow $rows = new EachRow): int
     {
         $expired = 0;
         EventRequest::query()->whereIn('status', EventRequestStatus::LIVE)
             ->whereDate('event_date', '<', LocalDate::today())
             ->orderBy('id')
-            ->chunkById(200, function ($requests) use (&$expired): void {
+            ->chunkById(200, function ($requests) use ($rows, &$expired): void {
                 foreach ($requests as $request) {
-                    DB::transaction(function () use ($request, &$expired): void {
+                    $expired += $rows->run(fn () => DB::transaction(function () use ($request): int {
                         $locked = EventRequest::query()->whereKey($request->getKey())->lockForUpdate()->first();
                         if ($locked === null || ! $locked->status->isLive()) {
-                            return;
+                            return 0;
                         }
                         $locked->forceFill(['status' => EventRequestStatus::Expired])->save();
                         $this->audit->record('event_request.expired', null, $locked, changes: ['status' => ['before' => $request->status->value, 'after' => 'expired']]);
                         $this->notifyCustomer($locked, 'event_request.expired', 'Event request expired', 'Your event request expired because its event date has passed.');
-                        $expired++;
-                    });
+
+                        return 1;
+                    }));
                 }
             });
 

@@ -20,7 +20,6 @@ vi.mock('@/lib/public/best-of', async (importOriginal) => ({
 vi.mock('@/lib/taxonomy/public', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/taxonomy/public')>()), listCategories: vi.fn(async () => []), listLocations: vi.fn(async () => []), listEventTypes: vi.fn(async () => []),
 }))
-vi.mock('@/lib/system/health', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/system/health')>()), fetchHealth: vi.fn(() => new Promise(() => {})) }))
 vi.mock('@/lib/admin/review-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/admin/review-api')>()), listSpotlight: vi.fn(), createSpotlight: vi.fn(), endSpotlight: vi.fn(),
 }))

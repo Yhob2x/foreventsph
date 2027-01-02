@@ -29,10 +29,6 @@ vi.mock('@/lib/public/feed', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/feed')>()
   return { ...actual, getFeed: vi.fn(async () => ({ data: [], meta: { next_cursor: null, per_page: 12 } })) }
 })
-vi.mock('@/lib/system/health', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/system/health')>()
-  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
-})
 
 const supplier = discovery.supplierSchema.parse({
   slug: 'bloom-studio',

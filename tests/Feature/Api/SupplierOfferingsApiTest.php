@@ -382,4 +382,31 @@ class SupplierOfferingsApiTest extends TestCase
         $this->getJson($this->url('packages'))->assertOk()
             ->assertJsonPath('data.0.id', $package->ulid)->assertJsonPath('data.0.is_active', false);
     }
+
+    public function test_the_supplier_chooses_the_order_of_services_and_packages(): void
+    {
+        $more = ['services' => ['category' => 'photography'], 'packages' => ['category' => 'photography', 'price_type' => 'on_request']];
+        foreach ($more as $kind => $fields) {
+            $add = fn (string $name) => $this->actingAs($this->owner)->postJson($this->url($kind), ['name' => $name] + $fields)->assertCreated()->json('data.id');
+            $names = fn (): array => $this->getJson($this->url($kind))->json('data.*.name');
+            [$a, $b, $c] = array_map($add, ['Album', 'Booth', 'Coverage']);
+            $this->assertSame(['Album', 'Booth', 'Coverage'], $names());
+
+            $this->patchJson($this->url("{$kind}/reorder"), [$kind => [$c, $a, $b]])->assertNoContent();
+            $this->assertSame(['Coverage', 'Album', 'Booth'], $names());
+            $add('Aerial'); // after the chosen order, not first because of its name
+            $this->assertSame(['Coverage', 'Album', 'Booth', 'Aerial'], $names());
+
+            // A list from before the last change, a double and a stranger change nothing.
+            $this->patchJson($this->url("{$kind}/reorder"), [$kind => [$a, $b, $c]])->assertUnprocessable();
+            $this->patchJson($this->url("{$kind}/reorder"), [$kind => [$a, $a, $b, $c]])->assertUnprocessable();
+            $stranger = User::factory()->create();
+            $stranger->assignRole('supplier');
+            $this->actingAs($stranger)->patchJson($this->url("{$kind}/reorder"), [$kind => [$a, $b, $c]])->assertNotFound();
+            $this->actingAs($this->owner);
+            $this->assertSame(['Coverage', 'Album', 'Booth', 'Aerial'], $names());
+        }
+        $this->supplier->forceFill(['status' => SupplierStatus::Suspended])->save();
+        $this->patchJson($this->url('services/reorder'), ['services' => $this->supplier->services()->pluck('ulid')->all()])->assertConflict();
+    }
 }

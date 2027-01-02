@@ -1,12 +1,8 @@
 import { screen, within, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { layoutFor, loadLayout } from '@/layouts/layout-for'
 import { renderRoute } from '../support/render-with-providers'
 
-vi.mock('@/lib/system/health', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/system/health')>()
-  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
-})
 
 describe('routing and layout', () => {
   it('renders the public shell with landmarks and exact brand casing', () => {

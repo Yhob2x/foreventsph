@@ -14,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -21,6 +22,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Manual payment queue (WP-4.2, OD-06): an admin checks the receipt, then confirms or rejects. */
 class PaymentController extends Controller
 {
+    /** Held while a payment is confirmed, so two admins cannot use one reference for two payments at the same moment. */
+    public const CONFIRM_LOCK = 'payment-confirm';
+
     public function __construct(private readonly SubscriptionService $billing) {}
 
     public function index(Request $request): AnonymousResourceCollection
@@ -119,15 +123,19 @@ class PaymentController extends Controller
             'reference_checked' => ['sometimes', 'boolean'],
         ], SubscriptionPayment::REFERENCE_MESSAGES + ['payer_reference.required' => 'Type the reference number from the receipt.']);
         $reference = $payment->payer_reference === null ? ($data['payer_reference'] ?? null) : null;
-        if ($reference !== null && $payment->status === PaymentStatus::Pending && ! $request->boolean('reference_checked')) {
-            $typed = (clone $payment)->forceFill(['payer_reference' => $reference]);
-            $used = $this->byReference(collect([$typed]))->get(self::referenceKey($typed), collect())->firstWhere('id', '!=', $payment->id);
-            if ($used !== null) {
-                throw new ApiException(409, 'REFERENCE_USED', "A payment from {$used->supplier->name} on {$used->created_at->timezone('Asia/Manila')->format('F j, Y')} has the same reference. Confirm only if this money arrived separately.");
+        $confirmed = Cache::lock(self::CONFIRM_LOCK, 30)->block(10, function () use ($request, $payment, $reference, $data): SubscriptionPayment {
+            if ($reference !== null && $payment->status === PaymentStatus::Pending && ! $request->boolean('reference_checked')) {
+                $typed = (clone $payment)->forceFill(['payer_reference' => $reference]);
+                $used = $this->byReference(collect([$typed]))->get(self::referenceKey($typed), collect())->firstWhere('id', '!=', $payment->id);
+                if ($used !== null) {
+                    throw new ApiException(409, 'REFERENCE_USED', "A payment from {$used->supplier->name} on {$used->created_at->timezone('Asia/Manila')->format('F j, Y')} has the same reference. Confirm only if this money arrived separately.");
+                }
             }
-        }
 
-        return PaymentResource::admin($this->billing->confirm($payment, $request->user(), $data['note'] ?? null, $reference)->load([...PaymentResource::WITH, 'supplier']));
+            return $this->billing->confirm($payment, $request->user(), $data['note'] ?? null, $reference);
+        });
+
+        return PaymentResource::admin($confirmed->load([...PaymentResource::WITH, 'supplier']));
     }
 
     public function reject(Request $request, SubscriptionPayment $payment): PaymentResource

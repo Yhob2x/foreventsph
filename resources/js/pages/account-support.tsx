@@ -1,7 +1,6 @@
 import { Link } from '@inertiajs/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { LifebuoyIcon } from 'dafyn'
-import { Pagination } from '@/components/admin/list-states'
+import { EmptyState, Pagination } from '@/components/admin/list-states'
 import { StatusPill } from '@/components/admin/status-badge'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
@@ -37,11 +36,7 @@ export function AccountSupportPage() {
       <div className="mt-8 grid gap-6">
         {list.isError && <FormAlert error={toApiError(list.error)} onRetry={() => void list.refetch()} />}
         {!result ? !list.isError && <SkeletonRows label="Loading your tickets…" action boxed={false} /> : result.meta.total === 0 ? (
-          <div className="grid justify-items-center gap-4 rounded-lg bg-muted px-5 py-10 text-center">
-            <LifebuoyIcon aria-hidden="true" className="size-8 text-muted-foreground" />
-            <p>You have no support tickets yet.</p>
-            {start}
-          </div>
+          <EmptyState action={start}>You have no support tickets yet.</EmptyState>
         ) : (
           <>
             <Updating busy={list.isPlaceholderData}>

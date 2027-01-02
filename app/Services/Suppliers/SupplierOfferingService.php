@@ -19,6 +19,7 @@ use App\Notifications\InAppNotice;
 use App\Services\Moderation\ModerationActionService;
 use App\Support\Audit\AuditLogger;
 use App\Support\Suppliers\OfferingSpecs;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -26,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 final class SupplierOfferingService
 {
     /** Far above any real menu. A technical limit against endless rows, not a plan limit. */
-    private const MAX_OFFERINGS = 200;
+    public const MAX_OFFERINGS = 200;
 
     public function __construct(
         private readonly AuditLogger $audit,
@@ -85,7 +86,7 @@ final class SupplierOfferingService
                 'price_unit' => $data['price_unit'] ?? null,
                 'specs' => OfferingSpecs::normalize(CategoryAttributeScope::Service, $category->id, $data['specs'] ?? null),
                 'is_active' => $data['is_active'] ?? true,
-                'sort_order' => $data['sort_order'] ?? 0,
+                'sort_order' => self::lastPlace($supplier->services()),
             ]);
             $service->supplier()->associate($supplier);
             $service->save();
@@ -171,7 +172,7 @@ final class SupplierOfferingService
                 'details' => $data['details'] ?? null,
                 'specs' => OfferingSpecs::normalize(CategoryAttributeScope::Package, $categoryId, $data['specs'] ?? null),
                 'is_active' => $data['is_active'] ?? true,
-                'sort_order' => $data['sort_order'] ?? 0,
+                'sort_order' => self::lastPlace($supplier->packages()),
             ]);
             $package->supplier()->associate($supplier);
             $package->save();
@@ -269,6 +270,35 @@ final class SupplierOfferingService
         if ($item->removed_at !== null && ($data['is_active'] ?? false)) {
             throw ValidationException::withMessages(['is_active' => 'foreventsPh took this offline. Read the reason on your dashboard and ask for a review there.']);
         }
+    }
+
+    /**
+     * The supplier's own order (WP-9.57); customers see the same one.
+     *
+     * @param  'services'|'packages'  $kind
+     * @param  list<string>  $ids  every ULID, in the new order
+     */
+    public function reorder(Supplier $supplier, User $user, string $kind, array $ids): void
+    {
+        DB::transaction(function () use ($supplier, $user, $kind, $ids) {
+            $locked = $this->lockAndAssertEditable($supplier);
+            $items = $locked->{$kind}()->get()->toBase()->keyBy('ulid');
+            if (count($ids) !== $items->count() || $items->except($ids)->isNotEmpty()) {
+                throw ValidationException::withMessages([$kind => 'Your list changed in another window. It is updated now, so try again.']);
+            }
+            foreach ($ids as $index => $ulid) {
+                $items[$ulid]->forceFill(['sort_order' => $index])->save();
+            }
+            $this->audit->record($kind === 'services' ? 'supplier.service.reordered' : 'supplier.package.reordered', $user, $locked, changes: ['count' => count($ids)]);
+        });
+    }
+
+    /** After the others once the supplier chose an order; before that everything is 0 and sorts by name. */
+    private static function lastPlace(HasMany $items): int
+    {
+        $last = (int) $items->max('sort_order');
+
+        return $last === 0 ? 0 : $last + 1;
     }
 
     private function lockAndAssertEditable(Supplier $supplier): Supplier

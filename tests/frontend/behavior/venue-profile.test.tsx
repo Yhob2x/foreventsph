@@ -19,10 +19,6 @@ vi.mock('@/lib/public/favorites', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/public/favorites')>()
   return { ...actual, listFavorites: vi.fn(async () => []) }
 })
-vi.mock('@/lib/system/health', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/system/health')>()
-  return { ...actual, fetchHealth: vi.fn(() => new Promise(() => {})) }
-})
 
 const disc = vi.mocked(discovery)
 const pkg = (name: string, max_guests: number | null) => ({ name, price_type: 'on_request', max_guests })

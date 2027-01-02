@@ -425,6 +425,10 @@ class AnalyticsApiTest extends TestCase
         $this->getJson('/api/v1/suppliers?q=call+09175550123')->assertOk();
         $this->assertSame('call [contact removed]', SearchLog::latest('id')->first()->term);
 
+        $date = now()->addMonth()->toDateString();
+        $this->getJson("/api/v1/suppliers?date={$date}")->assertOk();
+        $this->assertSame(['date' => $date], SearchLog::latest('id')->first()->filters);
+
         // Nothing here says who searched: `token` names the search (WP-9.8).
         $this->assertEqualsCanonicalizing(['id', 'token', 'term', 'normalized_term', 'corrected_term', 'matched_category_id', 'category_id', 'location_id', 'event_type_id',
             'filters', 'view', 'result_count', 'duration_ms', 'profile_clicks', 'inquiries', 'searched_on', 'created_at'], Schema::getColumnListing('search_logs'));

@@ -42,13 +42,13 @@ export function usePhotoUploads(businessId: string, { max, used }: { max?: numbe
 
   /** Returns how many were uploaded. `onItem` runs after each photo and must not throw: the photo is already saved. */
   async function upload(batch: Upload[], { rights, caption = '', altText = '', onItem }: { rights: boolean; caption?: string; altText?: string; onItem?: (item: PortfolioItem) => Promise<void> }): Promise<number> {
-    if (batch.length === 0) { setError('Choose an image to upload.'); return 0 }
-    if (!rights) { setError('Confirm that you own or may use this work and have consent from the people shown to publish it.'); return 0 }
-    if (typeof max === 'number' && used + batch.length > max) {
-      setError(`Your plan allows ${max} photos. You can add ${Math.max(0, max - used)} more.`)
-      return 0
-    }
-    setError(null)
+    const problems = [
+      batch.length === 0 && 'Choose an image to upload.',
+      typeof max === 'number' && batch.length > 0 && used + batch.length > max && `Your plan allows ${max} photos. You can add ${Math.max(0, max - used)} more.`,
+      !rights && 'Confirm that you own or may use this work and have consent from the people shown to publish it.',
+    ].filter(Boolean)
+    setError(problems.length > 0 ? problems.join(' ') : null)
+    if (problems.length > 0) return 0
     setUploaded(0)
     setUploading(true)
     const change = (file: File, changes: Partial<Upload>) => setUploads((all) => all.map((entry) => (entry.file === file ? { ...entry, ...changes } : entry)))

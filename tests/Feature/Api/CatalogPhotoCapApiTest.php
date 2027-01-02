@@ -18,6 +18,7 @@ use Database\Seeders\SubscriptionCatalogueSeeder;
 use Database\Seeders\SupplierCategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\TestCase;
 
 /** Audit R11: catalog item photos (service-linked albums) have their own cap; a before/after pair counts as one photo. */
@@ -167,5 +168,23 @@ class CatalogPhotoCapApiTest extends TestCase
         // Paid plans are not offered until an admin turns them on; read their offer directly.
         $pro = BillingController::offer(SubscriptionPlan::where('code', 'pro')->with('limits.feature')->sole(), false)['limits'];
         $this->assertSame([60, 5], [$pro['catalog_photos'], $pro['team_members']]);
+    }
+
+    public function test_one_business_that_fails_does_not_stop_the_new_limit_for_the_others(): void
+    {
+        $broken = $this->supplier;
+        $this->supplier = Supplier::factory()->published()->create();
+        $this->items(3);
+        Supplier::retrieved(function (Supplier $supplier) use ($broken): void {
+            // The job first reads ids only, then the whole row under a lock.
+            throw_if($supplier->id === $broken->id && $supplier->hasAttribute('name'), RuntimeException::class, 'Broken row');
+        });
+        try {
+            $this->setFreeLimit('portfolio.max_photos', '2');
+            $this->fail('The job must count as failed.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('1 business', $e->getMessage());
+        }
+        $this->assertSame(1, PortfolioItem::where('supplier_id', $this->supplier->id)->where('visibility', 'hidden_by_plan')->count());
     }
 }

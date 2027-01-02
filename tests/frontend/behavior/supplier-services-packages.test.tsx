@@ -28,6 +28,7 @@ vi.mock('@/lib/supplier/api', async (importOriginal) => {
     createPackage: vi.fn(),
     updatePackage: vi.fn(),
     deletePackage: vi.fn(),
+    reorderOfferings: vi.fn(async () => undefined),
   }
 })
 
@@ -121,6 +122,20 @@ describe('supplier services and packages', () => {
     supplier.getBusiness.mockResolvedValue(createBusiness({ status: 'suspended' }))
     renderRoute('/supplier/test-supplier/services')
     expect(await screen.findByRole('button', { name: 'Add service' })).toBeDisabled()
+  })
+
+  it('moves a service, says its new place and keeps the focus on the button', async () => {
+    const user = userEvent.setup()
+    const [drone, album] = ['Drone', 'Album'].map((name) => ({ id: name, name, description: null, category: null, price_from: null, price_to: null, price_unit: null, specs: null, is_active: true }) as unknown as supplierApi.SupplierService)
+    supplier.getServices.mockResolvedValueOnce([drone, album]).mockResolvedValue([album, drone])
+    renderRoute('/supplier/test-supplier/services')
+    const up = await screen.findByRole('button', { name: 'Move Album up' })
+    expect(screen.getByRole('button', { name: 'Move Drone up' })).toHaveAttribute('aria-disabled', 'true')
+    await user.click(up)
+    expect(supplier.reorderOfferings).toHaveBeenCalledWith(businessId, 'services', ['Album', 'Drone'])
+    expect(await screen.findByText('Album moved to place 1 of 2.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move Album up' })).toHaveAttribute('aria-disabled', 'true'))
+    expect(screen.getByRole('button', { name: 'Move Album up' })).toHaveFocus()
   })
 
   it('copies a service as a new one and keeps the original', async () => {

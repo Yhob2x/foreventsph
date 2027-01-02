@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState } from 'react'
 import { ConfirmDialog } from '@/components/admin/confirm-dialog'
 import { InquiryThread } from '@/components/inquiry-thread'
+import { EmptyState } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { AccountLayout } from '@/components/public/account-layout'
@@ -57,11 +58,9 @@ export function AccountInquiriesPage() {
       ) : !result ? (
         <div className="mt-8"><SkeletonRows label="Loading your inquiries…" rows={5} avatar boxed={false} /></div>
       ) : result.data.length === 0 ? (
-        <div className="mt-8 rounded-lg bg-muted p-8 text-center">
-          {only ? <p>This inquiry is no longer available.</p> : <>
-            <p>You haven't sent any inquiries yet.</p>
-            <Button asChild className="mt-4 h-11 px-6"><Link href="/?view=suppliers">Explore suppliers</Link></Button>
-          </>}
+        <div className="mt-8">
+          {only ? <EmptyState>This inquiry is no longer available.</EmptyState>
+            : <EmptyState action={<Button asChild className="h-11 px-6"><Link href="/?view=suppliers">Explore suppliers</Link></Button>}>You haven't sent any inquiries yet.</EmptyState>}
         </div>
       ) : (
         <>

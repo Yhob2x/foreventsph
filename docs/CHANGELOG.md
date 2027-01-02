@@ -2,6 +2,20 @@
 
 All significant changes and decisions. Newest first. Dates in Asia/Manila.
 
+## 2027-01-02 - Open code items of the audit (WP-9.57)
+
+Owner request: the "Code" rows of the improvement backlog, without stored counts (PE-03). **Has a migration** (back up first), then `npm run build`. It adds the column `own_status` to the calendar dates and fills it from what is saved.
+
+- **Suppliers** put their services and packages in their own order with up and down buttons. Customers see the same order, and a new item goes last.
+- **Calendar:** full dates open again when "events per day" is turned off and on with more places. A date the business blocked itself stays blocked, also when it was full at that moment. A range that ends before it starts says so.
+- **Photos and payments:** photo errors use plain words, missing permission and a full plan are said together, and another receipt clears the old error.
+- **Message form:** all missing or wrong fields show at once.
+- **Search:** the Filter panel no longer asks for the date on the Suppliers tab, where the date search stands above the list. Searches with only a date now count in the search report.
+- **Account pages:** empty lists look the same everywhere, with the main button inside them. Once there is something in the list, the button is beside the title.
+- **Admins:** two payments cannot be confirmed with one reference at the same moment.
+- **Daily jobs:** one broken record no longer stops reminders, expiry or new plan limits for the others. The admin overview shows the failure.
+- **Removed:** `fetchHealth`, which nothing used.
+
 ## 2027-01-02 - Reinstate and publish, and replies mark the inquiry (WP-9.56)
 
 Owner decisions. No migration; run `npm run build`.

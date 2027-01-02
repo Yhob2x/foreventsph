@@ -89,6 +89,7 @@ export function AvailabilityCalendar({ business, locked }: { business: Business;
   const noteChanged = note !== null && note.trim() !== (saved?.private_notes ?? '')
   const rangeEnd = to || from
   const inRange = from && from >= today && rangeEnd >= from && rangeEnd <= last ? datesBetween(from, rangeEnd, weekdays) : []
+  const rangeProblem = from && to && to < from ? 'The last date is before the first date.' : from >= today && rangeEnd <= last && inRange.length === 0 ? 'None of the chosen days falls between these dates.' : ''
 
   const busy = save.isPending || book.isPending
   const bookings = saved?.bookings ?? 0
@@ -198,6 +199,7 @@ export function AvailabilityCalendar({ business, locked }: { business: Business;
                 ))}
               </div>
             </fieldset>
+            <p role="status" className="field-error empty:hidden">{rangeProblem}</p>
             <div><Button type="submit" variant="outline" className="h-11" disabled={inRange.length === 0}>{inRange.length > 0 ? `Choose ${count(inRange.length)}` : 'Choose dates'}</Button></div>
           </form>
         </details>

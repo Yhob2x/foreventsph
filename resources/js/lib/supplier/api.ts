@@ -436,6 +436,15 @@ export async function deletePackage(id: string, packageId: string) {
   }
 }
 
+/** Every service or package, in the new order. */
+export async function reorderOfferings(id: string, kind: 'services' | 'packages', ids: string[]) {
+  try {
+    await api.patch(`${base(id)}/${kind}/reorder`, { [kind]: ids })
+  } catch (error) {
+    throw toApiError(error)
+  }
+}
+
 export async function uploadBusinessImage(id: string, kind: 'logo' | 'cover', file: File, rightsAttested: boolean) {
   const body = new FormData()
   body.append('image', file)

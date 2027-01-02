@@ -46,11 +46,11 @@ class AvailabilityService
                         continue;
                     }
                     $allowed = $status->orStricter(AvailabilityStatus::fromBookings($day->bookings ?? 0, $locked->events_per_day));
-                    if ($day === null || $day->status !== $allowed || ($notes !== [] && $day->private_notes !== $notes['private_notes'])) {
-                        $rows[] = ['supplier_id' => $locked->id, 'availability_date' => $date, 'status' => $allowed->value, 'created_at' => $now, 'updated_at' => $now] + $notes;
+                    if ($day === null || $day->status !== $allowed || $day->own_status !== $status || ($notes !== [] && $day->private_notes !== $notes['private_notes'])) {
+                        $rows[] = ['supplier_id' => $locked->id, 'availability_date' => $date, 'status' => $allowed->value, 'own_status' => $status->value, 'created_at' => $now, 'updated_at' => $now] + $notes;
                     }
                 }
-                SupplierAvailabilityDate::query()->upsert($rows, ['supplier_id', 'availability_date'], ['status', 'updated_at', ...array_keys($notes)]);
+                SupplierAvailabilityDate::query()->upsert($rows, ['supplier_id', 'availability_date'], ['status', 'own_status', 'updated_at', ...array_keys($notes)]);
                 $changed = array_column($rows, 'availability_date');
             }
 
@@ -82,7 +82,7 @@ class AvailabilityService
             if ($change > 0 && $bookings > $perDay) {
                 throw new ApiException(409, 'DATE_FULL', 'This date is already full.');
             }
-            $this->count($day, $bookings, $perDay, $perDay);
+            $this->count($day, $bookings, $perDay);
             $day->fill($notes)->save();
             $this->audit->record('supplier.bookings_changed', $actor, $locked, changes: ['date' => $date, 'bookings' => $bookings]);
         });
@@ -100,8 +100,8 @@ class AvailabilityService
             $locked->forceFill(['events_per_day' => $perDay])->save();
             if ($perDay !== null) {
                 $locked->availabilityDates()->where('availability_date', '>=', LocalDate::today())->where('bookings', '>', 0)->get()
-                    ->each(function (SupplierAvailabilityDate $day) use ($before, $perDay): void {
-                        $this->count($day, $day->bookings, $before, $perDay);
+                    ->each(function (SupplierAvailabilityDate $day) use ($perDay): void {
+                        $this->count($day, $day->bookings, $perDay);
                         $day->save();
                     });
             }
@@ -110,11 +110,10 @@ class AvailabilityService
     }
 
     /** The status follows the bookings, unless the business itself had set a stricter one: its own "no" always wins. */
-    private function count(SupplierAvailabilityDate $day, int $bookings, ?int $perDayBefore, int $perDay): void
+    private function count(SupplierAvailabilityDate $day, int $bookings, int $perDay): void
     {
         $counted = AvailabilityStatus::fromBookings($bookings, $perDay);
-        $byHand = $day->status->stricterThan(AvailabilityStatus::fromBookings($day->bookings ?? 0, $perDayBefore));
-        $day->forceFill(['bookings' => $bookings, 'status' => $byHand ? $counted->orStricter($day->status) : $counted]);
+        $day->forceFill(['bookings' => $bookings, 'status' => $day->own_status?->orStricter($counted) ?? $counted]);
     }
 
     private function lock(Supplier $supplier): Supplier

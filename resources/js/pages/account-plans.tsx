@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { CalendarDaysIcon, MapPinIcon, PlusIcon } from 'dafyn'
 import { useState } from 'react'
+import { EmptyState } from '@/components/admin/list-states'
 import { FormAlert } from '@/components/auth/form-alert'
 import { MeStatus } from '@/components/auth/me-status'
 import { CustomerAccessNote } from '@/components/customer-access-note'
@@ -72,12 +73,12 @@ export function AccountPlansPage() {
 
   return (
     <AccountLayout current="/account/plans">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">My plans</h1>
           <p className="mt-2 text-muted-foreground">Checklist, budget, suppliers and dates for your event. Private until you share it.</p>
         </div>
-        {canCreate && !isFull && <Button asChild size="lg"><Link href="/account/plans/new"><PlusIcon aria-hidden="true" /> New plan</Link></Button>}
+        {canCreate && !isFull && (clients || !!result?.data.length) && <Button asChild size="lg"><Link href="/account/plans/new"><PlusIcon aria-hidden="true" /> New plan</Link></Button>}
       </div>
       {isFull && <p className="mt-4 rounded-lg bg-muted p-4 text-sm">You have {result.meta.max} plans, the most one account can have. Delete one you no longer need to start another.</p>}
       {me && !canCreate && <CustomerAccessNote me={me} returnTo="/account/plans" subject="Event plans" />}
@@ -96,15 +97,15 @@ export function AccountPlansPage() {
       ) : !result ? (
         <div className="mt-8"><SkeletonCards label="Loading your plans…" className={grid} /></div>
       ) : result.data.length === 0 ? (
-        <div className="mt-8 rounded-lg bg-muted p-8 text-center">
-          <PlanCover className="mx-auto mb-5 h-36 max-w-sm rounded-lg" />
-          <p>{clients ? 'No client events yet. They show here when a customer starts an event with your full package.' : canCreate ? 'You have no plans yet.' : 'Plans that someone invites you to show here.'}</p>
-          {canCreate && !clients && (
-            <div className="mt-4 flex flex-wrap justify-center gap-3">
+        <div className="mt-8">
+          <EmptyState action={canCreate && !clients && (
+            <div className="flex flex-wrap justify-center gap-3">
               <Button asChild className="h-11 px-6"><Link href="/account/plans/new">Start a plan</Link></Button>
               <Button asChild variant="outline" className="h-11 px-6"><Link href="/event-plans">See plans other people shared</Link></Button>
             </div>
-          )}
+          )}>
+            {clients ? 'No client events yet. They show here when a customer starts an event with your full package.' : canCreate ? 'You have no plans yet.' : 'Plans that someone invites you to show here.'}
+          </EmptyState>
         </div>
       ) : <>
         <Updating busy={plans.isPlaceholderData}><ul className={`mt-8 grid grid-cols-1 gap-6 ${grid}`}>{result.data.map((plan) => <PlanCard key={plan.id} plan={plan} />)}</ul></Updating>

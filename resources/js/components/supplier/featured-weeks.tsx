@@ -97,7 +97,7 @@ function BuyWeek({ businessId, data, instructions, qr, onSent }: { businessId: s
       {startsOn && (
         <>
           {monday(startsOn) - openedAt < 2 * DAY && <p className="text-sm">This week starts soon. We check payments within one working day. If we are late, you choose another week or get a refund.</p>}
-          <PaymentFields amount={data.price} instructions={instructions} qr={qr} receipt={receipt} onReceipt={setReceipt} reference={reference} onReference={setReference} />
+          <PaymentFields amount={data.price} instructions={instructions} qr={qr} receipt={receipt} onReceipt={(picture) => { if (book.isError) book.reset(); setReceipt(picture) }} reference={reference} onReference={setReference} />
         </>
       )}
       <FormAlert error={book.isError ? withFieldMessage(book.error) : null} />

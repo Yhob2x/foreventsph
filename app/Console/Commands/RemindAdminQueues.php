@@ -16,6 +16,7 @@ use App\Models\SupportThread;
 use App\Models\User;
 use App\Notifications\NoticeMail;
 use App\Services\Moderation\ContentReportService;
+use App\Support\EachRow;
 use Illuminate\Console\Command;
 
 /** One email a day to each admin with what waits for them, and none when nothing waits (WP-9.33). Counts only, no names. */
@@ -39,6 +40,7 @@ class RemindAdminQueues extends Command
             ['event-requests.moderate', 'event request without a match', 'event requests without a match', EventRequest::query()->where('status', EventRequestStatus::Submitted)->count()],
         ];
         $sent = 0;
+        $rows = new EachRow;
         foreach (User::role(['admin', 'super_admin'])->where('status', UserStatus::Active)->get() as $admin) {
             $lines = [];
             foreach ($queues as [$permission, $one, $several, $count]) {
@@ -47,12 +49,15 @@ class RemindAdminQueues extends Command
                 }
             }
             if ($lines !== []) {
-                $admin->notify(new NoticeMail('Work is waiting for you', "Waiting for a decision:\n".implode("\n", $lines), '/admin'));
-                $sent++;
+                $sent += $rows->run(function () use ($admin, $lines): int {
+                    $admin->notify(new NoticeMail('Work is waiting for you', "Waiting for a decision:\n".implode("\n", $lines), '/admin'));
+
+                    return 1;
+                });
             }
         }
         $this->info("Emailed {$sent} admin(s).");
 
-        return self::SUCCESS;
+        return $rows->exitCode();
     }
 }

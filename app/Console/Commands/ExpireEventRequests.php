@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\EventRequests\EventRequestService;
+use App\Support\EachRow;
 use Illuminate\Console\Command;
 
 /** BR-134 / REQ-M17-03: live event requests expire once their event date has passed. */
@@ -14,8 +15,9 @@ class ExpireEventRequests extends Command
 
     public function handle(EventRequestService $requests): int
     {
-        $this->info('Expired '.$requests->expireDue().' event request(s).');
+        $rows = new EachRow;
+        $this->info('Expired '.$requests->expireDue($rows).' event request(s).');
 
-        return self::SUCCESS;
+        return $rows->exitCode();
     }
 }

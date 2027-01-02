@@ -15,7 +15,7 @@ Scope: customer, supplier and admin journeys, and the look of every page type at
 | UX-07 | P3 | A profile without packages or services said nothing about prices | Fixed: "Price on request" |
 | UX-08 | P3 | Customers without a business were offered support topics for suppliers | Fixed: four topics |
 | UX-09 | P3 | Sign-in did not say why it was needed after "Ask for offers" | Fixed |
-| UX-10 | P3 | Errors of the message form can come in two rounds: the browser's first, then the server's | Open |
+| UX-10 | P3 | Errors of the message form can come in two rounds: the browser's first, then the server's | Fixed in WP-9.57, except what only the server can know |
 | UX-11 | P3 | A full page reload empties the message form. Keeping it would store personal data in the browser | Open, on purpose |
 
 ## Supplier journey
@@ -26,7 +26,7 @@ Scope: customer, supplier and admin journeys, and the look of every page type at
 | UX-13 | P2 | The next step for "needs more proof" was not first, and was missing for a refused profile | Fixed |
 | UX-14 | P2 | The calendar kept an old error after the next success and counted the chosen dates wrongly | Fixed |
 | UX-15 | P3 | The Pro notice stood below the whole quotation form | Fixed: first |
-| UX-16 | P3 | Image errors use technical words; upload warnings show one at a time; an old receipt error stays; a reversed calendar range is not explained; services and packages cannot be reordered; long forms can hide an error behind the fixed Save bar on a phone | Open |
+| UX-16 | P3 | Image errors use technical words; upload warnings show one at a time; an old receipt error stays; a reversed calendar range is not explained; services and packages cannot be reordered; long forms can hide an error behind the fixed Save bar on a phone | Fixed in WP-9.57 |
 
 ## Admin journey
 
@@ -50,8 +50,8 @@ Each change answers a problem that could be pointed at. The Behance-style layout
 | UI-05 | P3 | Photo manager: "Ready · 240 KB" on every photo | Fixed: only a photo that is not ready says so |
 | UI-06 | P3 | Page titles had three sizes | Fixed on the guide and ranking pages |
 | UI-07 | P3 | Edit buttons repeated on every tab of the supplier's own profile; the profile status was shown twice on wide screens; content tabs looked unlike other tabs; the footer broke into two rows on tablets | Fixed |
-| UI-08 | P3 | The Filter panel repeats the fields of the date search | Open: the panel also serves the Work tab |
-| UI-09 | P3 | Empty states and main buttons on the account pages do not share one placement | Open |
+| UI-08 | P3 | The Filter panel repeats the fields of the date search | Fixed in WP-9.57 for the date. Category, town and event stay in both: the date search needs a date, the panel does not |
+| UI-09 | P3 | Empty states and main buttons on the account pages do not share one placement | Fixed in WP-9.57 |
 | UI-10 | P4 | Admin rows show all their buttons instead of a ⋯ menu | Not taken: visible buttons are easier to find |
 
 **Not reached in this review:** sending a proposal, closing an inquiry, handling a report, suspending a user and editing categories were not walked through by hand. The automatic tests cover them.

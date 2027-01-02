@@ -160,6 +160,7 @@ export function DiscoveryLayout({ state, children }: { state: DiscoveryState; ch
             <FilterSidebar
               values={state.sidebarValues}
               locked={Object.keys(state.locked) as (keyof SidebarValues)[]}
+              withDate={view === 'work'}
               onChange={(changes) => {
                 setParams(withParams(changes))
                 // Beside the results the panel stays in view; above them (phones) it must not move under the finger.
