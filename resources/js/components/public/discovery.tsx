@@ -366,8 +366,8 @@ export function NewSuppliersRow() {
   )
 }
 
-/** Work tab grid with a Load more button and the photo viewer (WP-2.2c, WP-9.45). The caller says what an area without any work shows. */
-export function WorkGrid({ state, feed, empty }: { state: DiscoveryState; feed: UseInfiniteQueryResult<InfiniteData<FeedPage>>; empty: ReactNode }) {
+/** Work tab grid with a Load more button and the photo viewer (WP-2.2c, WP-9.45). The caller says what an area without any work and suppliers shows. `topics`: the feed is narrowed by followed topics, which the supplier list does not know. */
+export function WorkGrid({ state, feed, empty, topics = false }: { state: DiscoveryState; feed: UseInfiniteQueryResult<InfiniteData<FeedPage>>; empty: ReactNode; topics?: boolean }) {
   const items = feedItems(feed.data?.pages)
   // Keyed by photo id, so a feed change (Back, another category) closes the viewer instead of showing another photo.
   const [openId, setOpenId] = useState<string | null>(null)
@@ -388,7 +388,10 @@ export function WorkGrid({ state, feed, empty }: { state: DiscoveryState; feed: 
   }, [info?.id, feed.data])
   if (feed.isPending || (updating && items.length === 0)) return <SkeletonPortfolio />
   if (feed.isError && !feed.data) return <div className="py-8"><FormAlert error={toApiError(feed.error)} onRetry={() => void feed.refetch()} /></div>
-  if (items.length === 0) return state.q || state.activeFilters > 0 ? <><SearchNotice state={state} info={info} /><NoResults state={state} title="No work matches your search." /></> : empty
+  if (items.length === 0) {
+    if (topics) return empty
+    return <><SearchNotice state={state} info={info} /><NoResults state={state} title="No work matches your search." empty={state.q || state.activeFilters > 0 ? undefined : empty} /></>
+  }
 
   return (
     <>

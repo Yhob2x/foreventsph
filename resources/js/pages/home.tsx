@@ -113,6 +113,7 @@ export function HomePage({ bestOfMonth, signedIn = false, hasPicks = true, hasRa
               <WorkGrid
                 state={state}
                 feed={feed}
+                topics={forYou}
                 empty={forYou ? (
                   <EmptyPanel title="No work in your topics yet.">
                     <p className="mt-2 text-muted-foreground">Suppliers are still adding photos. See everything for now, or change your topics.</p>

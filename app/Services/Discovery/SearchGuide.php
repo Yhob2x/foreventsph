@@ -118,7 +118,7 @@ class SearchGuide
     }
 
     /**
-     * When nothing matches: the same search and date with any availability, then without its place, then without the other filters. The first that finds
+     * When nothing matches: the same filters first, because suppliers can match when no photo does. Then the same search and date with any availability, then without its place, then without the other filters. The first that finds
      * someone is offered as such, apart from the results; the customer's own filters stay as they are.
      *
      * @param  array<string, mixed>  $filters  validated discovery filters
@@ -130,7 +130,7 @@ class SearchGuide
         $search = isset($filters['q']) ? SearchQuery::resolve($filters['q'], (bool) ($filters['exact'] ?? false)) : null;
         $anywhere = $search?->withoutPlaces();
         $q = $anywhere ?? $search?->used;
-        $steps = [];
+        $steps = ['photos' => $filters];
         // The same date, whatever the business said about it: closer than another place or no date at all.
         if (isset($filters['date']) && in_array($filters['availability'] ?? null, ['available', 'limited'], true)) {
             $steps['availability'] = Arr::except($filters, ['availability']);
@@ -147,7 +147,7 @@ class SearchGuide
         }
         $result = ['relaxed' => null, 'query' => [], 'total' => 0, 'suppliers' => new Collection, 'related_categories' => $this->related($matched, includeMatched: true)];
         foreach ($steps as $relaxed => $wider) {
-            if ($wider === []) {
+            if ($wider === [] && $relaxed !== 'photos') {
                 continue;
             }
             $found = Supplier::query()->publiclyEligible()->matchingDiscovery($wider + (isset($wider['attr']) ? ['attributes' => $details['supplier'], 'album_attributes' => $details['album']] : []));

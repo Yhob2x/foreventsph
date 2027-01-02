@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Services\Inquiries\InquiryMessageService;
 use App\Support\Audit\AuditLogger;
+use App\Support\LocalDate;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -61,6 +62,10 @@ class InquiryController extends Controller
                 // Opened before, with a customer message nobody read yet. New ones are counted by their status.
                 'unread_messages' => $supplier->inquiries()->where('is_spam_flagged', false)->where('status', '!=', InquiryStatus::New)
                     ->whereHas('messages', fn ($q) => $q->where('sender_role', InquiryMessageSender::Customer)->whereNull('read_at'))->count(),
+                // Opened, but never marked as answered, and the event is still ahead. Those with an unread message are counted above.
+                'unanswered' => $supplier->inquiries()->where('is_spam_flagged', false)->where('status', InquiryStatus::Viewed)
+                    ->where(fn ($q) => $q->whereNull('event_date')->orWhereDate('event_date', '>=', LocalDate::today()))
+                    ->whereDoesntHave('messages', fn ($q) => $q->where('sender_role', InquiryMessageSender::Customer)->whereNull('read_at'))->count(),
             ],
         ]);
     }

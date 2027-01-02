@@ -15,6 +15,7 @@ use App\Models\SupplierInquiry;
 use App\Models\User;
 use App\Notifications\InAppNotice;
 use App\Notifications\NoticeMail;
+use App\Support\LocalDate;
 use Database\Seeders\ConsentTextSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -302,6 +303,28 @@ class InquiryMessagesApiTest extends TestCase
         $this->getJson($url)->assertJsonPath('meta.unread_messages', 0);
         // The customer reads their own words in the list.
         $this->as($this->customer)->getJson('/api/v1/me/inquiries')->assertJsonPath('data.0.message', 'Do you have a package?');
+    }
+
+    /** WP-9.58: opening is not answering. */
+    public function test_the_inbox_counts_opened_inquiries_without_an_answer(): void
+    {
+        $url = "/api/v1/supplier/businesses/{$this->supplier->ulid}/inquiries?status=new";
+        $count = function (int $expected, array $change) use ($url): void {
+            $this->inquiry->forceFill($change)->save();
+            $this->as($this->owner)->getJson($url)->assertOk()->assertJsonPath('meta.unanswered', $expected);
+        };
+        $count(0, ['status' => InquiryStatus::New]);
+        $count(1, ['status' => InquiryStatus::Viewed, 'event_date' => null]);
+        $count(1, ['event_date' => LocalDate::today()]);
+        $count(0, ['event_date' => LocalDate::now()->subDay()->toDateString()]);
+        $count(0, ['event_date' => null, 'is_spam_flagged' => true]);
+        $count(0, ['is_spam_flagged' => false, 'status' => InquiryStatus::Responded]);
+        $count(0, ['status' => InquiryStatus::Closed]);
+        $count(1, ['status' => InquiryStatus::Viewed]);
+
+        // One with an unread message is counted once, as unread.
+        $this->customerSays('Hello?');
+        $this->as($this->owner)->getJson($url)->assertJsonPath('meta.unread_messages', 1)->assertJsonPath('meta.unanswered', 0);
     }
 
     public function test_a_message_that_arrives_while_the_thread_loads_stays_unread(): void

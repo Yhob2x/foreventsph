@@ -69,6 +69,26 @@ describe('Search results say how the words were read (WP-9.8)', () => {
     expect(searchApi.getAlternatives).toHaveBeenCalledWith(expect.objectContaining({ q: 'photography', location: 'ilog', verified: '1' }))
   })
 
+  const matching = (total: number) => vi.mocked(searchApi.getAlternatives).mockResolvedValue({ relaxed: 'photos', query: {}, total, suppliers: [bloom], related_categories: [] } as unknown as searchApi.SearchAlternatives)
+
+  it('shows the suppliers behind a Work tab without photos (WP-9.58)', async () => {
+    matching(6)
+    renderRoute('/?category=catering')
+    expect(await screen.findByRole('heading', { name: 'No photos here yet, but 6 suppliers are listed' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Bloom Studio/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See all 6 suppliers' })).toHaveAttribute('href', '/?category=catering&view=suppliers')
+    expect(screen.queryByText('No published work here yet.')).not.toBeInTheDocument()
+    expect(searchApi.getAlternatives).toHaveBeenCalledWith(expect.objectContaining({ category: 'catering' }))
+  })
+
+  it('does not say "no work matches" when a supplier does (WP-9.58)', async () => {
+    matching(1)
+    renderRoute('/?q=photography')
+    expect(await screen.findByRole('heading', { name: 'No photos match, but 1 supplier does' })).toBeInTheDocument()
+    expect(screen.queryByText('No work matches your search.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /See all/ })).not.toBeInTheDocument()
+  })
+
   it('still offers a way out when the alternatives fail', async () => {
     suppliers([])
     vi.mocked(searchApi.getAlternatives).mockRejectedValue(new ApiError({ message: 'Server error', status: 500, code: 'SERVER_ERROR' }))

@@ -6,6 +6,7 @@ import * as supplierApi from '@/lib/supplier/api'
 import * as portfolioApi from '@/lib/supplier/portfolio-api'
 import * as verificationApi from '@/lib/supplier/verification-api'
 import { businessStatusLabel, nextSteps } from '@/lib/supplier/status'
+import { waiting } from '@/components/supplier/new-counts'
 import { createBusiness, createEntitlements } from '../fixtures/business'
 import { createMe } from '../fixtures/me'
 import { renderRoute } from '../support/render-with-providers'
@@ -65,6 +66,15 @@ describe('supplier next steps', () => {
   it('an unread message on an older inquiry or lead is a next step too', () => {
     const steps = nextSteps(createBusiness({ status: 'published', verification_status: 'verified', completeness: done }), { ...none, inquiryMessages: 2, leadMessages: 1 })
     expect(steps.map(({ title, tab }) => [title, tab])).toEqual([['New messages on 2 inquiries', '/inquiries'], ['New messages on 1 lead', '/leads']])
+  })
+
+  it('keeps an inquiry that was opened but not answered on the list and the badge (WP-9.58)', async () => {
+    api.getBusiness.mockResolvedValue(createBusiness({ status: 'published' }))
+    api.getInquiries.mockResolvedValue({ ...page(0), meta: { ...page(0).meta, unanswered: 1 } })
+    renderRoute('/supplier/test-supplier/dashboard')
+    const section = await screen.findByRole('region', { name: "What's next" })
+    expect(await within(section).findByRole('link', { name: /1 inquiry opened but not answered here/ })).toHaveAttribute('href', '/supplier/test-supplier/inquiries')
+    expect(waiting({ meta: { total: 2, unread_messages: 1, unanswered: 3 } })).toBe(6)
   })
 
   it('shows the publish card on the dashboard of a draft business, and not the same step twice', async () => {
@@ -322,7 +332,7 @@ describe('tab badges', () => {
     api.getBusiness.mockResolvedValue(createBusiness({ status: 'published' }))
     api.getLeads.mockResolvedValue(page(1))
     renderRoute('/supplier/test-supplier')
-    expect(await screen.findByRole('link', { name: 'Inquiries, 3 new' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Inquiries, 3 waiting' })).toBeInTheDocument()
     expect(api.getLeads).toHaveBeenCalledWith('01jfake0000000000000000001', { status: 'delivered' })
   })
 

@@ -162,7 +162,8 @@ function NextStepsSection({ businessId, slug }: { businessId: string; slug: stri
   else {
     const steps = nextSteps(business.data, {
       inquiries: inquiries.data.meta.total, leads: leads.data.meta.total,
-      inquiryMessages: inquiries.data.meta.unread_messages ?? 0, leadMessages: leads.data.meta.unread_messages ?? 0, photos: entitlements.data.limits.portfolio_photos.used,
+      inquiryMessages: inquiries.data.meta.unread_messages ?? 0, leadMessages: leads.data.meta.unread_messages ?? 0,
+      inquiriesUnanswered: inquiries.data.meta.unanswered ?? 0, photos: entitlements.data.limits.portfolio_photos.used,
     })
     // Before it is online the Go live card is the only list.
     if (steps.length === 0 && canSubmitForReview(business.data.status)) return null
